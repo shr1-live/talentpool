@@ -1,0 +1,408 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { environment } from '../../../environments/environment';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { initials } from '../../core/format';
+import { DemoAccount } from '../../core/models';
+import { UiService } from '../../core/ui.service';
+import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartComponent, RingComponent, SkillEditorComponent, busyFlag } from '../../shared/ui';
+
+@Component({
+  selector: 'tp-login',
+  standalone: true,
+  imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, LineChartComponent, DonutComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="auth">
+      <!-- form side -->
+      <section class="side">
+        <div class="side__top">
+          <span class="brand"><span class="brand__mark" aria-hidden="true">55</span>TalentPool</span>
+          <div class="seg seg--sm" role="group" aria-label="Theme">
+            <button type="button" [attr.aria-pressed]="ui.theme() === 'ff55'" (click)="ui.setTheme('ff55')">55</button>
+            <button type="button" [attr.aria-pressed]="ui.theme() === 'industry'" (click)="ui.setTheme('industry')">Industry</button>
+          </div>
+        </div>
+
+        <div class="form-wrap">
+          <div class="seg seg--block mode-tabs" role="tablist" aria-label="Sign in or create account">
+            <button type="button" role="tab" [attr.aria-selected]="mode() === 'signin'" (click)="setMode('signin')">Sign in</button>
+            <button type="button" role="tab" [attr.aria-selected]="mode() === 'register'" (click)="setMode('register')">Create account</button>
+          </div>
+
+          <h1 class="auth__title">{{ mode() === 'signin' ? 'Welcome back' : 'Create your account' }}</h1>
+
+          <form class="stack" style="--gap: 16px" (ngSubmit)="submit()" novalidate>
+            @if (mode() === 'register') {
+              <div class="roles" role="radiogroup" aria-label="I am joining as">
+                <button type="button" role="radio" class="role" [attr.aria-checked]="role() === 'candidate'" (click)="role.set('candidate')">
+                  <span class="role__icon"><tp-icon name="user" [size]="18" /></span>
+                  <span class="role__text"><b>Candidate</b><span>Skills, hours, resume</span></span>
+                  <span class="role__tick"><tp-icon name="check" [size]="14" /></span>
+                </button>
+                <button type="button" role="radio" class="role" [attr.aria-checked]="role() === 'sales'" (click)="role.set('sales')">
+                  <span class="role__icon"><tp-icon name="briefcase" [size]="18" /></span>
+                  <span class="role__text"><b>Sales</b><span>Requirements, shortlists</span></span>
+                  <span class="role__tick"><tp-icon name="check" [size]="14" /></span>
+                </button>
+              </div>
+              <label class="field">Full name
+                <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [(ngModel)]="fullName" autocomplete="name" placeholder="e.g. Ankit Sharma"></span>
+              </label>
+            }
+            <label class="field">Work email
+              <span class="input-icon"><tp-icon name="mail" [size]="17" /><input class="input" type="email" name="email" [(ngModel)]="email" autocomplete="email" placeholder="name@company.com"></span>
+            </label>
+            <div class="field">
+              <span class="field__row"><label for="pw">Password</label>
+                @if (mode() === 'signin') {<button type="button" class="btn btn--plain btn--sm" style="min-height:auto" (click)="forgot()">Forgot password?</button>}
+              </span>
+              <span class="input-icon"><tp-icon name="lock" [size]="17" />
+                <input id="pw" class="input" [type]="showPw() ? 'text' : 'password'" name="password" [ngModel]="password" (ngModelChange)="password = $event; pw.set($event)" [autocomplete]="mode() === 'signin' ? 'current-password' : 'new-password'" [placeholder]="mode() === 'register' ? 'At least 8 characters' : 'Your password'">
+                <button type="button" class="pw-eye" [attr.aria-label]="showPw() ? 'Hide password' : 'Show password'" (click)="showPw.set(!showPw())"><tp-icon name="eye" [size]="17" /></button>
+              </span>
+              @if (mode() === 'register' && pw()) {
+                <span class="meter" [attr.data-level]="strength().level" aria-live="polite">
+                  <span class="meter__bars"><i></i><i></i><i></i><i></i></span>
+                  <span class="meter__label">{{ strength().label }}</span>
+                </span>
+              }
+            </div>
+            @if (mode() === 'register' && role() === 'candidate') {
+              <div class="field"><span>Main skills <span class="field__hint">(optional, you can add more later)</span></span>
+                <tp-skill-editor [(skills)]="skills" [suggestions]="catalog()" label="Main skills" placeholder="e.g. Angular, then Enter" variant="plain" />
+              </div>
+            }
+            @if (mode() === 'signin') {
+              <label class="remember"><input type="checkbox" name="remember" [(ngModel)]="remember"> Keep me signed in</label>
+            }
+            @if (error()) {<p class="field__error" role="alert"><tp-icon name="alert" [size]="15" />{{ error() }}</p>}
+            <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="flag.busy()">
+              {{ flag.busy() ? 'Please wait…' : mode() === 'signin' ? 'Sign in' : 'Create account' }}
+              @if (!flag.busy()) {<tp-icon name="arrow-right" [size]="16" />}
+            </button>
+          </form>
+
+          @if (supabaseOn) {
+            <div class="or" aria-hidden="true"><span></span>or<span></span></div>
+            <button type="button" class="btn btn--secondary btn--lg btn--block" (click)="microsoft()"><tp-icon name="microsoft" [size]="16" />Continue with Microsoft</button>
+          }
+
+          @if (mode() === 'signin' && demoPicks().length) {
+            <div class="demo">
+              <div class="or" aria-hidden="true"><span></span>Demo<span></span></div>
+              <div class="demo__row">
+                @for (d of demoPicks(); track d.email) {
+                  <button type="button" class="demo__btn" (click)="useDemo(d.email)">
+                    <span class="avatar avatar--sm" [style.background]="d.role === 'sales' ? '#FFEDA9' : '#D4DBFF'">{{ initials(d.fullName) }}</span>
+                    <span class="demo__text"><b>{{ d.fullName }}</b><span>{{ d.role === 'sales' ? 'Sales' : 'Candidate' }}</span></span>
+                    <tp-icon name="arrow-right" [size]="15" />
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+        </div>
+      </section>
+
+      <!-- product preview (decorative), changes with the form -->
+      <section class="showcase" aria-hidden="true">
+        @if (mode() === 'signin') {
+          <div class="showcase__in">
+            <div class="pv pv--wide">
+              <div class="pv__head"><span class="pv__title">Interviews</span><span class="pv__chip">Last 6 weeks</span></div>
+              <div class="pv__kpis">
+                <div><span>Scheduled</span><b>58</b></div>
+                <div><span>Appeared</span><b>46</b></div>
+                <div><span>Hired</span><b class="good">17</b></div>
+              </div>
+              <tp-line-chart [labels]="pvLabels" [series]="pvSeries" [height]="210" [legend]="false" />
+            </div>
+            <div class="pv">
+              <div class="mock__row">
+                <span class="avatar" style="background:#D4DBFF">AS</span>
+                <div class="mock__who"><b>Ankit Sharma</b><span>.NET Lead · 20 h free</span></div>
+                <tp-ring [value]="96" [size]="56" />
+              </div>
+              <div class="params">
+                @for (p of pvParams; track p.label) {
+                  <div class="param"><span>{{ p.label }}</span><b>{{ p.value }}</b><i><em [style.width.%]="p.pct"></em></i></div>
+                }
+              </div>
+            </div>
+            <div class="pv">
+              <span class="pv__title">Availability</span>
+              <tp-donut [slices]="pvAvail" [size]="124" centerLabel="profiles" />
+            </div>
+          </div>
+        } @else if (role() === 'candidate') {
+          <div class="showcase__in showcase__in--one">
+            <div class="pv">
+              <div class="pv__head"><span class="pv__title">Matched for you</span><span class="pv__chip">3 new</span></div>
+              @for (m of pvMatches; track m.title) {
+                <div class="opp">
+                  <tp-ring [value]="m.score" [size]="48" />
+                  <div class="opp__body">
+                    <b>{{ m.title }}</b>
+                    <span>{{ m.client }} · {{ m.hours }} h/week</span>
+                    <div class="chips">@for (c of m.skills; track c) {<span class="chip chip--good">{{ c }}</span>}</div>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="pv pv--row">
+              <div class="bw"><span>Bandwidth</span><b>20 h <small>free of 40</small></b><i><em style="width:50%"></em></i></div>
+              <div class="next"><span class="next__date"><small>DEC</small>10</span><span><b>Tech round</b><small>11:00 AM · Group</small></span></div>
+            </div>
+          </div>
+        } @else {
+          <div class="showcase__in showcase__in--one">
+            <div class="pv">
+              <div class="pv__head"><span class="pv__title">Ranked for .NET + Angular lead</span><span class="pv__chip">Auto-ranked</span></div>
+              @for (r of pvRanked; track r.name; let i = $index) {
+                <div class="rk">
+                  <span class="rk__n">{{ i + 1 }}</span>
+                  <span class="avatar avatar--sm" [style.background]="r.hue">{{ initials(r.name) }}</span>
+                  <div class="rk__body"><b>{{ r.name }}</b><i><em [style.width.%]="r.score"></em></i></div>
+                  <span class="rk__score">{{ r.score }}%</span>
+                </div>
+              }
+            </div>
+            <div class="pv pv--row">
+              <div class="stat"><span>Open requirements</span><b>12</b></div>
+              <div class="stat"><span>Interviews this week</span><b>9</b></div>
+              <div class="stat"><span>Hired, 30 days</span><b class="good">4</b></div>
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+  `,
+  styles: [`
+    .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
+    .side { display: flex; flex-direction: column; padding: 24px 32px; min-height: 100vh; }
+    .side__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 17px/1 var(--font); letter-spacing: -0.02em; color: var(--head); }
+    .brand__mark { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); }
+    :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
+    .form-wrap { width: 100%; max-width: 400px; margin: auto; padding: 40px 0; }
+    .mode-tabs { margin-bottom: 32px; }
+    .mode-tabs button { min-height: 40px; font-size: 14px; }
+    .auth__title { margin: 0 0 24px; font: var(--w-head) 32px/1.15 var(--font); letter-spacing: var(--track-head); color: var(--head); }
+    .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; color: var(--faint); cursor: pointer; border-radius: 999px; }
+    .pw-eye:hover { color: var(--ink); background: var(--surface-2); }
+    .input-icon #pw { padding-right: 44px; }
+    .roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .role { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; text-align: left; border: 1.5px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+    .role:hover { border-color: var(--input-border); }
+    .role[aria-checked='true'] { border-color: var(--primary); background: var(--tint); }
+    .role__icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--surface-2); color: var(--link); }
+    .role[aria-checked='true'] .role__icon { background: var(--primary); color: var(--on-primary); }
+    .role__text { display: flex; flex-direction: column; gap: 2px; }
+    .role__text b { font: 700 15px/1.2 var(--font); color: var(--ink); }
+    .role__text span { font: 500 12px/1.3 var(--font-ui); color: var(--faint); }
+    .role__tick { position: absolute; top: 12px; right: 12px; width: 20px; height: 20px; display: none; align-items: center; justify-content: center; border-radius: 999px; background: var(--primary); color: var(--on-primary); }
+    .role[aria-checked='true'] .role__tick { display: inline-flex; }
+    :host-context([data-theme='ff55']) .role__icon, :host-context([data-theme='ff55']) .role__tick { border-radius: 0; }
+    .meter { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .meter__bars { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .meter__bars i { height: 4px; border-radius: 99px; background: var(--track); }
+    .meter__label { font: 600 12px var(--font-ui); color: var(--faint); min-width: 56px; text-align: right; }
+    .meter[data-level='1'] .meter__bars i:nth-child(-n+1) { background: var(--alert, #c62828); }
+    .meter[data-level='2'] .meter__bars i:nth-child(-n+2) { background: var(--warn); }
+    .meter[data-level='3'] .meter__bars i:nth-child(-n+3) { background: var(--c2); }
+    .meter[data-level='4'] .meter__bars i { background: var(--good); }
+    .remember { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); color: var(--ink); cursor: pointer; }
+    .remember input { width: 17px; height: 17px; accent-color: var(--primary); }
+    .btn--block tp-icon { margin-left: 2px; }
+    .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; font: 600 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+    .or span { flex: 1; height: 1px; background: var(--hair); }
+    .demo { margin-top: 8px; display: flex; flex-direction: column; gap: 10px; }
+    .demo .or { margin: 16px 0 4px; }
+    .demo__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .demo__btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; color: var(--faint); transition: border-color 140ms ease, background 140ms ease; }
+    .demo__btn:hover { border-color: var(--primary); background: var(--tint); color: var(--link); }
+    .demo__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+    .demo__text b { font: 600 13px/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .demo__text span { font: 500 12px/1.2 var(--font-ui); color: var(--faint); }
+    .terms { margin: 20px 0 0; text-align: center; font: 500 12px/1.5 var(--font-ui); color: var(--faint); }
+
+    .showcase { background: var(--primary); display: flex; align-items: center; justify-content: center; padding: 56px; overflow: hidden; }
+    :host-context([data-theme='industry']) .showcase { background: #f5f5f7; }
+    .showcase__in { width: 100%; max-width: 640px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; animation: rise 320ms ease both; }
+    .showcase__in--one { grid-template-columns: 1fr; max-width: 520px; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .pv { background: var(--surface); color: var(--ink); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 18px 28px -14px rgba(0,0,40,.45); min-width: 0; }
+    :host-context([data-theme='ff55']) .pv { border-radius: 0; }
+    :host-context([data-theme='industry']) .pv { box-shadow: 0 12px 40px rgba(0,0,0,.08); }
+    .pv--wide { grid-column: 1 / -1; }
+    .pv--row { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    .pv tp-donut { align-self: center; }
+    .pv ::ng-deep .donut__legend { display: none; }
+    .pv__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .pv__title { font: 700 18px/1.25 var(--font); color: var(--head); letter-spacing: -0.01em; }
+    .pv__chip { flex: 0 0 auto; font: 600 12px var(--font-ui); color: var(--link); background: var(--tint); padding: 5px 10px; border-radius: 999px; }
+    :host-context([data-theme='ff55']) .pv__chip { border-radius: 0; }
+    .pv__kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pv__kpis div, .stat { display: flex; flex-direction: column; gap: 2px; }
+    .pv__kpis span, .stat span { font: 500 13px var(--font-ui); color: var(--faint); }
+    .pv__kpis b, .stat b { font: 700 30px/1.1 var(--font); color: var(--head); letter-spacing: -0.02em; }
+    .good { color: var(--good) !important; }
+    .mock__row { display: flex; align-items: center; gap: 12px; }
+    .mock__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .mock__who b { font: 700 16px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mock__who span { font: 500 13px/1.3 var(--font-ui); color: var(--faint); }
+    .params { display: flex; flex-direction: column; gap: 12px; }
+    .param { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font: 500 13px var(--font-ui); color: var(--muted); }
+    .param b { color: var(--ink); font-weight: 700; }
+    .param i, .rk i, .bw i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+    .param em, .rk em, .bw em { display: block; height: 100%; background: var(--good); border-radius: inherit; }
+    .opp { display: flex; gap: 14px; padding-top: 16px; border-top: 1px solid var(--hair); }
+    .opp__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .opp__body b { font: 700 15px/1.3 var(--font); }
+    .opp__body > span { font: 500 13px var(--font-ui); color: var(--faint); }
+    .opp .chips { margin-top: 6px; }
+    .bw { flex: 1 1 200px; display: grid; grid-template-columns: 1fr; gap: 6px; font: 500 13px var(--font-ui); color: var(--faint); }
+    .bw b { font: 700 24px/1.1 var(--font); color: var(--head); } .bw small { font: 500 13px var(--font-ui); color: var(--faint); }
+    .bw em { background: var(--primary); }
+    .next { display: flex; align-items: center; gap: 12px; }
+    .next__date { width: 52px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--tint); color: var(--link); font: 700 20px/1 var(--font); border-radius: 12px; }
+    :host-context([data-theme='ff55']) .next__date { border-radius: 0; }
+    .next__date small { font: 700 10px var(--font-ui); letter-spacing: .06em; }
+    .next > span:last-child { display: flex; flex-direction: column; gap: 2px; } .next b { font: 700 15px var(--font); } .next small { font: 500 13px var(--font-ui); color: var(--faint); }
+    .rk { display: grid; grid-template-columns: 20px 32px 1fr auto; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--hair); }
+    .rk__n { font: 700 15px var(--font); color: var(--link); }
+    .rk__body { display: grid; gap: 7px; min-width: 0; } .rk__body b { font: 600 15px var(--font); }
+    .rk__score { font: 700 16px var(--font); color: var(--good); font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 900px) {
+      .auth { grid-template-columns: 1fr; }
+      .showcase { display: none; }
+      .side { padding: 20px; }
+    }
+    @media (max-width: 420px) { .demo__row { grid-template-columns: 1fr; } }
+  `],
+})
+export class LoginComponent implements OnInit {
+  private auth = inject(AuthService);
+  private api = inject(ApiService);
+  private router = inject(Router);
+  readonly ui = inject(UiService);
+  readonly flag = busyFlag();
+  readonly supabaseOn = !!this.auth.supabase;
+  readonly initials = initials;
+  // Static sample data for the decorative preview panel.
+  readonly pvLabels = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
+  readonly pvSeries: ChartSeries[] = [
+    { name: 'Scheduled', color: 'var(--c2)', values: [6, 8, 7, 11, 10, 14] },
+    { name: 'Appeared', color: 'var(--c1)', values: [5, 6, 6, 9, 8, 12] },
+    { name: 'Hired', color: 'var(--c3)', values: [1, 2, 2, 3, 3, 5] },
+  ];
+  readonly pvAvail: DonutSlice[] = [
+    { label: 'Booked', value: 41, color: 'var(--c1)' }, { label: 'Part-time', value: 29, color: 'var(--c2)' },
+    { label: 'Available', value: 34, color: 'var(--c3)' },
+  ];
+
+  readonly pvParams = [
+    { label: 'Must-have skills', value: '3/3', pct: 100 },
+    { label: 'Experience', value: '8 yrs', pct: 100 },
+    { label: 'Bandwidth', value: '20 h free', pct: 83 },
+  ];
+  readonly pvMatches = [
+    { score: 96, title: 'Senior Full-Stack (.NET + Angular)', client: 'Retail client', hours: 24, skills: ['Angular', '.NET Core', 'SQL Server'] },
+    { score: 84, title: 'Azure API Developer', client: 'Fintech client', hours: 16, skills: ['.NET Core', 'Azure'] },
+  ];
+  readonly pvRanked = [
+    { name: 'Ankit Sharma', score: 96, hue: '#D4DBFF' },
+    { name: 'Karan Singh', score: 92, hue: '#E3FFF0' },
+    { name: 'Sneha Kapoor', score: 81, hue: '#FFEDA9' },
+    { name: 'Rahul Verma', score: 74, hue: '#F1EBFF' },
+  ];
+
+  readonly mode = signal<'signin' | 'register'>('signin');
+  readonly pw = signal('');
+  readonly strength = computed(() => {
+    const v = this.pw();
+    let n = 0;
+    if (v.length >= 8) n++;
+    if (v.length >= 12) n++;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) n++;
+    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) n++;
+    const level = Math.max(1, Math.min(4, v.length < 8 ? 1 : n));
+    return { level, label: ['', 'Too short', 'Fair', 'Good', 'Strong'][level] };
+  });
+  remember = true;
+  readonly role = signal<'candidate' | 'sales'>('candidate');
+  readonly error = signal<string | null>(null);
+  readonly showPw = signal(false);
+  readonly demo = signal<DemoAccount[]>([]);
+  readonly catalog = signal<string[]>([]);
+  /** One candidate and one sales person, so the choice is obvious. */
+  readonly demoPicks = computed(() => {
+    const list = this.demo();
+    const pick = (role: string, preferred: string) => list.find(d => d.email === preferred) ?? list.find(d => d.role === role);
+    return [pick('candidate', 'ankit.sharma@demo.55'), pick('sales', 'sagar.j@demo.55')].filter((d): d is DemoAccount => !!d);
+  });
+
+  fullName = '';
+  email = '';
+  password = '';
+  skills: string[] = [];
+
+  ngOnInit() {
+    if (environment.demoMode) this.api.demoAccounts().subscribe({ next: list => this.demo.set(list), error: () => {} });
+  }
+
+  setMode(m: 'signin' | 'register') {
+    this.mode.set(m);
+    this.error.set(null);
+    this.password = '';
+    this.pw.set('');
+    if (m === 'register' && !this.catalog().length) this.api.skills().subscribe({ next: s => this.catalog.set(s.map(x => x.name)), error: () => {} });
+  }
+
+  async submit() {
+    this.error.set(null);
+    const email = this.email.trim();
+    if (this.mode() === 'register' && !this.fullName.trim()) return this.error.set('Enter your full name.');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return this.error.set('Enter a valid work email.');
+    if (this.mode() === 'register' && this.password.length < 8) return this.error.set('Use at least 8 characters for the password.');
+    if (this.mode() === 'signin' && !this.password) return this.error.set('Enter your password.');
+
+    await this.flag.run(async () => {
+      try {
+        if (this.mode() === 'signin') {
+          await this.auth.signIn(email, this.password, this.remember);
+        } else {
+          const needsConfirm = await this.auth.register({ fullName: this.fullName.trim(), email, password: this.password, role: this.role(), skills: this.skills });
+          if (needsConfirm) { this.ui.say('Check your inbox to confirm your email, then sign in.', 6000); this.setMode('signin'); return; }
+          this.ui.say(this.role() === 'candidate' ? 'Account created. Add your resume to finish your profile.' : 'Account created.');
+        }
+        const role = this.auth.role();
+        await this.router.navigateByUrl(this.mode() === 'register' && role === 'candidate' ? '/candidate/profile' : this.auth.homeFor(role));
+      } catch (e) {
+        this.error.set(this.ui.errorText(e));
+      }
+    });
+  }
+
+  async useDemo(email: string) {
+    try {
+      await this.auth.signInDemo(email);
+      await this.router.navigateByUrl(this.auth.homeFor(this.auth.role()));
+    } catch (e) { this.error.set(this.ui.errorText(e, 'Demo sign-in failed. Is the API running?')); }
+  }
+
+  async microsoft() {
+    try { await this.auth.signInWithMicrosoft(); } catch (e) { this.error.set(this.ui.errorText(e)); }
+  }
+
+  async forgot() {
+    if (!this.email.trim()) return this.error.set('Enter your work email first, then click Forgot.');
+    try { await this.auth.sendPasswordReset(this.email.trim()); this.ui.say('Password reset link sent to your email.'); }
+    catch (e) { this.error.set(this.ui.errorText(e)); }
+  }
+}

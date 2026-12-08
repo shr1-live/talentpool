@@ -1,0 +1,29 @@
+# Render Blueprint: the .NET API as a Docker web service.
+# Render dashboard > New > Blueprint > pick this repo. Fill the "sync: false" values when asked.
+services:
+  - type: web
+    name: talentpool-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__Default
+        sync: false   # Supabase > Connect > Session pooler, as an Npgsql string (see docs/DEPLOYMENT.md)
+      - key: Supabase__Url
+        sync: false   # https://<project>.supabase.co
+      - key: Supabase__JwtSecret
+        sync: false   # optional: legacy JWT secret; leave empty to use the project's JWKS keys
+      - key: Supabase__ServiceRoleKey
+        sync: false   # used server-side only, for resume storage
+      - key: Auth__DemoMode
+        value: "true" # one-click demo accounts; set to false for real use
+      - key: Cors__Origins
+        value: "*.vercel.app,http://localhost:4200"
+      - key: Swagger__Enabled
+        value: "true"

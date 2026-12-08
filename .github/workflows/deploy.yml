@@ -1,0 +1,24 @@
+name: Deploy
+
+# Render and Vercel both deploy on push to main when the repo is connected in their dashboards.
+# This workflow only runs the Supabase migrations, so the database is updated before the new API starts.
+on:
+  push:
+    branches: [main]
+    paths: ["database/migrations/**"]
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    if: ${{ vars.RUN_DB_MIGRATIONS == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations to Supabase
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}   # postgresql://postgres.<ref>:<password>@<host>:5432/postgres
+        run: |
+          sudo apt-get install -y postgresql-client >/dev/null
+          for f in database/migrations/*.sql; do
+            echo "Applying $f"; psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done

@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>55 TalentPool Portal</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/fiftyfive/styles.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/fonts.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/fonts-legacy.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/colors.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/typography.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/spacing.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/base.css">
+<link rel="stylesheet" href="ds/fiftyfive/components/legacy-kit/fig-tokens.css">
+<link rel="stylesheet" href="ds/fiftyfive/components/legacy-kit/fig-assets.css">
+<script src="ds/fiftyfive/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#0066CC}a:hover{color:#004499}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(0,113,227,0.45);outline-offset:2px}
+table{border-collapse:collapse;width:100%}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: {{t.bg}}; color: {{t.ink}}; font-family: {{t.font}}; -webkit-font-smoothing: antialiased;">
+
+<sc-if value="{{authed}}" hint-placeholder-val="{{true}}">
+<header style="position: sticky; top: 0; z-index: 30; background: {{t.navBg}}; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid {{t.hair}};">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;">
+    <div style="display: flex; align-items: center; gap: 10px; margin-right: auto;">
+      <span aria-hidden="true" style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: {{t.primary}}; color: {{t.onPrimary}}; border-radius: {{t.markR}}; font: 800 15px/1 {{t.ui}}; letter-spacing: -0.02em;">55</span>
+      <span style="font: {{t.hw}} 19px/1 {{t.font}}; letter-spacing: -0.02em; color: {{t.head}};">55 TalentPool</span>
+    </div>
+    <div role="group" aria-label="Switch view" style="{{S.segWrap}}">
+      <button type="button" aria-pressed="{{isCand}}" onClick="{{goCand}}" style="{{seg.cand}}">Candidate</button>
+      <button type="button" aria-pressed="{{isSales}}" onClick="{{goSales}}" style="{{seg.sales}}">Sales</button>
+    </div>
+    <div role="group" aria-label="Theme" style="{{S.segWrap}}">
+      <button type="button" aria-pressed="{{isFF}}" onClick="{{setFF}}" style="{{seg.ff}}">55</button>
+      <button type="button" aria-pressed="{{isInd}}" onClick="{{setInd}}" style="{{seg.ind}}">Industry</button>
+    </div>
+    <button type="button" aria-label="Notifications, {{bellCount}} new" onClick="{{openBell}}" style="position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: transparent; color: {{t.ink}}; border: none; border-radius: 999px; cursor: pointer;">
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+      <sc-if value="{{hasBell}}" hint-placeholder-val="{{true}}"><span style="position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; display: flex; align-items: center; justify-content: center; background: {{t.alert}}; color: #FFFFFF; border-radius: 999px; font: 700 11px/1 {{t.ui}};">{{bellCount}}</span></sc-if>
+    </button>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span aria-hidden="true" style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #D4DBFF; color: #000090; font: 700 12px/1 {{t.ui}};">{{who.initials}}</span>
+      <div style="display: flex; flex-direction: column;"><span style="font: 600 14px/1.25 {{t.font}};">{{who.name}}</span><span style="font: 500 12px/1.3 {{t.ui}}; color: {{t.muted}};">{{who.role}}</span></div>
+    </div>
+    <button type="button" onClick="{{signOut}}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid {{t.hair}}; border-radius: {{t.segR}}; background: transparent; color: {{t.ink}}; font: 500 14px/1 {{t.ui}}; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Sign out</button>
+  </div>
+</header>
+
+<div style="background: {{t.localBg}}; border-bottom: 1px solid {{t.hair}};">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;">
+    <span style="font: {{t.hw}} 21px/1.2 {{t.font}}; letter-spacing: -0.02em; color: {{t.head}};">{{roleTitle}}</span>
+    <nav aria-label="Sections" style="display: flex; gap: 4px; overflow-x: auto; max-width: 100%;">
+      <sc-for list="{{tabs}}" as="n" hint-placeholder-count="4">
+        <button type="button" onClick="{{n.pick}}" aria-current="{{n.current}}" style="{{n.style}}">{{n.label}}<sc-if value="{{n.hasCount}}" hint-placeholder-val="{{false}}"><span style="{{n.countStyle}}">{{n.count}}</span></sc-if></button>
+      </sc-for>
+    </nav>
+  </div>
+</div>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 44px 24px 96px; display: flex; flex-direction: column; gap: 28px;">
+
+  <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px;">
+    <div style="flex: 1 1 460px; min-width: 0;">
+      <h1 style="{{S.h1}}">{{hero.title}}</h1>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+      <sc-if value="{{hero.hasPeriod}}" hint-placeholder-val="{{false}}">
+        <div role="group" aria-label="Period" style="{{S.segWrap}}">
+          <sc-for list="{{periods}}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{hero.hasAction}}" hint-placeholder-val="{{true}}"><dc-import name="Btn" ff="{{isFF}}" label="{{hero.action}}" kind="primary" icon="{{yes}}" press="{{hero.press}}" hint-size="220px,44px"></dc-import></sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{showKpis}}" hint-placeholder-val="{{true}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+        <div style="{{k.tile}}">
+          <span style="{{k.labelStyle}}">{{k.label}}</span>
+          <span style="{{k.valueStyle}}">{{k.value}}</span>
+          <span style="{{k.noteStyle}}">{{k.note}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.cOverview}}" hint-placeholder-val="{{true}}">
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
+        <section style="{{S.card}}">
+          <h2 style="{{S.h2}}">Next interview</h2>
+          <sc-for list="{{nextIv}}" as="v" hint-placeholder-count="1">
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <span style="{{v.badgeStyle}}">{{v.status}}</span>
+              <p style="margin: 0; font: 600 19px/1.35 {{v.font}};">{{v.title}}</p>
+              <p style="{{v.sub}}">{{v.date}} · {{v.time}} IST · {{v.modeText}}</p>
+              <sc-if value="{{v.isRe}}" hint-placeholder-val="{{false}}"><p style="{{v.reStyle}}">Moved from {{v.prev}}</p></sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{noInterviews}}" hint-placeholder-val="{{false}}"><p style="{{S.body}}">Nothing scheduled. Sales sends invites here when you're shortlisted.</p></sc-if>
+          <dc-import name="Btn" ff="{{isFF}}" label="All interviews" kind="plain" press="{{goInterviews}}" hint-size="160px,44px"></dc-import>
+        </section>
+        <section style="{{S.card}}">
+          <h2 style="{{S.h2}}">Your bandwidth</h2>
+          <div aria-hidden="true" style="{{bw.track}}"><div style="{{bw.fill}}"></div></div>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;"><span style="{{S.body}}">{{hours}} h booked on {{project}}</span><span style="{{bw.chip}}">{{bw.free}} h free · {{bw.label}}</span></div>
+          <sc-for list="{{candSwitches}}" as="w" hint-placeholder-count="2">
+            <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
+          </sc-for>
+        </section>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
+        <section style="{{S.card}}">
+          <div><h2 style="{{S.h2}}">Demand for your skills</h2><p style="{{S.help}}">Open requirements across all clients that ask for each skill.</p></div>
+          <sc-for list="{{skillDemand}}" as="d" hint-placeholder-count="5">
+            <div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) 36px; align-items: center; gap: 12px;">
+              <span style="{{d.labelStyle}}">{{d.label}}</span>
+              <div aria-hidden="true" style="{{d.track}}"><div style="{{d.fill}}"></div></div>
+              <span style="{{d.valStyle}}">{{d.value}}</span>
+            </div>
+          </sc-for>
+        </section>
+        <section style="{{S.card}}">
+          <div><h2 style="{{S.h2}}">Matches per month</h2><p style="{{S.help}}">Requirements where you ranked in the top 3.</p></div>
+          <div style="display: flex; align-items: flex-end; gap: 14px; height: 170px; padding-top: 10px;">
+            <sc-for list="{{myTrend}}" as="b" hint-placeholder-count="6">
+              <div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%;">
+                <span style="{{b.valStyle}}">{{b.value}}</span>
+                <div style="{{b.bar}}"></div>
+                <span style="{{b.labelStyle}}">{{b.label}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </div>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Interview history</h2>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead><tr><sc-for list="{{histHead}}" as="h" hint-placeholder-count="4"><th scope="col" style="{{h.style}}">{{h.label}}</th></sc-for></tr></thead>
+            <tbody>
+              <sc-for list="{{history}}" as="r" hint-placeholder-count="5">
+                <tr><td style="{{r.td}}">{{r.date}}</td><td style="{{r.tdStrong}}">{{r.role}}</td><td style="{{r.td}}">{{r.client}}</td><td style="{{r.td}}"><span style="{{r.chip}}">{{r.outcome}}</span></td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.cProfile}}" hint-placeholder-val="{{false}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start;">
+      <section style="{{S.card}}">
+        <div><h2 style="{{S.h2}}">Skill set</h2><p style="{{S.help}}">Read from your resume and edited by you. Requirements are matched against these.</p></div>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;">
+          <sc-for list="{{skillChips}}" as="c" hint-placeholder-count="5">
+            <li>
+              <sc-if value="{{c.ff}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="FiftyFiveDesignSystem_17b00f.Tag" tone="snow" caps="{{c.no}}"><span style="display: inline-flex; align-items: center; gap: 6px;">{{c.label}}<button type="button" aria-label="Remove {{c.label}}" onClick="{{c.remove}}" style="{{c.xStyle}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></x-import></sc-if>
+              <sc-if value="{{c.ind}}" hint-placeholder-val="{{true}}"><span style="{{c.style}}">{{c.label}}<button type="button" aria-label="Remove {{c.label}}" onClick="{{c.remove}}" style="{{c.xStyle}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></sc-if>
+            </li>
+          </sc-for>
+        </ul>
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;">
+          <div style="flex: 1 1 200px; min-width: 0;"><dc-import name="Field" ff="{{isFF}}" label="Add a skill" value="{{newSkill}}" change="{{onNewSkill}}" placeholder="e.g. Kubernetes" hint-size="100%,72px"></dc-import></div>
+          <dc-import name="Btn" ff="{{isFF}}" label="Add" kind="secondary" press="{{addSkill}}" hint-size="90px,44px"></dc-import>
+        </div>
+      </section>
+      <section style="{{S.card}}">
+        <div><h2 style="{{S.h2}}">Tech stack I'm learning</h2><p style="{{S.help}}">Earns part credit when a role asks for it, so stretch roles reach you too.</p></div>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;">
+          <sc-for list="{{learnChips}}" as="c" hint-placeholder-count="2">
+            <li>
+              <sc-if value="{{c.ff}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="FiftyFiveDesignSystem_17b00f.Tag" tone="white" caps="{{c.no}}"><span style="display: inline-flex; align-items: center; gap: 6px;">{{c.label}}<button type="button" aria-label="Remove {{c.label}}" onClick="{{c.remove}}" style="{{c.xStyle}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></x-import></sc-if>
+              <sc-if value="{{c.ind}}" hint-placeholder-val="{{true}}"><span style="{{c.style}}">{{c.label}}<button type="button" aria-label="Remove {{c.label}}" onClick="{{c.remove}}" style="{{c.xStyle}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></sc-if>
+            </li>
+          </sc-for>
+        </ul>
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;">
+          <div style="flex: 1 1 200px; min-width: 0;"><dc-import name="Field" ff="{{isFF}}" label="Add something you're learning" value="{{newLearn}}" change="{{onNewLearn}}" placeholder="e.g. LLM agents" hint-size="100%,72px"></dc-import></div>
+          <dc-import name="Btn" ff="{{isFF}}" label="Add" kind="secondary" press="{{addLearn}}" hint-size="90px,44px"></dc-import>
+        </div>
+      </section>
+      <section style="{{S.card}}">
+        <div><h2 style="{{S.h2}}">Current project and bandwidth</h2><p style="{{S.help}}">Sales only pitches you for hours you actually have free.</p></div>
+        <dc-import name="Field" ff="{{isFF}}" label="Project I'm working on" value="{{project}}" change="{{onProject}}" placeholder="e.g. Retail POS modernisation" hint-size="100%,72px"></dc-import>
+        <dc-import name="Field" ff="{{isFF}}" label="My role on it" value="{{projRole}}" change="{{onProjRole}}" placeholder="e.g. Tech lead, API layer" hint-size="100%,72px"></dc-import>
+        <label style="display: flex; flex-direction: column; gap: 10px; {{S.label}}">Hours booked per week: {{hours}} of 40
+          <input type="range" min="0" max="40" step="2" value="{{hours}}" onChange="{{onHours}}" style="width: 100%; height: 28px; accent-color: {{t.primary}};">
+        </label>
+        <div aria-hidden="true" style="{{bw.track}}"><div style="{{bw.fill}}"></div></div>
+        <span style="{{bw.chip}}">{{bw.free}} h free · {{bw.label}}</span>
+      </section>
+      <section style="{{S.card}}">
+        <div><h2 style="{{S.h2}}">Resume</h2><p style="{{S.help}}">Upload once and replace it when it changes. Sales can view and download it.</p></div>
+        <div style="{{S.fileRow}}">
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{t.link}}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h5"></path></svg>
+          <div style="display: flex; flex-direction: column; min-width: 0;"><span style="font: 600 15px/1.4 {{t.font}}; overflow-wrap: anywhere;">{{resume}}</span><span style="{{S.small}}">Parsed: {{skillCount}} skills, 8 yrs experience · updated {{savedAt}}</span></div>
+        </div>
+        <sc-if value="{{isFF}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="FiftyFiveDesignSystem_17b00f.FileAttach" label="Upload a new resume (PDF or DOCX)" on-file="{{onFile}}"></x-import></sc-if>
+        <sc-if value="{{isInd}}" hint-placeholder-val="{{true}}">
+          <label style="{{S.drop}}">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"></path></svg>
+            Upload a new resume (PDF or DOCX)
+            <input type="file" accept=".pdf,.doc,.docx" onChange="{{onFileInput}}" style="position: absolute; width: 1px; height: 1px; opacity: 0;">
+          </label>
+        </sc-if>
+        <sc-for list="{{notifySwitches}}" as="w" hint-placeholder-count="2">
+          <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
+        </sc-for>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.cOpps}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <sc-for list="{{notifs}}" as="n" hint-placeholder-count="1">
+        <article style="{{n.card}}">
+          <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: center;">
+            <div style="{{n.ring}}"><div style="{{n.ringInner}}"><span style="{{n.ringPct}}">{{n.pct}}%</span><span style="{{n.ringLabel}}">match</span></div></div>
+            <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
+              <span style="{{n.kickerStyle}}">{{n.kicker}}</span>
+              <h2 style="{{n.h2}}">Hey Ankit, you might want to check this</h2>
+              <p style="margin: 0; font: 600 17px/1.45 {{n.font}};">{{n.title}}</p>
+              <p style="{{n.sub}}">{{n.client}} · starts {{n.start}} · {{n.need}} h/week · posted by {{n.by}}</p>
+            </div>
+          </div>
+          <ul aria-label="How you match" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px;">
+            <sc-for list="{{n.chips}}" as="c" hint-placeholder-count="4"><li style="{{c.style}}">{{c.label}}</li></sc-for>
+          </ul>
+          <sc-if value="{{n.hasNote}}" hint-placeholder-val="{{true}}"><div style="{{n.noteStyle}}"><strong>{{n.noteBy}}:</strong> {{n.noteText}}</div></sc-if>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+            <sc-if value="{{n.ask}}" hint-placeholder-val="{{true}}"><dc-import name="Btn" ff="{{n.ff}}" label="I'm interested" kind="primary" icon="{{n.yes}}" press="{{n.interest}}" hint-size="180px,44px"></dc-import></sc-if>
+            <sc-if value="{{n.interested}}" hint-placeholder-val="{{false}}"><span role="status" style="{{n.okStyle}}">Interest sent to {{n.by}}</span></sc-if>
+          </div>
+        </article>
+      </sc-for>
+      <sc-if value="{{noNotifs}}" hint-placeholder-val="{{false}}"><div style="{{S.card}}; align-items: center; text-align: center;"><p style="{{S.body}}">No matched roles right now. Keep your skills and hours current to be picked up first.</p></div></sc-if>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Other open roles on the feed</h2>
+        <sc-for list="{{otherRoles}}" as="o" hint-placeholder-count="2">
+          <div style="{{o.row}}"><div style="min-width: 0;"><div style="font: 600 16px/1.4 {{o.font}};">{{o.title}}</div><div style="{{o.sub}}">{{o.client}} · {{o.mustText}}</div></div><span style="{{o.pctStyle}}">{{o.pct}}% match</span></div>
+        </sc-for>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.cInterviews}}" hint-placeholder-val="{{false}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start;">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <sc-for list="{{interviews}}" as="v" hint-placeholder-count="1">
+          <article style="{{v.card}}">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;"><span style="{{v.badgeStyle}}">{{v.status}}</span><span style="{{v.sub}}">{{v.modeText}}</span></div>
+            <h2 style="{{v.h2}}">{{v.title}}</h2>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;">
+              <div><div style="{{v.small}}">Date</div><div style="{{v.big}}">{{v.date}}</div></div>
+              <div><div style="{{v.small}}">Time (IST)</div><div style="{{v.big}}">{{v.time}}</div></div>
+              <div><div style="{{v.small}}">Format</div><div style="{{v.big}}">Video, 45 min</div></div>
+            </div>
+            <sc-if value="{{v.isRe}}" hint-placeholder-val="{{false}}"><p style="{{v.reStyle}}">Rescheduled by {{v.by}}. Was <s>{{v.prev}}</s></p></sc-if>
+            <p style="{{v.sub}}">Panel: {{v.by}} (Sales) and the client's engineering lead. The meeting link arrives 30 minutes before.</p>
+          </article>
+        </sc-for>
+        <sc-if value="{{noInterviews}}" hint-placeholder-val="{{false}}"><div style="{{S.card}}; align-items: center; text-align: center;"><p style="{{S.body}}">No interviews yet. When Sales shortlists you and sends an invite, it appears here.</p></div></sc-if>
+      </div>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Updates</h2>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px;">
+          <sc-for list="{{logItems}}" as="l" hint-placeholder-count="3"><li style="display: flex; gap: 12px;"><span aria-hidden="true" style="{{l.dot}}"></span><div><div style="{{l.text}}">{{l.msg}}</div><div style="{{l.when}}">{{l.at}}</div></div></li></sc-for>
+        </ol>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.sDash}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+        <sc-for list="{{highlights}}" as="h" hint-placeholder-count="4">
+          <div style="{{h.tile}}"><span style="{{h.labelStyle}}">{{h.label}}</span><span style="{{h.valueStyle}}">{{h.value}}</span><span style="{{h.noteStyle}}">{{h.note}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px;">
+        <section style="{{S.card}}">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
+            <div><h2 style="{{S.h2}}">Interview trend</h2><p style="{{S.help}}">Scheduled, appeared and selected, {{periodLabel}}.</p></div>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px;"><sc-for list="{{legend}}" as="g" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px; {{g.text}}"><span style="{{g.swatch}}"></span>{{g.label}}</span></sc-for></div>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 10px; height: 220px; padding-top: 8px; overflow-x: auto;">
+            <sc-for list="{{trend}}" as="b" hint-placeholder-count="6">
+              <div style="flex: 1 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%;">
+                <div style="display: flex; align-items: flex-end; gap: 3px; height: 100%; width: 100%; justify-content: center;" title="{{b.title}}">
+                  <div style="{{b.s}}"></div><div style="{{b.a}}"></div><div style="{{b.x}}"></div>
+                </div>
+                <span style="{{b.labelStyle}}">{{b.label}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="{{S.card}}">
+          <div><h2 style="{{S.h2}}">Hiring funnel</h2><p style="{{S.help}}">From an automatic match to a selection, {{periodLabel}}.</p></div>
+          <sc-for list="{{funnel}}" as="f" hint-placeholder-count="6">
+            <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px; align-items: center; gap: 12px;">
+              <span style="{{f.labelStyle}}">{{f.label}}</span>
+              <div aria-hidden="true" style="{{f.track}}"><div style="{{f.fill}}"></div></div>
+              <span style="{{f.valStyle}}">{{f.value}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+      <section style="{{S.card}}">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
+          <div><h2 style="{{S.h2}}">Tech stack: demand, supply and hires</h2><p style="{{S.help}}">Demand is open requirements asking for the skill. Supply is registered profiles that have it.</p></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px;"><sc-for list="{{techLegend}}" as="g" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 6px; {{g.text}}"><span style="{{g.swatch}}"></span>{{g.label}}</span></sc-for></div>
+        </div>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead><tr><sc-for list="{{techHead}}" as="h" hint-placeholder-count="6"><th scope="col" style="{{h.style}}">{{h.label}}</th></sc-for></tr></thead>
+            <tbody>
+              <sc-for list="{{techRows}}" as="r" hint-placeholder-count="8">
+                <tr>
+                  <td style="{{r.tdStrong}}">{{r.k}}</td>
+                  <td style="{{r.tdBar}}"><div style="display: flex; flex-direction: column; gap: 4px;"><div style="{{r.dBar}}"></div><div style="{{r.sBar}}"></div></div></td>
+                  <td style="{{r.tdNum}}">{{r.demand}} / {{r.supply}}</td>
+                  <td style="{{r.tdNum}}">{{r.iv}}</td>
+                  <td style="{{r.tdNum}}">{{r.sel}}</td>
+                  <td style="{{r.td}}"><span style="{{r.chip}}">{{r.status}}</span></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; align-items: start;">
+        <section style="{{S.card}}">
+          <div><h2 style="{{S.h2}}">Clients: who hired the most</h2><p style="{{S.help}}">Sorted by selections, {{periodLabel}}.</p></div>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead><tr><sc-for list="{{clientHead}}" as="h" hint-placeholder-count="6"><th scope="col" style="{{h.style}}">{{h.label}}</th></sc-for></tr></thead>
+              <tbody>
+                <sc-for list="{{clientRows}}" as="r" hint-placeholder-count="5">
+                  <tr>
+                    <td style="{{r.tdStrong}}"><div>{{r.k}}</div><div style="{{r.small}}">{{r.stack}}</div></td>
+                    <td style="{{r.tdNum}}">{{r.reqs}}</td>
+                    <td style="{{r.tdNum}}">{{r.iv}}</td>
+                    <td style="{{r.tdNum}}">{{r.app}}</td>
+                    <td style="{{r.tdNum}}"><span style="{{r.selStyle}}">{{r.sel}}</span></td>
+                    <td style="{{r.tdNum}}">{{r.conv}}%</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section style="{{S.card}}">
+          <div><h2 style="{{S.h2}}">Bench and bandwidth</h2><p style="{{S.help}}">Free hours per week across all {{orgProfiles}} registered profiles.</p></div>
+          <div aria-hidden="true" style="display: flex; height: 22px; border-radius: {{t.pillS}}; overflow: hidden; gap: 2px;">
+            <sc-for list="{{bench}}" as="b" hint-placeholder-count="4"><div style="{{b.seg}}"></div></sc-for>
+          </div>
+          <sc-for list="{{bench}}" as="b" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid {{b.hair}};"><span style="display: inline-flex; align-items: center; gap: 8px; {{b.text}}"><span style="{{b.swatch}}"></span>{{b.label}}</span><span style="{{b.valStyle}}">{{b.value}}</span></div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.sReqs}}" hint-placeholder-val="{{false}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; align-items: start;">
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">New requirement</h2>
+        <sc-for list="{{formFields}}" as="f" hint-placeholder-count="7">
+          <dc-import name="Field" ff="{{f.ff}}" label="{{f.label}}" value="{{f.value}}" change="{{f.change}}" placeholder="{{f.placeholder}}" multiline="{{f.multiline}}" hint-size="100%,72px"></dc-import>
+        </sc-for>
+        <sc-for list="{{reqSwitches}}" as="w" hint-placeholder-count="2">
+          <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
+        </sc-for>
+        <div><dc-import name="Btn" ff="{{isFF}}" label="Post and auto-match" kind="primary" icon="{{yes}}" press="{{postReq}}" hint-size="230px,44px"></dc-import></div>
+      </section>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">On the feed</h2>
+        <sc-for list="{{feed}}" as="r" hint-placeholder-count="3">
+          <button type="button" onClick="{{r.open}}" style="{{r.style}}">
+            <span style="display: flex; justify-content: space-between; gap: 12px; width: 100%;"><span style="font: 600 16px/1.4 {{r.font}};">{{r.title}}</span><span style="{{r.pctStyle}}">Top {{r.top}}%</span></span>
+            <span style="{{r.sub}}">{{r.client}} · {{r.mustText}} · {{r.need}} h/wk</span>
+            <span style="{{r.sub}}">Posted {{r.posted}} by {{r.by}}</span>
+            <span style="{{r.statusChip}}">{{r.statusText}}</span>
+          </button>
+        </sc-for>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.reqPicker}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+      <div role="group" aria-label="Requirement" style="{{S.segWrap}}; flex-wrap: wrap;">
+        <sc-for list="{{reqTabs}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}">{{r.short}}</button></sc-for>
+      </div>
+      <p style="{{S.small}}">{{req.client}} · must have {{req.mustText}} · {{req.minExp}}+ yrs · {{req.need}} h/week · starts {{req.start}}</p>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.sRanked}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; flex-direction: column; gap: 16px;">
+      <div style="{{S.cardTight}}">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+          <span style="{{S.body}}">Score = must-have skills 50 · nice-to-have 10 · experience 15 · free bandwidth 25. <strong style="color: {{t.good}};">{{req.statusText}}</strong></span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4px 24px;">
+          <sc-for list="{{rankSwitches}}" as="w" hint-placeholder-count="2">
+            <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
+          </sc-for>
+        </div>
+      </div>
+      <sc-for list="{{matches}}" as="m" hint-placeholder-count="4">
+        <article style="{{m.card}}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
+            <span style="{{m.rankStyle}}">{{m.rank}}</span>
+            <span aria-hidden="true" style="{{m.avatar}}">{{m.initials}}</span>
+            <div style="flex: 1 1 220px; min-width: 0;">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><h2 style="{{m.h2}}">{{m.name}}</h2><sc-if value="{{m.top}}" hint-placeholder-val="{{false}}"><span style="{{m.topStyle}}">Top profile</span></sc-if><sc-if value="{{m.wasNotified}}" hint-placeholder-val="{{false}}"><span style="{{m.notifiedStyle}}">Notified</span></sc-if></div>
+              <div style="{{m.sub}}">{{m.role}} · {{m.exp}} yrs · on {{m.project}}</div>
+            </div>
+            <div style="{{m.ring}}"><div style="{{m.ringInner}}"><span style="{{m.ringPct}}">{{m.pct}}%</span></div></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 20px;">
+            <sc-for list="{{m.params}}" as="p" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; gap: 8px;"><span style="{{p.labelStyle}}">{{p.label}}</span><span style="{{p.valStyle}}">{{p.val}}</span></div>
+                <div aria-hidden="true" style="{{p.track}}"><div style="{{p.fill}}"></div></div>
+              </div>
+            </sc-for>
+          </div>
+          <ul aria-label="Skill match for {{m.name}}" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px;">
+            <sc-for list="{{m.chips}}" as="c" hint-placeholder-count="4"><li style="{{c.style}}">{{c.label}}</li></sc-for>
+          </ul>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; padding-top: 12px; border-top: 1px solid {{m.hair}};">
+            <label style="{{m.checkLabel}}"><input type="checkbox" checked="{{m.short}}" onChange="{{m.toggleShort}}" style="{{m.checkStyle}}"> Shortlist</label>
+            <label style="{{m.checkLabel}}"><input type="checkbox" checked="{{m.sel}}" onChange="{{m.toggleSel}}" style="{{m.checkStyle}}"> Send a tailored note</label>
+          </div>
+        </article>
+      </sc-for>
+      <section style="{{S.card}}">
+        <div><h2 style="{{S.h2}}">Tailored note to {{selCount}} selected</h2><p style="{{S.help}}">Lands on each person's Opportunities page with this role attached. Leave blank to send the standard nudge.</p></div>
+        <dc-import name="Field" ff="{{isFF}}" label="Message" multiline="{{yes}}" value="{{noteDraft}}" change="{{onNote}}" placeholder="e.g. Your Azure work on the POS rollout fits this client. Free for a quick call Thursday?" hint-size="100%,150px"></dc-import>
+        <div><dc-import name="Btn" ff="{{isFF}}" label="Notify selected" kind="primary" icon="{{yes}}" press="{{sendNote}}" hint-size="190px,44px"></dc-import></div>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.sPool}}" hint-placeholder-val="{{false}}">
+    <div style="display: flex; flex-direction: column; gap: 16px;">
+      <div style="{{S.cardTight}}">
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
+          <div style="flex: 1 1 260px; min-width: 0;"><dc-import name="Field" ff="{{isFF}}" label="Search people or skills" value="{{poolQuery}}" change="{{onPoolQuery}}" placeholder="e.g. Angular, Priya, Azure" hint-size="100%,72px"></dc-import></div>
+          <div style="flex: 1 1 280px; min-width: 0;">
+            <sc-for list="{{poolSwitches}}" as="w" hint-placeholder-count="1">
+              <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
+            </sc-for>
+          </div>
+        </div>
+        <div role="group" aria-label="Filter by tech stack" style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <sc-for list="{{techFilters}}" as="f" hint-placeholder-count="7"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button></sc-for>
+        </div>
+      </div>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">{{poolCount}} profiles</h2>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead><tr><sc-for list="{{poolHead}}" as="h" hint-placeholder-count="5"><th scope="col" style="{{h.style}}">{{h.label}}</th></sc-for></tr></thead>
+            <tbody>
+              <sc-for list="{{pool}}" as="p" hint-placeholder-count="6">
+                <tr>
+                  <td style="{{p.td}}"><div style="display: flex; align-items: center; gap: 12px;"><span aria-hidden="true" style="{{p.avatar}}">{{p.initials}}</span><div><div style="{{p.strong}}">{{p.name}}</div><div style="{{p.small}}">{{p.role}} · {{p.exp}} yrs</div></div></div></td>
+                  <td style="{{p.td}}"><div style="display: flex; flex-wrap: wrap; gap: 4px; min-width: 200px;"><sc-for list="{{p.skillChips}}" as="c" hint-placeholder-count="3"><span style="{{c.style}}">{{c.label}}</span></sc-for></div></td>
+                  <td style="{{p.td}}"><div style="display: flex; flex-wrap: wrap; gap: 4px;"><sc-for list="{{p.learnChips}}" as="c" hint-placeholder-count="1"><span style="{{c.style}}">{{c.label}}</span></sc-for></div></td>
+                  <td style="{{p.td}}"><div style="{{p.small}}">{{p.project}}</div></td>
+                  <td style="{{p.td}}"><div style="display: flex; flex-direction: column; gap: 6px; min-width: 130px;"><div aria-hidden="true" style="{{p.bwTrack}}"><div style="{{p.bwFill}}"></div></div><span style="{{p.bwChip}}">{{p.free}} h free</span></div></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{show.sInvites}}" hint-placeholder-val="{{false}}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start;">
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Shortlisted ({{shortCount}})</h2>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+          <sc-for list="{{shortList}}" as="p" hint-placeholder-count="2">
+            <li style="{{p.row}}"><span aria-hidden="true" style="{{p.avatar}}">{{p.initials}}</span><div style="flex: 1 1 auto; min-width: 0;"><div style="{{p.strong}}">{{p.name}}</div><div style="{{p.small}}">{{p.pct}}% match · {{p.free}} h free</div></div><button type="button" aria-label="Remove {{p.name}} from shortlist" onClick="{{p.remove}}" style="{{p.xStyle}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></li>
+          </sc-for>
+        </ul>
+        <sc-if value="{{noShort}}" hint-placeholder-val="{{false}}"><p style="{{S.help}}">Nobody shortlisted yet. Tick Shortlist on Ranked profiles.</p></sc-if>
+      </section>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Schedule</h2>
+        <div role="radiogroup" aria-label="Invite type" style="{{S.segWrap}}">
+          <button type="button" role="radio" aria-checked="{{isGroup}}" onClick="{{modeGroup}}" style="{{seg.group}}">Group invite</button>
+          <button type="button" role="radio" aria-checked="{{isIndiv}}" onClick="{{modeIndiv}}" style="{{seg.indiv}}">Individual invites</button>
+        </div>
+        <p style="{{S.help}}">{{modeHelp}}</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+          <label style="display: flex; flex-direction: column; gap: 6px; {{S.label}}">Date<select value="{{dDate}}" onChange="{{onDate}}" style="{{S.select}}"><sc-for list="{{dates}}" as="d" hint-placeholder-count="4"><option value="{{d.v}}">{{d.v}}</option></sc-for></select></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; {{S.label}}">Time (IST)<select value="{{dTime}}" onChange="{{onTime}}" style="{{S.select}}"><sc-for list="{{times}}" as="d" hint-placeholder-count="4"><option value="{{d.v}}">{{d.v}}</option></sc-for></select></label>
+        </div>
+        <sc-if value="{{ivSent}}" hint-placeholder-val="{{true}}"><p role="status" style="{{ivStatusStyle}}">{{ivStatus}}</p></sc-if>
+        <div><dc-import name="Btn" ff="{{isFF}}" label="{{inviteLabel}}" kind="primary" icon="{{yes}}" press="{{sendInvite}}" hint-size="230px,44px"></dc-import></div>
+      </section>
+      <section style="{{S.card}}">
+        <h2 style="{{S.h2}}">Activity</h2>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px;">
+          <sc-for list="{{logItems}}" as="l" hint-placeholder-count="3"><li style="display: flex; gap: 12px;"><span aria-hidden="true" style="{{l.dot}}"></span><div><div style="{{l.text}}">{{l.msg}}</div><div style="{{l.when}}">{{l.at}}</div></div></li></sc-for>
+        </ol>
+      </section>
+    </div>
+  </sc-if>
+
+  <p style="{{S.small}}">{{footNote}}</p>
+</main>
+</sc-if>
+
+<sc-if value="{{notAuthed}}" hint-placeholder-val="{{false}}">
+  <div style="min-height: 100vh; display: flex; flex-wrap: wrap;">
+    <div style="flex: 1 1 420px; min-width: 0; padding: 48px; display: flex; flex-direction: column; justify-content: flex-start; gap: 40px; background: {{t.authBg}}; color: {{t.authInk}};">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span aria-hidden="true" style="width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; background: {{t.authInk}}; color: {{t.authBg}}; border-radius: {{t.markR}}; font: 800 16px/1 {{t.ui}};">55</span>
+        <span style="font: {{t.hw}} 20px/1 {{t.font}}; letter-spacing: -0.02em;">TalentPool</span>
+      </div>
+      <div aria-hidden="true" style="flex: 1; display: flex; align-items: center; justify-content: center;">
+        <div style="width: 100%; max-width: 620px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;">
+          <div style="grid-column: 1 / -1; background: {{t.panel}}; color: {{t.ink}}; border-radius: {{t.r}}; padding: 24px; box-shadow: 0 18px 28px -14px rgba(0,0,40,0.45); display: flex; flex-direction: column; gap: 16px; min-width: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center;"><span style="font: 700 18px {{t.font}}; color: {{t.head}};">Interviews</span><span style="font: 600 12px {{t.ui}}; color: {{t.link}}; background: {{t.tint}}; padding: 5px 10px; border-radius: {{t.pillS}};">Last 6 weeks</span></div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+              <div><div style="font: 500 13px {{t.ui}}; color: {{t.muted}};">Scheduled</div><div style="font: 700 30px/1.1 {{t.font}}; color: {{t.head}}; letter-spacing: -0.02em;">58</div></div>
+              <div><div style="font: 500 13px {{t.ui}}; color: {{t.muted}};">Appeared</div><div style="font: 700 30px/1.1 {{t.font}}; color: {{t.head}}; letter-spacing: -0.02em;">46</div></div>
+              <div><div style="font: 500 13px {{t.ui}}; color: {{t.muted}};">Hired</div><div style="font: 700 30px/1.1 {{t.font}}; color: {{t.head}}; letter-spacing: -0.02em; color: {{t.good}};">17</div></div>
+            </div>
+            <svg viewBox="0 0 540 180" width="100%" height="180" preserveAspectRatio="none" style="display: block;">
+              <g stroke="{{t.hair}}" stroke-width="1"><line x1="0" x2="540" y1="20" y2="20"/><line x1="0" x2="540" y1="73" y2="73"/><line x1="0" x2="540" y1="126" y2="126"/><line x1="0" x2="540" y1="178" y2="178"/></g>
+              <path d="M0,114 C54,114 54,93 108,93 C162,93 162,104 216,104 C270,104 270,62 324,62 C378,62 378,73 432,73 C486,73 486,31 540,31 L540,178 L0,178 Z" fill="{{t.c2}}" fill-opacity="0.1"/>
+              <path d="M0,114 C54,114 54,93 108,93 C162,93 162,104 216,104 C270,104 270,62 324,62 C378,62 378,73 432,73 C486,73 486,31 540,31" fill="none" stroke="{{t.c2}}" stroke-width="2.5"/>
+              <path d="M0,125 C54,125 54,114 108,114 C162,114 162,114 216,114 C270,114 270,83 324,83 C378,83 378,93 432,93 C486,93 486,52 540,52" fill="none" stroke="{{t.c1}}" stroke-width="2.5"/>
+              <path d="M0,167 C54,167 54,156 108,156 C162,156 162,156 216,156 C270,156 270,146 324,146 C378,146 378,146 432,146 C486,146 486,125 540,125" fill="none" stroke="{{t.c3}}" stroke-width="2.5"/>
+            </svg>
+          </div>
+          <div style="background: {{t.panel}}; color: {{t.ink}}; border-radius: {{t.r}}; padding: 24px; box-shadow: 0 18px 28px -14px rgba(0,0,40,0.45); display: flex; flex-direction: column; gap: 16px; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #D4DBFF; color: #000090; font: 700 13px {{t.ui}};">AS</span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><b style="font: 700 16px {{t.font}};">Ankit Sharma</b><span style="font: 500 13px {{t.ui}}; color: {{t.muted}};">.NET Lead · 20 h free</span></span>
+              <span style="font: 700 20px {{t.font}}; color: {{t.good}};">96%</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font: 500 13px {{t.ui}}; color: {{t.muted}};"><span>Must-have skills</span><b style="color: {{t.ink}};">3/3</b><span style="grid-column: 1 / -1; height: 6px; background: {{t.barTrack}}; border-radius: 99px; overflow: hidden;"><span style="display: block; height: 100%; width: 100%; background: {{t.good}}; border-radius: 99px;"></span></span></div>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font: 500 13px {{t.ui}}; color: {{t.muted}};"><span>Experience</span><b style="color: {{t.ink}};">8 yrs</b><span style="grid-column: 1 / -1; height: 6px; background: {{t.barTrack}}; border-radius: 99px; overflow: hidden;"><span style="display: block; height: 100%; width: 100%; background: {{t.good}}; border-radius: 99px;"></span></span></div>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font: 500 13px {{t.ui}}; color: {{t.muted}};"><span>Bandwidth</span><b style="color: {{t.ink}};">20 h free</b><span style="grid-column: 1 / -1; height: 6px; background: {{t.barTrack}}; border-radius: 99px; overflow: hidden;"><span style="display: block; height: 100%; width: 83%; background: {{t.good}}; border-radius: 99px;"></span></span></div>
+          </div>
+          <div style="background: {{t.panel}}; color: {{t.ink}}; border-radius: {{t.r}}; padding: 24px; box-shadow: 0 18px 28px -14px rgba(0,0,40,0.45); display: flex; flex-direction: column; gap: 16px; min-width: 0;">
+            <span style="font: 700 18px {{t.font}}; color: {{t.head}};">Availability</span>
+            <svg viewBox="0 0 120 120" width="130" height="130" style="align-self: center;">
+              <circle cx="60" cy="60" r="46" fill="none" stroke="{{t.c1}}" stroke-width="14" stroke-dasharray="113 289" transform="rotate(-90 60 60)"/>
+              <circle cx="60" cy="60" r="46" fill="none" stroke="{{t.c2}}" stroke-width="14" stroke-dasharray="80 289" stroke-dashoffset="-115" transform="rotate(-90 60 60)"/>
+              <circle cx="60" cy="60" r="46" fill="none" stroke="{{t.c3}}" stroke-width="14" stroke-dasharray="90 289" stroke-dashoffset="-197" transform="rotate(-90 60 60)"/>
+              <text x="60" y="62" text-anchor="middle" style="font: 700 24px {{t.font}}; fill: {{t.head}};">104</text>
+              <text x="60" y="78" text-anchor="middle" style="font: 500 10px {{t.ui}}; fill: {{t.muted}};">profiles</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="flex: 1 1 420px; min-width: 0; padding: 32px 24px 48px; display: flex; flex-direction: column; align-items: center; gap: 24px; background: {{t.bg}};">
+      <div style="align-self: flex-end;">
+        <div role="group" aria-label="Theme" style="{{S.segWrap}}">
+          <button type="button" aria-pressed="{{isFF}}" onClick="{{setFF}}" style="{{seg.ff}}">55</button>
+          <button type="button" aria-pressed="{{isInd}}" onClick="{{setInd}}" style="{{seg.ind}}">Industry</button>
+        </div>
+      </div>
+      <div style="width: 100%; max-width: 440px; margin: auto 0; display: flex; flex-direction: column; gap: 18px; {{S.authCard}}">
+        <div role="tablist" aria-label="Sign in or register" style="{{S.segWrap}}; display: flex;">
+          <button type="button" role="tab" aria-selected="{{auth.isSignIn}}" onClick="{{auth.toSignIn}}" style="{{auth.tabIn}}">Sign in</button>
+          <button type="button" role="tab" aria-selected="{{auth.isRegister}}" onClick="{{auth.toRegister}}" style="{{auth.tabReg}}">Create account</button>
+        </div>
+        <div>
+          <h2 style="margin: 0; font: {{t.hw}} 28px/1.2 {{t.font}}; color: {{t.head}}; letter-spacing: -0.025em;">{{auth.title}}</h2>
+        </div>
+        <div role="radiogroup" aria-label="I am" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+          <sc-for list="{{auth.roles}}" as="r" hint-placeholder-count="2">
+            <button type="button" role="radio" aria-checked="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}"><span style="{{r.titleStyle}}">{{r.title}}</span><span style="{{r.subStyle}}">{{r.sub}}</span></button>
+          </sc-for>
+        </div>
+        <sc-if value="{{auth.isRegister}}" hint-placeholder-val="{{false}}"><dc-import name="Field" ff="{{isFF}}" label="Full name" value="{{auth.name}}" change="{{auth.onName}}" placeholder="e.g. Ankit Sharma" hint-size="100%,72px"></dc-import></sc-if>
+        <dc-import name="Field" ff="{{isFF}}" type="email" label="Work email" value="{{auth.email}}" change="{{auth.onEmail}}" placeholder="name@company.com" hint-size="100%,72px"></dc-import>
+        <dc-import name="Field" ff="{{isFF}}" type="password" label="Password" value="{{auth.pass}}" change="{{auth.onPass}}" placeholder="{{auth.passHint}}" hint-size="100%,72px"></dc-import>
+        <sc-if value="{{auth.showSkills}}" hint-placeholder-val="{{false}}"><dc-import name="Field" ff="{{isFF}}" label="Your main skills, comma separated" value="{{auth.skills}}" change="{{auth.onSkills}}" placeholder="e.g. Angular, .NET Core, SQL Server" hint-size="100%,72px"></dc-import></sc-if>
+        <sc-if value="{{auth.isSignIn}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;">
+            <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font: 500 14px {{t.ui}}; color: {{t.ink}}; cursor: pointer;"><input type="checkbox" checked="{{auth.remember}}" onChange="{{auth.onRemember}}" style="width: 18px; height: 18px; accent-color: {{t.primary}};"> Keep me signed in</label>
+            <dc-import name="Btn" ff="{{isFF}}" label="Forgot password" kind="plain" press="{{auth.forgot}}" hint-size="170px,44px"></dc-import>
+          </div>
+        </sc-if>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <dc-import name="Btn" ff="{{isFF}}" label="{{auth.cta}}" kind="primary" icon="{{yes}}" press="{{auth.submit}}" hint-size="200px,44px"></dc-import>
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 12px; font: 500 13px {{t.ui}}; color: {{t.muted}};"><span style="flex: 1; height: 1px; background: {{t.hair}};"></span>or<span style="flex: 1; height: 1px; background: {{t.hair}};"></span></div>
+          <dc-import name="Btn" ff="{{isFF}}" label="Continue with Microsoft work account" kind="secondary" press="{{auth.sso}}" hint-size="320px,44px"></dc-import>
+        </div>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}">
+  <div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 14px 20px; background: {{t.toastBg}}; color: #FFFFFF; border-radius: {{t.toastR}}; font: 500 15px/1.4 {{t.ui}}; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">{{toast}}</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["55 in-house","Industry standard"],"default":"55 in-house"},"startOn":{"editor":"enum","options":["Sign in page","Portal"],"default":"Sign in page"},"startView":{"editor":"enum","options":["Candidate","Sales"],"default":"Sales"},"$preview":{"width":1440,"height":2400}}'>
+const APPLE_FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', sans-serif";
+const THEMES = {
+  ff: { bg: '#F8F9FE', localBg: '#FFFFFF', panel: '#FFFFFF', panel2: '#F8F9FE', ink: '#000000', muted: 'rgba(0,0,0,0.70)', head: '#000090', primary: '#000099', onPrimary: '#F8F9FE', link: '#000090', hair: 'rgba(0,0,0,0.10)', cardBorder: 'rgba(0,0,0,0.20)', tint: '#EEF0FB', navBg: 'rgba(255,255,255,0.88)', r: '0px', rs: '0px', pill: '0px', pillS: '0px', markR: '0px', toastR: '0px', segR: '0px', hw: 500, h1w: 500, track: '-0.01em', font: "'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif", ui: "Manrope, -apple-system, 'Segoe UI', sans-serif", good: '#1E6B2E', goodBg: '#E3FFF0', warn: '#7A4300', warnBg: '#FFEDA9', learnBg: '#D4DBFF', learn: '#000090', alert: '#C62828', c1: '#000099', c2: '#386CB3', c3: '#1E6B2E', c4: '#ACA6FF', barTrack: 'rgba(0,0,153,0.10)', offTrack: '#C9CBD8', toastBg: '#000090', authBg: '#000090', authInk: '#F8F9FE' },
+  ind: { bg: '#F5F5F7', localBg: 'rgba(255,255,255,0.72)', panel: '#FFFFFF', panel2: '#F5F5F7', ink: '#1D1D1F', muted: '#6E6E73', head: '#1D1D1F', primary: '#0071E3', onPrimary: '#FFFFFF', link: '#0066CC', hair: '#E8E8ED', cardBorder: 'transparent', tint: '#F0F6FF', navBg: 'rgba(251,251,253,0.8)', r: '18px', rs: '12px', pill: '980px', pillS: '999px', markR: '9px', toastR: '14px', segR: '980px', hw: 600, h1w: 600, track: '-0.025em', font: APPLE_FONT, ui: APPLE_FONT, good: '#1D7A35', goodBg: '#E3F6E8', warn: '#B64400', warnBg: '#FFF1E6', learnBg: '#F1EBFF', learn: '#6E3FC9', alert: '#E30000', c1: '#0071E3', c2: '#7FB2F0', c3: '#1D7A35', c4: '#BF4800', barTrack: '#E8E8ED', offTrack: '#D2D2D7', toastBg: '#1D1D1F', authBg: '#1D1D1F', authInk: '#F5F5F7' }
+};
+const PEOPLE = [
+  { id: 'ankit', name: 'Ankit Sharma', role: '.NET Lead', exp: 8, initials: 'AS', hue: '#D4DBFF' },
+  { id: 'karan', name: 'Karan Singh', role: 'Full-Stack Developer', exp: 4, skills: ['Angular', '.NET Core', 'SQL Server'], learning: ['Azure'], hours: 16, project: 'HR portal revamp', initials: 'KS', hue: '#E3FFF0' },
+  { id: 'sneha', name: 'Sneha Kapoor', role: 'Angular Developer', exp: 5, skills: ['Angular', 'TypeScript', 'RxJS', 'NgRx', 'SQL Server'], learning: ['.NET Core'], hours: 0, project: 'bench', initials: 'SK', hue: '#FFEDA9' },
+  { id: 'rahul', name: 'Rahul Verma', role: 'Senior .NET Engineer', exp: 10, skills: ['.NET Core', 'C#', 'SQL Server', 'Azure', 'Azure DevOps'], learning: ['Angular'], hours: 32, project: 'Fintech API platform', initials: 'RV', hue: '#D4DBFF' },
+  { id: 'priya', name: 'Priya Nair', role: 'Front-End Engineer', exp: 6, skills: ['React', 'TypeScript', 'Node.js', 'AWS'], learning: ['Angular'], hours: 10, project: 'Martech dashboard', initials: 'PN', hue: '#E3FFF0' },
+  { id: 'arjun', name: 'Arjun Mehta', role: 'Data Engineer', exp: 7, skills: ['Python', 'Spark', 'SQL', 'Airflow'], learning: ['LLM agents'], hours: 20, project: 'Warehouse migration', initials: 'AM', hue: '#FFEDA9' },
+  { id: 'meera', name: 'Meera Iyer', role: 'Backend Engineer', exp: 9, skills: ['Java', 'Spring Boot', 'Kafka', 'SQL'], learning: ['Go'], hours: 36, project: 'Payments core', initials: 'MI', hue: '#D4DBFF' },
+  { id: 'vikram', name: 'Vikram Rao', role: 'Cloud Engineer', exp: 6, skills: ['Azure', 'Kubernetes', 'Terraform', '.NET Core'], learning: ['Python'], hours: 24, project: 'Infra uplift', initials: 'VR', hue: '#E3FFF0' }
+];
+const REQS = [
+  { id: 'r1', title: 'Senior Full-Stack Engineer (.NET + Angular)', short: '.NET + Angular lead', client: 'Retail client, UK', must: ['Angular', '.NET Core', 'SQL Server'], nice: ['Azure'], minExp: 5, need: 24, start: '4 Jan 2027', posted: 'today, 10:20', by: 'Sagar J.' },
+  { id: 'r2', title: 'React Front-End Developer', short: 'React front end', client: 'Martech client, Sweden', must: ['React', 'TypeScript'], nice: ['Node.js', 'Angular'], minExp: 3, need: 20, start: '11 Jan 2027', posted: 'yesterday', by: 'Neha R.' },
+  { id: 'r3', title: 'Data Engineer, agentic AI pipeline', short: 'Data engineer, AI', client: 'Logistics client, Dubai', must: ['Python', 'Spark', 'SQL'], nice: ['LLM agents', 'Azure'], minExp: 5, need: 40, start: '18 Jan 2027', posted: '2 Dec', by: 'Sagar J.' }
+];
+const PERIODS = {
+  '30d': { label: '30 days', long: 'last 30 days', f: 1, kpi: { profiles: 128, bench: 34, iv: 58, app: 46, sel: 17, tts: '1.8 days', score: 84 }, delta: { iv: '+12%', app: '+9%', sel: '+3 vs prior', tts: '-0.4 days' },
+    trend: [['9 Nov', 12, 10, 3], ['16 Nov', 14, 11, 4], ['23 Nov', 15, 12, 5], ['30 Nov', 17, 13, 5]] },
+  '90d': { label: 'Quarter', long: 'this quarter', f: 2.7, kpi: { profiles: 128, bench: 34, iv: 151, app: 118, sel: 41, tts: '2.1 days', score: 82 }, delta: { iv: '+18%', app: '+15%', sel: '+9 vs prior', tts: '-0.6 days' },
+    trend: [['Sep', 44, 34, 11], ['Oct', 49, 38, 13], ['Nov', 58, 46, 17]] },
+  '12m': { label: 'Year', long: 'this year', f: 9.5, kpi: { profiles: 128, bench: 34, iv: 512, app: 401, sel: 139, tts: '2.6 days', score: 80 }, delta: { iv: '+41%', app: '+38%', sel: '+44 vs 2025', tts: '-1.3 days' },
+    trend: [['Jan', 28, 21, 6], ['Feb', 31, 24, 8], ['Mar', 35, 27, 9], ['Apr', 33, 26, 9], ['May', 38, 30, 10], ['Jun', 41, 31, 11], ['Jul', 40, 32, 11], ['Aug', 46, 36, 12], ['Sep', 44, 34, 11], ['Oct', 49, 38, 13], ['Nov', 58, 46, 17], ['Dec', 69, 56, 22]] }
+};
+const TECH = [
+  { k: 'Angular', demand: 9, supply: 22, iv: 14, sel: 5 }, { k: '.NET Core', demand: 8, supply: 26, iv: 12, sel: 5 },
+  { k: 'React', demand: 7, supply: 15, iv: 10, sel: 3 }, { k: 'SQL Server', demand: 6, supply: 30, iv: 8, sel: 2 },
+  { k: 'Python', demand: 6, supply: 11, iv: 7, sel: 1 }, { k: 'Azure', demand: 5, supply: 18, iv: 4, sel: 1 },
+  { k: 'Spark', demand: 3, supply: 5, iv: 2, sel: 0 }, { k: 'Java', demand: 3, supply: 14, iv: 1, sel: 0 }
+];
+const CLIENTS = [
+  { k: 'Retail client, UK', stack: '.NET + Angular', reqs: 4, iv: 18, app: 15, sel: 6 },
+  { k: 'Fintech client, London', stack: '.NET Core, Azure', reqs: 3, iv: 13, app: 11, sel: 5 },
+  { k: 'Martech client, Sweden', stack: 'React, Node.js', reqs: 2, iv: 11, app: 8, sel: 3 },
+  { k: 'Logistics client, Dubai', stack: 'Python, Spark', reqs: 2, iv: 9, app: 7, sel: 2 },
+  { k: 'Insurance client, Stockholm', stack: 'Java, Kafka', reqs: 1, iv: 7, app: 5, sel: 1 }
+];
+const HISTORY = [
+  { date: '18 Nov', role: 'Angular Lead', client: 'Fintech client, London', outcome: 'Selected' },
+  { date: '4 Nov', role: '.NET API Developer', client: 'Insurance client, Stockholm', outcome: 'Not selected' },
+  { date: '21 Oct', role: 'Full-Stack Engineer', client: 'Retail client, UK', outcome: 'Selected' },
+  { date: '2 Oct', role: 'Azure Developer', client: 'Fintech client, London', outcome: 'Not selected' },
+  { date: '12 Sep', role: 'Tech Lead, .NET', client: 'Logistics client, Dubai', outcome: 'Not selected' },
+  { date: '28 Aug', role: 'Angular Developer', client: 'Martech client, Sweden', outcome: 'Not selected' }
+];
+const DATES = ['Thu, 10 Dec', 'Fri, 11 Dec', 'Mon, 14 Dec', 'Tue, 15 Dec'];
+const TIMES = ['10:00 AM', '11:00 AM', '2:30 PM', '4:00 PM'];
+const low = (s) => String(s).trim().toLowerCase();
+
+function score(p, r, learnCredit) {
+  const has = (s) => p.skills.some((x) => low(x) === low(s));
+  const learns = (s) => learnCredit && p.learning.some((x) => low(x) === low(s));
+  const mustVal = r.must.length ? r.must.reduce((a, s) => a + (has(s) ? 1 : learns(s) ? 0.25 : 0), 0) / r.must.length : 1;
+  const niceVal = r.nice.length ? r.nice.reduce((a, s) => a + (has(s) ? 1 : learns(s) ? 0.5 : 0), 0) / r.nice.length : 1;
+  const expVal = Math.min(p.exp / Math.max(r.minExp, 1), 1);
+  const free = Math.max(40 - p.hours, 0);
+  const bwVal = Math.min(free / Math.max(r.need, 1), 1);
+  return {
+    total: Math.round(mustVal * 50 + niceVal * 10 + expVal * 15 + bwVal * 25), mustVal, niceVal, expVal, bwVal, free,
+    mustHit: r.must.filter(has), niceHit: r.nice.filter(has),
+    missing: r.must.concat(r.nice).filter((s) => !has(s) && !learns(s)),
+    learningHit: r.must.concat(r.nice).filter((s) => !has(s) && learns(s))
+  };
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      authed: null, authMode: 'signin', authRole: 'candidate', remember: true, a: { name: '', email: '', pass: '', skills: '' },
+      view: null, theme: null, cTab: 'overview', sTab: 'dash', period: '30d',
+      skills: ['Angular', '.NET Core', 'SQL Server', 'Azure', 'C#'], learning: ['React', 'Kubernetes'],
+      newSkill: '', newLearn: '', project: 'Retail POS modernisation', projRole: 'Tech lead, API layer',
+      hours: 20, resume: 'Ankit_Sharma_Resume_2026.pdf', savedAt: '2 days ago',
+      openToWork: true, emailToo: true, inApp: true,
+      reqs: REQS, reqId: 'r1', autoNotify: true, learnCredit: true, hideBooked: false,
+      poolQuery: '', poolTech: 'All', poolFree: false,
+      notified: { r1: true, r2: true },
+      notes: { r1: { by: 'Sagar J.', text: 'Your Azure work on the POS rollout is close to what this client asked for. Worth a look before Thursday.' } },
+      interest: {}, short: { r1: ['ankit', 'karan'] }, sel: {},
+      iv: { r1: { sent: true, mode: 'group', date: 'Thu, 10 Dec', time: '11:00 AM', prev: '', status: 'Scheduled', by: 'Sagar J.' } },
+      dMode: 'group', dDate: 'Thu, 10 Dec', dTime: '11:00 AM', noteDraft: '',
+      f: { title: '', client: '', must: '', nice: '', minExp: '', need: '', jd: '' },
+      log: [
+        { at: 'Today, 10:42', msg: 'Group invite sent for Senior Full-Stack Engineer (.NET + Angular): Thu, 10 Dec at 11:00 AM' },
+        { at: 'Today, 10:21', msg: 'Top 3 profiles auto-notified for Senior Full-Stack Engineer (.NET + Angular)' }
+      ],
+      toast: ''
+    };
+  }
+  componentWillUnmount() { clearTimeout(this._tt); }
+  say(msg, extra) {
+    clearTimeout(this._tt);
+    this.setState(Object.assign({ toast: msg }, extra || {}));
+    this._tt = setTimeout(() => this.setState({ toast: '' }), 3200);
+  }
+  addLog(msg) { return [{ at: 'Just now', msg }].concat(this.state.log); }
+
+  renderVals() {
+    const s = this.state;
+    const themeKey = s.theme || ((this.props.theme ?? '55 in-house') === 'Industry standard' ? 'ind' : 'ff');
+    const t = THEMES[themeKey];
+    const isFF = themeKey === 'ff';
+    const view = s.view || ((this.props.startView ?? 'Sales') === 'Candidate' ? 'candidate' : 'sales');
+    const isCand = view === 'candidate';
+    const P = PERIODS[s.period];
+
+    const me = Object.assign({}, PEOPLE[0], { skills: s.skills, learning: s.learning, hours: s.hours, project: s.project });
+    const people = [me].concat(PEOPLE.slice(1));
+    const rank = (r) => people.map((p) => ({ p, sc: score(p, r, s.learnCredit) })).sort((a, b) => b.sc.total - a.sc.total);
+    const req = s.reqs.find((r) => r.id === s.reqId) || s.reqs[0];
+
+    // ---- style system
+    const card = `background:${t.panel};border:1px solid ${t.cardBorder};border-radius:${t.r};padding:28px;display:flex;flex-direction:column;gap:18px;min-width:0`;
+    const small = `margin:0;font:500 13px/1.45 ${t.ui};color:${t.muted};letter-spacing:-0.005em`;
+    const h2 = `margin:0;font:${t.hw} 21px/1.25 ${t.font};color:${t.ink};letter-spacing:${t.track}`;
+    const chipBase = `display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;border-radius:${t.pill};font:600 12px/1 ${t.ui};white-space:nowrap`;
+    const chip = { neutral: `${chipBase};background:${t.panel2};color:${t.ink};border:1px solid ${t.hair}`, good: `${chipBase};background:${t.goodBg};color:${t.good}`, warn: `${chipBase};background:${t.warnBg};color:${t.warn}`, learn: `${chipBase};background:${t.learnBg};color:${t.learn}`, brand: `${chipBase};background:${t.primary};color:${t.onPrimary}`, tint: `${chipBase};background:${t.tint};color:${t.link}` };
+    const S = {
+      card, small, h2,
+      cardTight: card.replace('padding:28px', 'padding:20px 24px').replace('gap:18px', 'gap:14px'),
+      h1: `margin:8px 0 8px;font:${t.h1w} clamp(34px, 4.2vw, 52px)/1.07 ${t.font};color:${t.head};letter-spacing:${isFF ? '-0.01em' : '-0.035em'}`,
+      lead: `margin:0;max-width:720px;font:400 19px/1.45 ${t.font};color:${t.muted};letter-spacing:${isFF ? '0.01em' : '-0.015em'}`,
+      kicker: `display:inline-block;font:600 15px/1.2 ${t.ui};color:${t.warn === '#B64400' ? '#B64400' : t.link};letter-spacing:-0.01em`,
+      help: `margin:6px 0 0;font:400 15px/1.5 ${t.font};color:${t.muted};letter-spacing:-0.01em`,
+      body: `margin:0;font:400 15px/1.5 ${t.font};color:${t.ink}`,
+      label: `font:600 13px/1.4 ${t.ui};color:${t.ink}`,
+      segWrap: `display:inline-flex;gap:2px;padding:3px;background:${isFF ? t.panel2 : 'rgba(118,118,128,0.12)'};border:${isFF ? `1px solid ${t.hair}` : 'none'};border-radius:${t.segR}`,
+      select: `height:44px;width:100%;padding:0 12px;border:1px solid ${isFF ? 'rgba(35,86,246,0.20)' : '#D2D2D7'};border-radius:${t.rs};background:${isFF ? '#F8F9FE' : '#FFFFFF'};color:${t.ink};font:400 16px ${t.font}`,
+      authCard: isFF ? `background:${t.panel};border:1px solid ${t.cardBorder};padding:32px` : `background:${t.panel};border-radius:24px;padding:36px;box-shadow:0 4px 24px rgba(0,0,0,0.06)`,
+      fileRow: `display:flex;align-items:center;gap:14px;padding:14px;background:${t.panel2};border-radius:${t.rs}`,
+      drop: `position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:64px;padding:12px;border:1.5px dashed ${t.primary};border-radius:${t.rs};color:${t.link};font:600 15px ${t.ui};cursor:pointer`
+    };
+    const segStyle = (on) => `min-height:36px;padding:0 16px;border:none;border-radius:${t.segR};background:${on ? (isFF ? t.primary : '#FFFFFF') : 'transparent'};color:${on ? (isFF ? t.onPrimary : '#1D1D1F') : t.ink};box-shadow:${on && !isFF ? '0 1px 3px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04)' : 'none'};font:${on ? 600 : 500} 14px/1 ${t.ui};letter-spacing:-0.01em;cursor:pointer;white-space:nowrap`;
+    const pillStyle = (on) => `min-height:36px;padding:0 16px;border:1px solid ${on ? t.primary : t.hair};border-radius:${t.pill};background:${on ? t.primary : t.panel};color:${on ? t.onPrimary : t.ink};font:${on ? 600 : 500} 14px/1 ${t.ui};cursor:pointer;white-space:nowrap`;
+    const xStyle = `display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;border-radius:${t.pillS}`;
+    const pctColor = (v) => (v >= 80 ? t.good : v >= 60 ? t.link : t.muted);
+    const bar = (v, color) => ({ track: `height:8px;background:${t.barTrack};border-radius:${t.pillS};overflow:hidden`, fill: `width:${Math.max(0, Math.min(100, Math.round(v * 100)))}%;height:100%;background:${color || t.c1};border-radius:${t.pillS}` });
+    const ring = (pct, size) => ({
+      ring: `flex:0 0 auto;width:${size}px;height:${size}px;border-radius:999px;background:conic-gradient(${pctColor(pct)} ${pct * 3.6}deg, ${t.barTrack} 0);display:flex;align-items:center;justify-content:center`,
+      ringInner: `width:${size - 14}px;height:${size - 14}px;border-radius:999px;background:${t.panel};display:flex;flex-direction:column;align-items:center;justify-content:center`,
+      ringPct: `font:700 ${size > 80 ? 26 : 18}px/1 ${t.font};color:${pctColor(pct)};letter-spacing:-0.02em`,
+      ringLabel: `font:500 12px/1.3 ${t.ui};color:${t.muted}`
+    });
+    const sw = (key, label, help, onFlip) => {
+      const on = !!s[key];
+      return { on, label, help,
+        row: `display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:52px;padding:8px 0;border:none;background:transparent;color:${t.ink};cursor:pointer`,
+        labelStyle: `font:500 15px/1.35 ${t.font};color:${t.ink}`, helpStyle: `font:400 13px/1.4 ${t.ui};color:${t.muted}`,
+        track: `flex:0 0 auto;position:relative;width:51px;height:31px;border-radius:${isFF ? '0px' : '999px'};background:${on ? (isFF ? t.primary : '#34C759') : t.offTrack};transition:background 200ms ease`,
+        knob: `position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:${isFF ? '0px' : '999px'};background:#FFFFFF;box-shadow:0 2px 4px rgba(0,0,0,0.22);transform:translateX(${on ? 20 : 0}px);transition:transform 200ms ease`,
+        toggle: () => { const v = !this.state[key]; this.setState({ [key]: v }); if (onFlip) onFlip(v); } };
+    };
+    const th = (label, align) => ({ label, style: `text-align:${align || 'left'};padding:10px 12px;font:600 12px/1.3 ${t.ui};color:${t.muted};border-bottom:1px solid ${t.hair};white-space:nowrap` });
+    const td = `padding:14px 12px;border-bottom:1px solid ${t.hair};font:400 14px/1.45 ${t.font};color:${t.ink};vertical-align:middle`;
+    const tdStrong = `${td};font-weight:600`;
+    const tdNum = `${td};text-align:right;font-variant-numeric:tabular-nums;font-weight:600`;
+    const avatarStyle = (hue, size) => `flex:0 0 auto;width:${size || 44}px;height:${size || 44}px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:${hue};color:#000090;font:700 13px ${t.ui}`;
+    const tile = (accent) => `background:${t.panel};border:1px solid ${t.cardBorder};border-radius:${t.r};padding:20px 22px;display:flex;flex-direction:column;gap:6px;min-width:0`;
+    const kpi = (label, value, note, tone) => ({ label, value: String(value), note, tile: tile(),
+      labelStyle: `font:500 13px/1.3 ${t.ui};color:${t.muted}`,
+      valueStyle: `font:${isFF ? 500 : 600} 34px/1.1 ${t.font};color:${t.head};letter-spacing:-0.03em;font-variant-numeric:tabular-nums`,
+      noteStyle: `font:600 12px/1.4 ${t.ui};color:${tone === 'good' ? t.good : tone === 'warn' ? t.warn : t.muted}` });
+
+    // ---- candidate data
+    const free = Math.max(40 - s.hours, 0);
+    const bwLabel = !s.openToWork ? 'Not open to new work' : free >= 32 ? 'Available full-time' : free >= 16 ? 'Available part-time' : free > 0 ? 'Limited availability' : 'Fully booked';
+    const bwb = bar(s.hours / 40, t.c1);
+    const bw = { free, label: bwLabel, chip: s.openToWork && free >= 16 ? chip.good : chip.warn, track: `height:12px;background:${t.goodBg};border-radius:${t.pillS};overflow:hidden`, fill: bwb.fill };
+    const mkChips = (list, key) => list.map((k) => ({ label: k, ff: isFF, ind: !isFF, no: false, xStyle, style: key === 'learning' ? chip.learn : chip.neutral, remove: () => this.setState({ [key]: this.state[key].filter((x) => x !== k) }) }));
+
+    const notifs = [], otherRoles = [];
+    s.reqs.forEach((r) => {
+      const ranked = rank(r);
+      const idx = ranked.findIndex((x) => x.p.id === 'ankit');
+      const sc = ranked[idx].sc;
+      const note = s.notes[r.id];
+      if (s.openToWork && ((s.notified[r.id] && idx < 3 && sc.total >= 60) || !!note)) {
+        const interested = !!s.interest[r.id];
+        notifs.push(Object.assign(ring(sc.total, 104), {
+          title: r.title, client: r.client, start: r.start, need: r.need, by: r.by, pct: sc.total, font: t.font, yes: true, ff: isFF,
+          kicker: interested ? 'You replied' : 'New match for you', kickerStyle: interested ? chip.neutral : chip.tint,
+          card, h2: `margin:0;font:${t.hw} 24px/1.25 ${t.font};color:${t.head};letter-spacing:${t.track}`, sub: small,
+          chips: sc.mustHit.concat(sc.niceHit).map((x) => ({ label: x, style: chip.good }))
+            .concat(sc.learningHit.map((x) => ({ label: 'Learning ' + x, style: chip.learn })))
+            .concat(sc.missing.map((x) => ({ label: 'Gap: ' + x, style: chip.warn })))
+            .concat([{ label: `${sc.free} h free of ${r.need} h needed`, style: sc.bwVal >= 1 ? chip.good : chip.warn }]),
+          hasNote: !!note, noteBy: note ? `Note from ${note.by}` : '', noteText: note ? note.text : '',
+          noteStyle: `padding:14px 16px;background:${t.tint};border-radius:${t.rs};font:400 15px/1.55 ${t.font};color:${t.ink}`,
+          interested, ask: !interested, okStyle: `${chip.good};min-height:36px;font-size:13px`,
+          interest: () => this.say(`Sent. ${r.by} can see you're interested.`, { interest: Object.assign({}, this.state.interest, { [r.id]: true }), log: this.addLog(`Ankit Sharma is interested in ${r.title}`) })
+        }));
+      } else {
+        otherRoles.push({ title: r.title, client: r.client, mustText: r.must.join(', '), pct: sc.total, font: t.font, sub: small,
+          row: `display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:14px 0;border-top:1px solid ${t.hair}`,
+          pctStyle: `${chip.neutral};color:${pctColor(sc.total)}` });
+      }
+    });
+    const interviews = s.reqs.filter((r) => s.iv[r.id] && s.iv[r.id].sent && (s.short[r.id] || []).includes('ankit')).map((r) => {
+      const v = s.iv[r.id];
+      const others = (s.short[r.id] || []).length - 1;
+      const isRe = v.status === 'Rescheduled';
+      return { title: r.title, date: v.date, time: v.time, status: v.status, isRe, prev: v.prev, by: v.by || 'Sagar J.', font: t.font,
+        modeText: v.mode === 'group' ? `Group interview with ${others} other candidate${others === 1 ? '' : 's'}` : 'One-to-one interview',
+        card, badgeStyle: isRe ? chip.warn : chip.good, sub: small, small,
+        h2: `margin:0;font:${t.hw} 24px/1.25 ${t.font};color:${t.head};letter-spacing:${t.track}`,
+        big: `font:600 19px/1.35 ${t.font};color:${t.ink};letter-spacing:-0.01em`,
+        reStyle: `margin:0;padding:12px 14px;background:${t.warnBg};color:${t.warn};border-radius:${t.rs};font:600 14px/1.5 ${t.ui}` };
+    });
+    const logItems = s.log.slice(0, 7).map((l, i) => ({ msg: l.msg, at: l.at,
+      dot: `flex:0 0 auto;width:10px;height:10px;margin-top:6px;border-radius:999px;background:${i === 0 ? t.primary : t.offTrack}`,
+      text: `font:500 15px/1.45 ${t.font};color:${t.ink}`, when: `font:500 12px/1.4 ${t.ui};color:${t.muted}` }));
+    const appeared = HISTORY.length, selected = HISTORY.filter((h) => h.outcome === 'Selected').length;
+    const strength = Math.min(100, 50 + s.skills.length * 5 + s.learning.length * 3 + (s.resume ? 10 : 0) + (s.project ? 5 : 0));
+    const demandMax = Math.max.apply(null, TECH.map((x) => x.demand));
+    const skillDemand = s.skills.map((k) => {
+      const tr = TECH.find((x) => low(x.k) === low(k));
+      const d = tr ? tr.demand : s.reqs.filter((r) => r.must.concat(r.nice).some((m) => low(m) === low(k))).length;
+      return Object.assign({ label: k, value: d, labelStyle: `font:600 14px/1.3 ${t.ui};color:${t.ink}`, valStyle: `font:700 14px/1 ${t.ui};color:${t.ink};text-align:right` }, bar(d / demandMax, t.c1));
+    }).sort((a, b) => b.value - a.value);
+    const mySeries = [['Jul', 2], ['Aug', 3], ['Sep', 2], ['Oct', 4], ['Nov', 5], ['Dec', notifs.length + 3]];
+    const myMax = Math.max.apply(null, mySeries.map((x) => x[1]));
+    const myTrend = mySeries.map((x, i) => ({ label: x[0], value: x[1],
+      bar: `width:100%;max-width:44px;height:${Math.round((x[1] / myMax) * 110)}px;background:${i === mySeries.length - 1 ? t.c1 : t.c2};border-radius:${isFF ? '0' : '8px 8px 0 0'}`,
+      labelStyle: `font:500 12px/1 ${t.ui};color:${t.muted}`, valStyle: `font:700 13px/1 ${t.ui};color:${t.ink}` }));
+    const history = HISTORY.map((h) => Object.assign({}, h, { td, tdStrong, chip: h.outcome === 'Selected' ? chip.good : chip.neutral }));
+
+    // ---- sales data
+    const ranked = rank(req);
+    const shortIds = s.short[req.id] || [];
+    const selIds = s.sel[req.id] || [];
+    const toggleIn = (key, id) => () => {
+      const cur = this.state[key][req.id] || [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat([id]);
+      this.setState({ [key]: Object.assign({}, this.state[key], { [req.id]: next }) });
+    };
+    const visible = ranked.filter((x) => !s.hideBooked || x.sc.free > 0);
+    const matches = visible.map((x, i) => {
+      const sc = x.sc, p = x.p;
+      const params = [
+        { label: 'Must-have skills', val: `${sc.mustHit.length}/${req.must.length}`, v: sc.mustVal },
+        { label: 'Nice-to-have', val: `${sc.niceHit.length}/${req.nice.length}`, v: sc.niceVal },
+        { label: 'Experience', val: `${p.exp} yrs`, v: sc.expVal },
+        { label: 'Bandwidth', val: `${sc.free} h free`, v: sc.bwVal }
+      ].map((q) => Object.assign(q, bar(q.v, q.v >= 0.999 ? t.c3 : t.c1), { labelStyle: `font:500 13px/1.3 ${t.ui};color:${t.muted}`, valStyle: `font:700 13px/1.3 ${t.ui};color:${t.ink}` }));
+      return Object.assign(ring(sc.total, 72), {
+        rank: i + 1, name: p.name, role: p.role, exp: p.exp, project: p.project, initials: p.initials, pct: sc.total, params,
+        top: i === 0, wasNotified: !!s.notified[req.id] && i < 3, hair: t.hair,
+        chips: sc.mustHit.concat(sc.niceHit).map((k) => ({ label: k, style: chip.good }))
+          .concat(sc.learningHit.map((k) => ({ label: 'Learning ' + k, style: chip.learn })))
+          .concat(sc.missing.map((k) => ({ label: 'Gap: ' + k, style: chip.warn }))),
+        card: `${card};padding:22px 24px${i === 0 ? `;border-color:${t.primary};box-shadow:${isFF ? 'none' : '0 0 0 2px ' + t.primary}` : ''}`,
+        rankStyle: `flex:0 0 auto;width:32px;font:700 22px/1 ${t.font};color:${i < 3 ? t.link : t.muted};letter-spacing:-0.02em`,
+        avatar: avatarStyle(p.hue, 48), h2: `margin:0;font:${t.hw} 19px/1.3 ${t.font};color:${t.ink};letter-spacing:-0.01em`, sub: small,
+        topStyle: chip.brand, notifiedStyle: chip.good,
+        short: shortIds.includes(p.id), sel: selIds.includes(p.id), toggleShort: toggleIn('short', p.id), toggleSel: toggleIn('sel', p.id),
+        checkLabel: `display:inline-flex;align-items:center;gap:10px;min-height:40px;font:500 15px ${t.ui};color:${t.ink};cursor:pointer`,
+        checkStyle: `width:20px;height:20px;accent-color:${t.primary}`
+      });
+    });
+    const byId = {}; ranked.forEach((x) => { byId[x.p.id] = x; });
+    const shortList = shortIds.filter((id) => byId[id]).map((id) => {
+      const x = byId[id];
+      return { name: x.p.name, initials: x.p.initials, pct: x.sc.total, free: x.sc.free, small,
+        strong: `font:600 15px/1.35 ${t.font};color:${t.ink}`, xStyle: `${xStyle};width:40px;height:40px;color:${t.muted}`,
+        avatar: avatarStyle(x.p.hue, 40), row: `display:flex;align-items:center;gap:12px;padding:10px 12px;background:${t.panel2};border-radius:${t.rs}`,
+        remove: toggleIn('short', id) };
+    });
+    const iv = s.iv[req.id];
+    const reqTabs = s.reqs.map((r) => ({ short: r.short, on: r.id === req.id, style: segStyle(r.id === req.id),
+      pick: () => { const v = this.state.iv[r.id]; this.setState({ reqId: r.id, dDate: v ? v.date : DATES[0], dTime: v ? v.time : TIMES[1], dMode: v ? v.mode : 'group' }); } }));
+    const feed = s.reqs.map((r) => {
+      const top = rank(r)[0].sc.total;
+      const sent = s.iv[r.id] && s.iv[r.id].sent;
+      return { title: r.title, client: r.client, mustText: r.must.join(', '), need: r.need, posted: r.posted, by: r.by, top, font: t.font, sub: small,
+        statusText: sent ? 'Interviews scheduled' : s.notified[r.id] ? 'Top 3 notified' : 'Not notified', statusChip: sent ? chip.good : s.notified[r.id] ? chip.tint : chip.neutral,
+        pctStyle: `${chip.neutral};color:${pctColor(top)};flex:0 0 auto`,
+        style: `display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;text-align:left;background:${r.id === req.id ? t.tint : t.panel2};color:${t.ink};border:1px solid ${r.id === req.id ? t.primary : 'transparent'};border-radius:${t.rs};cursor:pointer`,
+        open: () => this.setState({ reqId: r.id, sTab: 'ranked' }) };
+    });
+    const fset = (k) => (e) => this.setState({ f: Object.assign({}, this.state.f, { [k]: e.target.value }) });
+    const fld = (k, label, placeholder, multiline) => ({ label, placeholder, value: s.f[k], change: fset(k), multiline: !!multiline, ff: isFF });
+    const formFields = [
+      fld('title', 'Role title', 'e.g. Senior Angular Developer'), fld('client', 'Client and location', 'e.g. Insurance client, Stockholm'),
+      fld('must', 'Must-have skills, comma separated', 'e.g. Angular, .NET Core, SQL Server'), fld('nice', 'Nice-to-have skills', 'e.g. Azure, NgRx'),
+      fld('minExp', 'Minimum experience in years', 'e.g. 5'), fld('need', 'Hours per week needed', 'e.g. 40'),
+      fld('jd', 'Job description', 'Paste the JD. Skills found in it are added to the match.', true)
+    ];
+    const pset = (k) => (e) => this.setState({ [k]: e.target.value });
+
+    // pool
+    const techKeys = ['All', 'Angular', '.NET Core', 'React', 'SQL Server', 'Azure', 'Python', 'Java'];
+    const q = low(s.poolQuery);
+    const pool = people.filter((p) => (s.poolTech === 'All' || p.skills.some((k) => low(k) === low(s.poolTech))) && (!s.poolFree || 40 - p.hours >= 20) &&
+      (!q || low(p.name).includes(q) || p.skills.concat(p.learning).some((k) => low(k).includes(q))))
+      .map((p) => { const fr = Math.max(40 - p.hours, 0); const b = bar(p.hours / 40, t.c1);
+        return { name: p.name, role: p.role, exp: p.exp, initials: p.initials, project: p.project, free: fr, td, small, avatar: avatarStyle(p.hue, 36),
+          strong: `font:600 15px/1.35 ${t.font};color:${t.ink}`,
+          skillChips: p.skills.map((k) => ({ label: k, style: s.poolTech !== 'All' && low(k) === low(s.poolTech) ? chip.tint : chip.neutral })),
+          learnChips: p.learning.map((k) => ({ label: k, style: chip.learn })),
+          bwTrack: b.track, bwFill: b.fill, bwChip: fr >= 16 ? chip.good : chip.warn }; });
+
+    // dashboard
+    const k = P.kpi;
+    const showRate = Math.round((k.app / k.iv) * 100), selRate = Math.round((k.sel / k.app) * 100);
+    const techRows = TECH.map((x) => ({ k: x.k, demand: x.demand, supply: x.supply, iv: Math.round(x.iv * P.f), sel: Math.round(x.sel * P.f) }))
+      .sort((a, b) => b.sel - a.sel || b.demand - a.demand);
+    const tMax = Math.max.apply(null, TECH.map((x) => x.supply));
+    const techRowsV = techRows.map((x, i) => {
+      const ratio = x.demand / x.supply;
+      const status = i === 0 ? 'Most hired' : ratio >= 0.5 ? 'Short supply' : ratio <= 0.25 ? 'Oversupplied' : 'Balanced';
+      return Object.assign({}, x, { status, td, tdStrong, tdNum, tdBar: `${td};min-width:180px;width:40%`,
+        dBar: `height:8px;width:${Math.round((x.demand / tMax) * 100)}%;min-width:6px;background:${t.c1};border-radius:${t.pillS}`,
+        sBar: `height:8px;width:${Math.round((x.supply / tMax) * 100)}%;background:${t.c2};border-radius:${t.pillS}`,
+        chip: status === 'Most hired' ? chip.brand : status === 'Short supply' ? chip.warn : status === 'Oversupplied' ? chip.neutral : chip.good });
+    });
+    const clientRows = CLIENTS.map((c) => ({ k: c.k, stack: c.stack, reqs: c.reqs, iv: Math.round(c.iv * P.f), app: Math.round(c.app * P.f), sel: Math.round(c.sel * P.f) }))
+      .sort((a, b) => b.sel - a.sel).map((c, i) => Object.assign(c, { conv: Math.round((c.sel / Math.max(c.app, 1)) * 100), td, tdStrong, tdNum, small,
+        selStyle: i === 0 ? chip.brand : `font-weight:700` }));
+    const trendMax = Math.max.apply(null, P.trend.map((x) => x[1]));
+    const colBar = (v, c) => `width:${P.trend.length > 6 ? 8 : 14}px;height:${Math.max(2, Math.round((v / trendMax) * 180))}px;background:${c};border-radius:${isFF ? '0' : '4px 4px 0 0'}`;
+    const trend = P.trend.map((x) => ({ label: x[0], title: `${x[0]}: ${x[1]} scheduled, ${x[2]} appeared, ${x[3]} selected`, s: colBar(x[1], t.c2), a: colBar(x[2], t.c1), x: colBar(x[3], t.c3), labelStyle: `font:500 12px/1 ${t.ui};color:${t.muted};white-space:nowrap` }));
+    const sw2 = (label, c) => ({ label, swatch: `display:inline-block;width:10px;height:10px;border-radius:${isFF ? '0' : '3px'};background:${c}`, text: `font:500 13px/1 ${t.ui};color:${t.muted}` });
+    const fn = [['Matched automatically', Math.round(312 * P.f)], ['Notified', Math.round(96 * P.f)], ['Interested', Math.round(71 * P.f)], ['Shortlisted', Math.round(64 * P.f)], ['Appeared for interview', k.app], ['Selected', k.sel]];
+    const funnel = fn.map((x, i) => Object.assign({ label: x[0], value: x[1].toLocaleString('en-IN'), labelStyle: `font:500 14px/1.3 ${t.ui};color:${t.ink}`, valStyle: `font:700 14px/1 ${t.ui};color:${t.ink};text-align:right;font-variant-numeric:tabular-nums` }, bar(x[1] / fn[0][1], i === fn.length - 1 ? t.c3 : t.c1)));
+    const benchData = [['Fully booked', 41, t.c1], ['1–15 h free', 29, t.c2], ['16–31 h free', 24, t.c4], ['32 h+ free (bench)', 34, t.c3]];
+    const bench = benchData.map((b) => ({ label: b[0], value: `${b[1]} people`, hair: t.hair,
+      seg: `flex:${b[1]} 1 0;background:${b[2]}`, swatch: `display:inline-block;width:12px;height:12px;border-radius:${isFF ? '0' : '3px'};background:${b[2]}`,
+      text: `font:500 14px/1.3 ${t.ui};color:${t.ink}`, valStyle: `font:700 14px/1 ${t.ui};color:${t.ink}` }));
+    const topTech = techRows[0], topClient = clientRows[0];
+    const gap = TECH.slice().sort((a, b) => b.demand / b.supply - a.demand / a.supply)[0];
+    const hl = (label, value, note) => ({ label, value, note, tile: `${tile()};background:${isFF ? t.panel : t.panel}`, labelStyle: `font:500 13px/1.3 ${t.ui};color:${t.muted}`, valueStyle: `font:${t.hw} 22px/1.25 ${t.font};color:${t.head};letter-spacing:-0.02em`, noteStyle: `font:500 13px/1.4 ${t.ui};color:${t.muted}` });
+    const highlights = [
+      hl('Most hired tech stack', topTech.k, `${topTech.sel} selections from ${topTech.iv} interviews`),
+      hl('Client that hired the most', topClient.k, `${topClient.sel} selections · ${topClient.conv}% of interviews converted`),
+      hl('Biggest skill gap', gap.k, `${gap.demand} open asks, only ${gap.supply} profiles`),
+      hl('Interview show rate', `${showRate}%`, `${k.app} of ${k.iv} candidates appeared`)
+    ];
+
+    const authed = s.authed ?? ((this.props.startOn ?? 'Sign in page') === 'Portal');
+    const isReg = s.authMode === 'register';
+    const aset = (k) => (e) => this.setState({ a: Object.assign({}, this.state.a, { [k]: e.target.value }) });
+    const roleCard = (key, title, sub) => { const on = s.authRole === key; return { on, title, sub,
+      style: `display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;min-height:72px;text-align:left;cursor:pointer;border-radius:${t.rs};background:${on ? t.tint : t.panel};border:${on ? 2 : 1}px solid ${on ? t.primary : t.hair}`,
+      titleStyle: `font:600 15px/1.3 ${t.font};color:${t.ink}`, subStyle: `font:400 13px/1.35 ${t.ui};color:${t.muted}`,
+      pick: () => this.setState({ authRole: key }) }; };
+    const enter = (role, toast, extra) => this.say(toast, Object.assign({ authed: true, view: role, cTab: role === 'candidate' ? 'overview' : this.state.cTab, sTab: role === 'sales' ? 'dash' : this.state.sTab, a: { name: '', email: '', pass: '', skills: '' } }, extra || {}));
+    const auth = {
+      isSignIn: !isReg, isRegister: isReg, showSkills: isReg && s.authRole === 'candidate',
+      tabIn: `${segStyle(!isReg)};flex:1 1 0`, tabReg: `${segStyle(isReg)};flex:1 1 0`,
+      toSignIn: () => this.setState({ authMode: 'signin' }), toRegister: () => this.setState({ authMode: 'register' }),
+      title: isReg ? 'Create your account' : 'Welcome back',
+      sub: isReg ? (s.authRole === 'candidate' ? 'Register once. Add your resume and keep your skills and hours current.' : 'Sales accounts can post requirements, see every profile and send invites.') : 'Sign in to see your matches, interviews and updates.',
+      roles: [roleCard('candidate', 'Candidate', 'Profile, matches, interviews'), roleCard('sales', 'Sales', 'Requirements, ranking, invites')],
+      name: s.a.name, email: s.a.email, pass: s.a.pass, skills: s.a.skills, remember: s.remember,
+      onName: aset('name'), onEmail: aset('email'), onPass: aset('pass'), onSkills: aset('skills'),
+      onRemember: () => this.setState({ remember: !this.state.remember }),
+      passHint: isReg ? 'At least 8 characters' : 'Your password',
+      cta: isReg ? 'Create account' : 'Sign in',
+      foot: isReg ? 'By creating an account you agree to the company acceptable use policy. Your profile is visible to the Sales team only.' : 'Use your company email. Accounts are limited to the company domain.',
+      forgot: () => this.say('Password reset link sent to your work email.'),
+      sso: () => enter(this.state.authRole, 'Signed in with your Microsoft work account.'),
+      submit: () => {
+        const a = this.state.a, role = this.state.authRole;
+        if (!/^\S+@\S+\.\S+$/.test(a.email.trim())) return this.say('Enter a valid work email.');
+        if (this.state.authMode === 'register') {
+          if (!a.name.trim()) return this.say('Enter your full name.');
+          if (a.pass.length < 8) return this.say('Use at least 8 characters for the password.');
+          const extra = a.skills.trim() ? a.skills.split(',').map((x) => x.trim()).filter(Boolean).filter((x) => !this.state.skills.some((y) => low(y) === low(x))) : [];
+          return enter(role, role === 'candidate' ? 'Account created. Finish your profile so Sales can find you.' : 'Account created. Welcome to the Sales dashboard.',
+            role === 'candidate' ? { skills: this.state.skills.concat(extra), cTab: 'profile' } : {});
+        }
+        if (!a.pass) return this.say('Enter your password.');
+        enter(role, 'Signed in.');
+      }
+    };
+    const authPoints = ['Register once, update skills and bandwidth any time', 'Requirements are matched to resumes automatically', 'Interview invites and reschedules reach you instantly'].map((x) => ({ text: x, style: `font:500 16px/1.45 ${t.font}` }));
+    // ---- kpis + nav + hero
+    const kpis = isCand
+      ? [kpi('Profile strength', strength + '%', strength >= 90 ? 'Complete' : 'Add skills to improve', strength >= 90 ? 'good' : 'warn'),
+         kpi('Matches this month', notifs.length + 3, '+2 vs November', 'good'),
+         kpi('Interviews appeared', appeared, 'Since August'),
+         kpi('Selected', selected, `${Math.round((selected / appeared) * 100)}% of interviews`, 'good'),
+         kpi('Free hours / week', free + ' h', bwLabel, free >= 16 ? 'good' : 'warn')]
+      : [kpi('Registered profiles', k.profiles, `${k.bench} with 32 h+ free`),
+         kpi('Open requirements', s.reqs.length + 9, `${s.reqs.length} posted by you`),
+         kpi('Interviews scheduled', k.iv, `${P.delta.iv} vs previous`, 'good'),
+         kpi('Interviews appeared', k.app, `${showRate}% show rate · ${P.delta.app}`, 'good'),
+         kpi('Selected', k.sel, `${selRate}% of appeared · ${P.delta.sel}`, 'good'),
+         kpi('Avg time to shortlist', k.tts, P.delta.tts, 'good')];
+    const shortCountAll = shortIds.length;
+    const tabsC = [['overview', 'Overview', 0], ['profile', 'My profile', 0], ['opps', 'Opportunities', notifs.filter((n) => !n.interested).length], ['interviews', 'Interviews', interviews.length]];
+    const tabsS = [['dash', 'Dashboard', 0], ['reqs', 'Requirements', s.reqs.length], ['ranked', 'Ranked profiles', 0], ['pool', 'Talent pool', 0], ['invites', 'Shortlist and invites', shortCountAll]];
+    const cur = isCand ? s.cTab : s.sTab;
+    const tabs = (isCand ? tabsC : tabsS).map((x) => {
+      const on = x[0] === cur;
+      return { label: x[1], count: x[2], hasCount: x[2] > 0, current: on ? 'page' : 'false',
+        style: `${segStyle(on)};display:inline-flex;align-items:center;gap:8px;${isFF ? '' : on ? 'background:#1D1D1F;color:#FFFFFF;box-shadow:none' : ''}`,
+        countStyle: `min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:${t.pill};background:${on ? (isFF ? t.onPrimary : '#FFFFFF') : t.primary};color:${on ? (isFF ? t.primary : '#1D1D1F') : t.onPrimary};font:700 11px/1 ${t.ui}`,
+        pick: () => this.setState(isCand ? { cTab: x[0] } : { sTab: x[0] }) };
+    });
+    const go = (patch) => () => this.setState(patch);
+    const saveProfile = () => this.say('Profile saved. Sales sees your skills and hours now.', { savedAt: 'just now', log: this.addLog(`Ankit Sharma updated profile: ${this.state.hours} h booked, ${Math.max(40 - this.state.hours, 0)} h free`) });
+    const HERO = {
+      overview: { kicker: '', title: 'Hi, Ankit', sub: 'Matches, interviews and how in-demand your skills are, all in one place.', action: 'Update profile', press: go({ cTab: 'profile' }) },
+      profile: { kicker: '', title: 'My profile', sub: `Everything here is visible to Sales. Updated ${s.savedAt}.`, action: 'Save and update Sales', press: saveProfile },
+      opps: { kicker: '', title: 'Opportunities', sub: 'When a new requirement fits your resume and free hours, you hear about it here first.' },
+      interviews: { kicker: '', title: 'Interviews', sub: 'Invites, reschedules and panel changes appear the moment Sales makes them.' },
+      dash: { kicker: '', title: 'Dashboard', sub: 'Interviews, selections, tech stack demand and the clients that hire the most.', action: 'Post a requirement', press: go({ sTab: 'reqs' }), period: true },
+      reqs: { kicker: '', title: 'Requirements', sub: 'Every registered profile is scored against the job description, and the top 3 are notified automatically.' },
+      ranked: { kicker: '', title: req.title, sub: 'Sorted by match score. Shortlist people, or send a tailored note.', action: 'Shortlist and invite', press: go({ sTab: 'invites' }) },
+      pool: { kicker: '', title: 'Talent pool', sub: 'Filter by tech stack and free hours to see who is available right now.' },
+      invites: { kicker: '', title: 'Shortlist and invites', sub: `${req.title} · ${req.client}` }
+    };
+    const h = HERO[cur];
+    const bellCount = notifs.filter((n) => !n.interested).length + interviews.filter((v) => v.isRe).length;
+
+    return {
+      authed, notAuthed: !authed, auth, authPoints, signOut: () => this.say('Signed out.', { authed: false, authMode: 'signin', authRole: isCand ? 'candidate' : 'sales' }),
+      t, S, isFF, isInd: !isFF, isCand, isSales: !isCand, yes: true,
+      seg: { cand: segStyle(isCand), sales: segStyle(!isCand), ff: segStyle(isFF), ind: segStyle(!isFF), group: segStyle(s.dMode === 'group'), indiv: segStyle(s.dMode !== 'group') },
+      goCand: go({ view: 'candidate' }), goSales: go({ view: 'sales' }), setFF: go({ theme: 'ff' }), setInd: go({ theme: 'ind' }),
+      openBell: go({ view: 'candidate', cTab: interviews.some((v) => v.isRe) && !notifs.some((n) => !n.interested) ? 'interviews' : 'opps' }),
+      bellCount, hasBell: bellCount > 0,
+      who: isCand ? { initials: 'AS', name: 'Ankit Sharma', role: 'Candidate · .NET Lead' } : { initials: 'SJ', name: 'Sagar J.', role: 'Sales Lead' },
+      roleTitle: isCand ? 'Candidate' : 'Sales', tabs,
+      hero: { kicker: h.kicker, title: h.title, sub: h.sub, hasAction: !!h.action, action: h.action || '', press: h.press || (() => {}), hasPeriod: !!h.period },
+      periods: Object.keys(PERIODS).map((key) => ({ label: PERIODS[key].label, on: key === s.period, style: segStyle(key === s.period), pick: go({ period: key }) })),
+      periodLabel: P.long,
+      showKpis: (isCand && s.cTab === 'overview') || (!isCand && s.sTab === 'dash'), kpis,
+      show: { cOverview: isCand && s.cTab === 'overview', cProfile: isCand && s.cTab === 'profile', cOpps: isCand && s.cTab === 'opps', cInterviews: isCand && s.cTab === 'interviews',
+        sDash: !isCand && s.sTab === 'dash', sReqs: !isCand && s.sTab === 'reqs', sRanked: !isCand && s.sTab === 'ranked', sPool: !isCand && s.sTab === 'pool', sInvites: !isCand && s.sTab === 'invites',
+        reqPicker: !isCand && (s.sTab === 'ranked' || s.sTab === 'invites') },
+      nextIv: interviews.slice(0, 1), goInterviews: go({ cTab: 'interviews' }),
+      candSwitches: [sw('openToWork', 'Open to new projects', 'Turn off to stop matching for now')],
+      notifySwitches: [sw('inApp', 'In-app notifications', 'Matches, invites and reschedules'), sw('emailToo', 'Email me as well', 'ankit.sharma@company.com')],
+      skillDemand, myTrend, history, histHead: [th('Date'), th('Role'), th('Client'), th('Outcome')],
+      hours: s.hours, bw, project: s.project || 'current project', projRole: s.projRole, resume: s.resume, savedAt: s.savedAt, skillCount: s.skills.length,
+      skillChips: mkChips(s.skills, 'skills'), learnChips: mkChips(s.learning, 'learning'),
+      newSkill: s.newSkill, newLearn: s.newLearn, onNewSkill: pset('newSkill'), onNewLearn: pset('newLearn'), onProject: pset('project'), onProjRole: pset('projRole'),
+      addSkill: () => { const v = this.state.newSkill.trim(); if (!v) return; if (this.state.skills.some((x) => low(x) === low(v))) return this.say(`${v} is already on your profile.`); this.setState({ skills: this.state.skills.concat([v]), newSkill: '' }); },
+      addLearn: () => { const v = this.state.newLearn.trim(); if (!v) return; if (this.state.learning.some((x) => low(x) === low(v))) return; this.setState({ learning: this.state.learning.concat([v]), newLearn: '' }); },
+      onHours: (e) => this.setState({ hours: Number(e.target.value) }),
+      onFile: (file) => file && this.say('Resume uploaded. Skills re-read from the new file.', { resume: file.name, savedAt: 'just now' }),
+      onFileInput: (e) => { const file = e.target.files && e.target.files[0]; if (file) this.say('Resume uploaded. Skills re-read from the new file.', { resume: file.name, savedAt: 'just now' }); },
+      notifs, noNotifs: notifs.length === 0, otherRoles, interviews, noInterviews: interviews.length === 0, logItems,
+      highlights, trend, legend: [sw2('Scheduled', t.c2), sw2('Appeared', t.c1), sw2('Selected', t.c3)], funnel,
+      techRows: techRowsV, techHead: [th('Tech stack'), th('Demand vs supply'), th('Asks / profiles', 'right'), th('Interviews', 'right'), th('Selected', 'right'), th('Status')],
+      techLegend: [sw2('Demand (open asks)', t.c1), sw2('Supply (profiles)', t.c2)],
+      clientRows, clientHead: [th('Client'), th('Open reqs', 'right'), th('Interviews', 'right'), th('Appeared', 'right'), th('Selected', 'right'), th('Converted', 'right')],
+      bench, orgProfiles: k.profiles,
+      formFields, feed, reqTabs, matches,
+      reqSwitches: [sw('autoNotify', 'Notify the top 3 automatically', 'They get a "you might want to check this" message'), sw('learnCredit', 'Count skills people are learning', 'Part credit for a stack someone is picking up')],
+      rankSwitches: [sw('hideBooked', 'Hide fully booked people', 'Only show profiles with free hours'), sw('learnCredit', 'Count skills people are learning', 'Part credit for a stack someone is picking up')],
+      poolSwitches: [sw('poolFree', 'Only 20 h+ free', 'People who could take a new project now')],
+      techFilters: techKeys.map((x) => ({ label: x, on: s.poolTech === x, style: pillStyle(s.poolTech === x), pick: go({ poolTech: x }) })),
+      poolQuery: s.poolQuery, onPoolQuery: pset('poolQuery'), pool, poolCount: pool.length,
+      poolHead: [th('Person'), th('Skills'), th('Learning'), th('Current project'), th('Bandwidth')],
+      req: Object.assign({}, req, { mustText: req.must.join(', '), statusText: s.notified[req.id] ? 'Top 3 notified automatically.' : 'Not notified yet.' }),
+      postReq: () => {
+        const f = this.state.f;
+        const must = f.must.split(',').map((x) => x.trim()).filter(Boolean);
+        if (!f.title.trim() || !must.length) return this.say('Add a role title and at least one must-have skill.');
+        const known = {}; PEOPLE.concat([{ skills: this.state.skills }]).forEach((p) => (p.skills || []).forEach((kk) => { known[low(kk)] = kk; }));
+        const fromJd = Object.keys(known).filter((kk) => low(f.jd).includes(kk)).map((kk) => known[kk]).filter((kk) => !must.some((m) => low(m) === low(kk)));
+        const nice = f.nice.split(',').map((x) => x.trim()).filter(Boolean).concat(fromJd.slice(0, 3));
+        const id = 'r' + Date.now();
+        const r = { id, title: f.title.trim(), short: f.title.trim().slice(0, 24), client: f.client.trim() || 'New client', must, nice, minExp: Number(f.minExp) || 0, need: Number(f.need) || 40, start: 'TBC', posted: 'just now', by: 'Sagar J.' };
+        const auto = this.state.autoNotify;
+        this.say(auto ? `Posted. ${PEOPLE.length} profiles ranked and the top 3 notified.` : `Posted. ${PEOPLE.length} profiles ranked.`, {
+          reqs: [r].concat(this.state.reqs), reqId: id, sTab: 'ranked',
+          notified: auto ? Object.assign({}, this.state.notified, { [id]: true }) : this.state.notified,
+          f: { title: '', client: '', must: '', nice: '', minExp: '', need: '', jd: '' },
+          log: this.addLog(`Requirement posted: ${r.title}${auto ? '. Top 3 profiles auto-notified' : ''}`)
+        });
+      },
+      selCount: selIds.length, noteDraft: s.noteDraft, onNote: pset('noteDraft'),
+      sendNote: () => {
+        const ids = this.state.sel[req.id] || [];
+        if (!ids.length) return this.say('Tick "Send a tailored note" on at least one profile.');
+        const text = this.state.noteDraft.trim() || `You're a strong match for ${req.title}. Have a look and tell us if you're interested.`;
+        const notes = ids.includes('ankit') ? Object.assign({}, this.state.notes, { [req.id]: { by: 'Sagar J.', text } }) : this.state.notes;
+        this.say(`Note sent to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.`, { notes, noteDraft: '', sel: Object.assign({}, this.state.sel, { [req.id]: [] }), log: this.addLog(`Tailored note sent to ${ids.length} for ${req.title}`) });
+      },
+      shortList, shortCount: shortIds.length, noShort: shortIds.length === 0,
+      isGroup: s.dMode === 'group', isIndiv: s.dMode !== 'group', modeGroup: go({ dMode: 'group' }), modeIndiv: go({ dMode: 'individual' }),
+      modeHelp: s.dMode === 'group' ? 'One invite to everyone shortlisted, like adding them to a group. Each person sees who else is on it.' : 'A separate invite to each person. Nobody sees the others.',
+      dDate: s.dDate, dTime: s.dTime, dates: DATES.map((v) => ({ v })), times: TIMES.map((v) => ({ v })), onDate: pset('dDate'), onTime: pset('dTime'),
+      ivSent: !!(iv && iv.sent),
+      ivStatus: iv && iv.sent ? `${iv.status}: ${iv.date} at ${iv.time} · ${iv.mode === 'group' ? 'group invite' : 'individual invites'}${iv.prev ? ` · was ${iv.prev}` : ''}` : '',
+      ivStatusStyle: `margin:0;padding:12px 14px;border-radius:${t.rs};font:600 14px/1.5 ${t.ui};background:${iv && iv.status === 'Rescheduled' ? t.warnBg : t.goodBg};color:${iv && iv.status === 'Rescheduled' ? t.warn : t.good}`,
+      inviteLabel: iv && iv.sent ? 'Reschedule and notify' : s.dMode === 'group' ? 'Send group invite' : 'Send individual invites',
+      sendInvite: () => {
+        const st = this.state;
+        const ids = st.short[req.id] || [];
+        if (!ids.length) return this.say('Shortlist at least one profile first.');
+        const old = st.iv[req.id];
+        if (old && old.sent && old.date === st.dDate && old.time === st.dTime && old.mode === st.dMode) return this.say('Pick a new date or time to reschedule.');
+        const resched = !!(old && old.sent);
+        const next = { sent: true, mode: st.dMode, date: st.dDate, time: st.dTime, by: 'Sagar J.', status: resched ? 'Rescheduled' : 'Scheduled', prev: resched ? `${old.date}, ${old.time}` : '' };
+        const msg = resched ? `Interview rescheduled for ${req.title}: now ${st.dDate} at ${st.dTime} (was ${old.date}, ${old.time})` : `${st.dMode === 'group' ? 'Group invite' : 'Individual invites'} sent for ${req.title}: ${st.dDate} at ${st.dTime}`;
+        this.say(resched ? `Rescheduled. ${ids.length} ${ids.length === 1 ? 'person' : 'people'} notified.` : `Invite sent to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.`, { iv: Object.assign({}, st.iv, { [req.id]: next }), log: this.addLog(msg) });
+      },
+      footNote: !isCand && s.sTab === 'dash' ? 'Dashboard figures are sample data for the prototype. In the build they come from the interview and requirement tables in SQL.' : '',
+      hasToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

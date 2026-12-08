@@ -1,0 +1,15 @@
+# dependencies and builds
+node_modules/
+dist/
+.angular/
+bin/
+obj/
+out-tsc/
+# local data and secrets
+.env
+.env.*
+!.env.example
+backend/src/TalentPool.Api/uploads/
+backend/src/TalentPool.Api/appsettings.Local.json
+*.user
+.DS_Store

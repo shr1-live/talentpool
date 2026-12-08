@@ -1,0 +1,244 @@
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/auth.service';
+import { ago, initials } from '../core/format';
+import { AppNotification } from '../core/models';
+import { RealtimeService } from '../core/realtime.service';
+import { isLocal } from '../core/local/data-source';
+import { resetLocalData } from '../core/local/local-api';
+import { UiService } from '../core/ui.service';
+import { IconComponent } from '../shared/icon.component';
+
+interface Tab { path: string; label: string; icon: string; }
+
+const NOTE_ICON: Record<AppNotification['type'], string> = {
+  match: 'target', note: 'mail', invite: 'calendar', reschedule: 'clock', interest: 'sparkle', system: 'info',
+};
+
+@Component({
+  selector: 'tp-shell',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a class="sr-only" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="top__in">
+        <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
+          <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
+        </a>
+
+        <nav class="tabs" aria-label="Main">
+          @for (t of tabs(); track t.path) {
+            <a [routerLink]="t.path" routerLinkActive="is-active" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null" class="tab">
+              <tp-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>
+            </a>
+          }
+        </nav>
+
+        <div class="tools">
+          @if (canSwitchView()) {
+            <div class="seg seg--sm view" role="group" aria-label="View as">
+              <button type="button" [attr.aria-pressed]="isCandidateArea()" (click)="switchView('candidate')">Candidate</button>
+              <button type="button" [attr.aria-pressed]="!isCandidateArea()" (click)="switchView('sales')">Sales</button>
+            </div>
+          }
+
+          <div class="pop-anchor">
+            <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
+              <tp-icon name="bell" [size]="20" />
+              @if (rt.unread() > 0) {<span class="badge">{{ rt.unread() > 9 ? '9+' : rt.unread() }}</span>}
+            </button>
+            @if (open() === 'bell') {
+              <div class="pop pop--wide" role="dialog" aria-label="Notifications">
+                <div class="pop__head">
+                  <span class="h3">Notifications</span>
+                  @if (rt.unread() > 0) {<button type="button" class="btn btn--plain btn--sm" (click)="rt.markAllRead()">Mark all read</button>}
+                </div>
+                <ul class="notes">
+                  @for (n of rt.notifications().slice(0, 12); track n.id) {
+                    <li class="note" [class.note--unread]="!n.read">
+                      <span class="note__icon"><tp-icon [name]="noteIcon(n)" [size]="16" /></span>
+                      <div class="note__body">
+                        <div class="note__title">{{ n.title }}</div>
+                        @if (n.body) {<div class="note__text">{{ n.body }}</div>}
+                        <div class="tiny">{{ ago(n.createdAt) }}@if (n.from) { · {{ n.from }}}</div>
+                      </div>
+                    </li>
+                  } @empty {
+                    <li class="pop__empty"><tp-icon name="bell" [size]="22" /><span>You're all caught up.</span></li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+
+          @if (auth.profile(); as p) {
+            <div class="pop-anchor">
+              <button type="button" class="me" [attr.aria-expanded]="open() === 'menu'" aria-haspopup="menu" (click)="toggle('menu')">
+                <span class="avatar avatar--sm" [style.background]="p.avatarHue">{{ initials(p.fullName) }}</span>
+                <span class="me__name">{{ p.fullName.split(' ')[0] }}</span>
+                <tp-icon name="chevron-down" [size]="16" />
+              </button>
+              @if (open() === 'menu') {
+                <div class="pop" role="menu" aria-label="Account">
+                  <div class="menu__who">
+                    <span class="avatar" [style.background]="p.avatarHue">{{ initials(p.fullName) }}</span>
+                    <div style="min-width:0">
+                      <div class="strong">{{ p.fullName }}</div>
+                      <div class="tiny" style="overflow:hidden; text-overflow:ellipsis">{{ p.email }}</div>
+                    </div>
+                  </div>
+                  <div class="menu__section">
+                    <span class="tiny">Theme</span>
+                    <div class="seg seg--block seg--sm" role="group" aria-label="Theme">
+                      <button type="button" [attr.aria-pressed]="ui.theme() === 'ff55'" (click)="ui.setTheme('ff55')">55</button>
+                      <button type="button" [attr.aria-pressed]="ui.theme() === 'industry'" (click)="ui.setTheme('industry')">Industry</button>
+                    </div>
+                  </div>
+                  @if (p.role === 'candidate') {
+                    <a role="menuitem" class="menu__item" routerLink="/candidate/profile" (click)="open.set(null)"><tp-icon name="user" [size]="16" />My profile</a>
+                  }
+                  @if (local) {
+                    <div class="menu__section">
+                      <span class="tiny">Data saved in this browser (API offline)</span>
+                    </div>
+                    <button type="button" role="menuitem" class="menu__item" (click)="resetData()"><tp-icon name="clock" [size]="16" />Reset demo data</button>
+                  }
+                  <button type="button" role="menuitem" class="menu__item" (click)="auth.signOut()"><tp-icon name="logout" [size]="16" />Sign out</button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main id="main"><router-outlet /></main>
+  `,
+  styles: [`
+    .top { position: sticky; top: 0; z-index: 30; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
+    .top__in { max-width: 1240px; margin: 0 auto; padding: 0 24px; min-height: 60px; display: flex; align-items: center; gap: 8px 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--head); flex: 0 0 auto; }
+    .brand__mark { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); letter-spacing: -0.02em; }
+    :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
+    .brand__name { font: 700 17px/1 var(--font); letter-spacing: -0.02em; }
+    .tabs { display: flex; align-items: stretch; gap: 4px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
+    .tab:hover { color: var(--ink); }
+    .tab.is-active { color: var(--head); }
+    .tab.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
+    .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .view { margin-right: 6px; }
+    .badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; background: var(--alert); color: #fff; border-radius: 999px; font: 700 10px/1 var(--font-ui); border: 2px solid var(--surface); }
+    .me { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 4px; border: none; background: transparent; border-radius: 999px; cursor: pointer; color: var(--ink); }
+    :host-context([data-theme='ff55']) .me { border-radius: 0; }
+    .me:hover, .me[aria-expanded='true'] { background: var(--surface-3); }
+    .me__name { font: 600 14px/1 var(--font-ui); }
+    .pop-anchor { position: relative; }
+    .pop { position: absolute; right: 0; top: calc(100% + 8px); width: 280px; background: var(--surface); border-radius: calc(var(--r-card) * .8); box-shadow: var(--shadow-pop); padding: 8px; z-index: 40; display: flex; flex-direction: column; gap: 2px; }
+    .pop--wide { width: min(380px, calc(100vw - 24px)); max-height: min(520px, 75vh); overflow: auto; padding: 0; }
+    .pop__head { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; border-bottom: 1px solid var(--hair); }
+    .pop__empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; color: var(--faint); font: 500 14px var(--font-ui); }
+    .notes { list-style: none; margin: 0; padding: 4px 0; }
+    .note { display: flex; gap: 12px; padding: 12px 16px; }
+    .note--unread { background: color-mix(in srgb, var(--tint) 60%, transparent); }
+    .note__icon { flex: 0 0 auto; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--tint); color: var(--link); }
+    :host-context([data-theme='ff55']) .note__icon { border-radius: 0; }
+    .note__body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .note__title { font: 600 14px/1.35 var(--font-ui); color: var(--ink); }
+    .note__text { font: 400 13px/1.45 var(--font); color: var(--muted); }
+    .menu__who { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; }
+    .menu__section { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; }
+    .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
+    .menu__item:hover { background: var(--surface-2); }
+    @media (max-width: 1080px) {
+      .top__in { flex-wrap: wrap; padding: 0 16px; }
+      .tabs { order: 3; flex: 1 0 100%; min-height: 46px; margin: 0 -8px; border-top: 1px solid var(--hair); }
+      .tab span { font-size: 13px; }
+    }
+    @media (max-width: 560px) {
+      .me__name, .tab tp-icon { display: none; }
+      .tab { padding: 0 9px; }
+      .tab span { font-size: 12.5px; }
+      .tabs { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+      .view button { padding: 0 8px; }
+    }
+  `],
+})
+export class ShellComponent implements OnInit, OnDestroy {
+  readonly auth = inject(AuthService);
+  readonly ui = inject(UiService);
+  readonly rt = inject(RealtimeService);
+  private router = inject(Router);
+  private host = inject(ElementRef<HTMLElement>);
+  readonly initials = initials;
+  readonly ago = ago;
+  readonly open = signal<'bell' | 'menu' | null>(null);
+  private url = signal(this.router.url);
+
+  readonly isCandidateArea = computed(() => this.url().startsWith('/candidate'));
+  /** Demo users can flip between a candidate and a sales account; admins can open both areas. */
+  readonly canSwitchView = computed(() => environment.demoMode || this.auth.role() === 'admin');
+
+  readonly tabs = computed<Tab[]>(() => this.isCandidateArea()
+    ? [
+        { path: '/candidate/overview', label: 'Overview', icon: 'overview' },
+        { path: '/candidate/opportunities', label: 'Opportunities', icon: 'target' },
+        { path: '/candidate/interviews', label: 'Interviews', icon: 'calendar' },
+        { path: '/candidate/profile', label: 'My profile', icon: 'user' },
+      ]
+    : [
+        { path: '/sales/dashboard', label: 'Dashboard', icon: 'chart' },
+        { path: '/sales/requirements', label: 'Requirements', icon: 'briefcase' },
+        { path: '/sales/ranked', label: 'Ranked', icon: 'ranking' },
+        { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
+        { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
+      ]);
+
+  private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });
+
+  /** True when API calls are answered from data saved in this browser. */
+  readonly local = isLocal();
+
+  ngOnInit() { this.rt.start(); }
+
+  resetData() {
+    if (!confirm('Reset all demo data in this browser? Your local changes and accounts are removed.')) return;
+    resetLocalData();
+    location.reload();
+  }
+  ngOnDestroy() { this.sub.unsubscribe(); this.rt.stop(); }
+
+  @HostListener('document:click', ['$event'])
+  onDocClick(e: MouseEvent) {
+    if (!this.open()) return;
+    const anchors = this.host.nativeElement.querySelectorAll('.pop-anchor');
+    if (![...anchors].some((a: Element) => a.contains(e.target as Node))) this.open.set(null);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() { this.open.set(null); }
+
+  toggle(which: 'bell' | 'menu') {
+    this.open.set(this.open() === which ? null : which);
+    if (this.open() === 'bell') this.rt.refresh();
+  }
+
+  noteIcon(n: AppNotification) { return NOTE_ICON[n.type] ?? 'info'; }
+
+  async switchView(area: 'candidate' | 'sales') {
+    if (this.auth.role() === 'admin') { await this.router.navigateByUrl(this.auth.homeFor(area)); return; }
+    if ((area === 'candidate') === this.isCandidateArea()) return;
+    const demo = area === 'candidate' ? 'ankit.sharma@demo.55' : 'sagar.j@demo.55';
+    try {
+      await this.auth.signInDemo(demo);
+      await this.rt.start();
+      await this.router.navigateByUrl(this.auth.homeFor(this.auth.role()));
+    } catch (e) {
+      this.ui.fail(this.ui.errorText(e, 'Demo accounts are not available on this server.'));
+    }
+  }
+}

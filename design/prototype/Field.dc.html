@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/fiftyfive/styles.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/fonts.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/fonts-legacy.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/colors.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/typography.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/spacing.css">
+<link rel="stylesheet" href="ds/fiftyfive/tokens/base.css">
+<link rel="stylesheet" href="ds/fiftyfive/components/legacy-kit/fig-tokens.css">
+<link rel="stylesheet" href="ds/fiftyfive/components/legacy-kit/fig-assets.css">
+<script src="ds/fiftyfive/_ds_bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<label style="display: flex; flex-direction: column; gap: 6px; width: 100%; {{labelStyle}}">{{label}}
+  <sc-if value="{{ffLine}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="FiftyFiveDesignSystem_17b00f.TextField" type="{{type}}" value="{{value}}" on-change="{{change}}" placeholder="{{placeholder}}" width="100%"></x-import></sc-if>
+  <sc-if value="{{ffMulti}}" hint-placeholder-val="{{false}}"><x-import component-from-global-scope="FiftyFiveDesignSystem_17b00f.TextField" multiline="{{yes}}" value="{{value}}" on-change="{{change}}" placeholder="{{placeholder}}" width="100%"></x-import></sc-if>
+  <sc-if value="{{htmlLine}}" hint-placeholder-val="{{true}}"><input type="{{type}}" value="{{value}}" onChange="{{change}}" placeholder="{{placeholder}}" style="{{inputStyle}}"></sc-if>
+  <sc-if value="{{htmlMulti}}" hint-placeholder-val="{{false}}"><textarea rows="4" value="{{value}}" onChange="{{change}}" placeholder="{{placeholder}}" style="{{areaStyle}}"></textarea></sc-if>
+</label>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ff":{"editor":"boolean","default":false},"label":{"editor":"text","default":"Label"},"placeholder":{"editor":"text","default":""},"multiline":{"editor":"boolean","default":false},"type":{"editor":"enum","options":["text","email","password"],"default":"text"},"value":{"editor":null},"change":{"editor":null},"$preview":{"width":360,"height":80}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ff = !!this.props.ff;
+    const multi = !!this.props.multiline;
+    const font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif";
+    const box = `width:100%;box-sizing:border-box;border:1px solid #D2D2D7;border-radius:12px;background:#FFFFFF;color:#1D1D1F;font:400 17px/1.4 ${font};letter-spacing:-0.022em`;
+    return {
+      label: this.props.label ?? 'Label',
+      value: this.props.value ?? '',
+      placeholder: this.props.placeholder ?? '',
+      change: this.props.change || (() => {}),
+      yes: true, type: this.props.type ?? 'text',
+      ffLine: ff && !multi, ffMulti: ff && multi, htmlLine: !ff && !multi, htmlMulti: !ff && multi,
+      labelStyle: ff ? 'font:600 13px/1.4 Manrope, sans-serif;color:#000000' : `font:600 13px/1.4 ${font};color:#1D1D1F;letter-spacing:-0.01em`,
+      inputStyle: `${box};height:44px;padding:0 14px`,
+      areaStyle: `${box};min-height:112px;padding:12px 14px;resize:vertical`
+    };
+  }
+}
+</script>
+</body>
+</html>
