@@ -1,0 +1,54 @@
+# Data model
+
+PostgreSQL. Source of truth: `database/migrations/`. Every table, view and function lives in the **`talentpool` schema** (so the app can share a Supabase project); the API sets it as EF Core's default schema. Statuses are `text` with `check` constraints.
+
+```
+skill_categories 1─* skills
+profiles 1─* profile_skills *─1 skills            (kind: has | learning)
+clients 1─* requirements 1─* requirement_skills *─1 skills   (kind: must | nice, source: manual | jd)
+requirements 1─* match_scores *─1 profiles         (cached ranking)
+requirements 1─* interests *─1 profiles            ("I'm interested")
+requirements 1─* shortlists *─1 profiles
+requirements 1─* interviews 1─* interview_participants *─1 profiles
+profiles 1─* notifications                         (recipient; sender_id → profiles)
+requirements 1─* activity_log
+```
+
+## Tables
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `skill_categories` | slug, name, sort_order | Frontend, Backend: .NET, Backend: Java, JavaScript / MERN, Data Engineering, Data Science & AI, Databases, Cloud, DevOps & Platform, Testing & QA, Mobile, Practices, Other |
+| `skills` | slug, name, category_id, aliases[] | 94 seeded. `aliases` (lower-case) drive resume and JD parsing |
+| `profiles` | user_id (Supabase auth id), email, full_name, role, title, years_experience, location, current_project, project_role, hours_booked (0–40), open_to_work, notify_in_app, notify_email, resume_path, resume_file_name, resume_updated_at, avatar_hue | One row per person, created by the auth trigger on sign-up |
+| `profile_skills` | profile_id, skill_id, kind, source | `source = resume` when added by parsing |
+| `clients` | name, location | Created on the fly when a requirement names a new client |
+| `requirements` | title, short_title, client_id, description, min_experience, hours_needed, start_date, status (open, on_hold, closed), auto_notify, learning_credit, created_by | |
+| `requirement_skills` | requirement_id, skill_id, kind, source | `source = jd` when found in the description |
+| `match_scores` | requirement_id, profile_id, total, must_score, nice_score, exp_score, bandwidth_score, rank, computed_at | Replaced whenever a requirement is ranked with default settings |
+| `interests` | requirement_id, profile_id | |
+| `shortlists` | requirement_id, profile_id, added_by | |
+| `interviews` | requirement_id, mode (group, individual), title, starts_at, duration_minutes, status (scheduled, rescheduled, cancelled, completed), previous_starts_at, meeting_url | Individual invites create one row per person |
+| `interview_participants` | interview_id, profile_id, attendance (pending, appeared, no_show), outcome (pending, selected, rejected) | Feeds every interview KPI |
+| `notifications` | profile_id, type (match, note, invite, reschedule, interest, system), title, body, requirement_id, interview_id, sender_id, read_at | |
+| `activity_log` | actor_id, requirement_id, message | Shown on the invites page |
+
+## Views
+
+- `v_interview_facts`: one row per interview participant with client and outcome (for reporting tools).
+- `v_skill_supply_demand`: per skill, open-requirement demand and candidate supply.
+
+## KPI definitions
+
+| KPI | Definition |
+|---|---|
+| Registered profiles | `profiles` with role candidate |
+| With 32 h+ free | candidates with `hours_booked ≤ 8` |
+| Interviews scheduled | participant rows on non-cancelled interviews starting in the period (up to 60 days ahead) |
+| Interviews appeared | participants with attendance `appeared` whose interview has started |
+| Show rate | appeared ÷ past participants |
+| Selected | participants with outcome `selected` |
+| Selection rate | selected ÷ appeared |
+| Avg time to shortlist | average of `shortlists.created_at − requirements.created_at` in the period |
+| Demand (tech) | open requirements with the skill as a must-have |
+| Supply (tech) | candidates who have the skill |

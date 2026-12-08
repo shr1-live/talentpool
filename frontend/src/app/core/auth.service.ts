@@ -1,0 +1,196 @@
+import { HttpInterceptorFn } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { SupabaseClient, createClient } from '@supabase/supabase-js';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { ApiService } from './api.service';
+import { Profile, Role } from './models';
+import { isLocal } from './local/data-source';
+import { localRegister, localSignIn } from './local/local-api';
+
+const DEMO_KEY = 'tp.demoEmail';
+
+/**
+ * Sign-in state. Ways in:
+ *  1. Supabase Auth (email + password, or Microsoft work account) when environment.supabaseUrl is set.
+ *  2. Demo accounts (one click, no password) when environment.demoMode is true and the API has Auth:DemoMode=true.
+ *  3. Local data (no API reachable): accounts live in this browser; see core/local/local-api.ts.
+ * The API identifies the person from the Supabase JWT or the X-Demo-Email header.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private api = inject(ApiService);
+  private router = inject(Router);
+
+  readonly supabase: SupabaseClient | null = environment.supabaseUrl && environment.supabaseAnonKey
+    ? createClient(environment.supabaseUrl, environment.supabaseAnonKey, { auth: { storage: sessionStore, persistSession: true } })
+    : null;
+
+  readonly profile = signal<Profile | null>(null);
+  readonly ready = signal(false);
+  readonly role = computed<Role | null>(() => this.profile()?.role ?? null);
+  readonly isSignedIn = computed(() => this.profile() !== null);
+
+  private token: string | null = null;
+  private demoEmail: string | null = readStorage(DEMO_KEY);
+
+  constructor() {
+    this.supabase?.auth.onAuthStateChange((_event, session) => {
+      this.token = session?.access_token ?? null;
+    });
+  }
+
+  /** Header values for the HTTP interceptor and SignalR. */
+  credentials(): { token: string | null; demoEmail: string | null } {
+    return { token: this.token, demoEmail: this.token ? null : this.demoEmail };
+  }
+
+  /** Restores a session on page load. */
+  async init(): Promise<void> {
+    try {
+      if (this.supabase) {
+        const { data } = await this.supabase.auth.getSession();
+        this.token = data.session?.access_token ?? null;
+      }
+      if (this.token || this.demoEmail) await this.loadProfile();
+    } catch {
+      this.clearLocal();
+    } finally {
+      this.ready.set(true);
+    }
+  }
+
+  /** remember = false keeps the session for this browser tab only ("Keep me signed in" unchecked). */
+  async signIn(email: string, password: string, remember = true): Promise<void> {
+    if (!this.supabase) {
+      if (!isLocal()) throw new Error('Email sign-in is not configured. Use a demo account, or set the Supabase keys.');
+      await localSignIn(email, password);
+      return this.signInDemo(email.trim().toLowerCase());
+    }
+    writeStorage(REMEMBER_KEY, remember ? '1' : '0');
+    const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(error.message);
+    this.token = data.session?.access_token ?? null;
+    this.demoEmail = null;
+    writeStorage(DEMO_KEY, null);
+    await this.loadProfile();
+  }
+
+  /** Returns true when the account needs email confirmation before signing in. */
+  async register(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<boolean> {
+    if (!this.supabase) {
+      if (!isLocal()) throw new Error('Registration needs Supabase. Set NG_SUPABASE_URL and NG_SUPABASE_ANON_KEY.');
+      await localRegister(input);
+      await this.signInDemo(input.email.trim().toLowerCase());
+      return false;
+    }
+    const { data, error } = await this.supabase.auth.signUp({
+      email: input.email,
+      password: input.password,
+      options: { data: { full_name: input.fullName, role: input.role, app: 'talentpool' } },
+    });
+    if (error) throw new Error(error.message);
+    if (!data.session) return true; // "Confirm email" is on in Supabase
+    this.token = data.session.access_token;
+    await this.loadProfile();
+    if (input.skills.length && input.role === 'candidate') {
+      this.profile.set(await firstValueFrom(this.api.updateProfile({ skills: input.skills })));
+    }
+    return false;
+  }
+
+  async signInWithMicrosoft(): Promise<void> {
+    if (!this.supabase) throw new Error('Microsoft sign-in needs Supabase with the Azure provider enabled.');
+    const { error } = await this.supabase.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo: location.origin } });
+    if (error) throw new Error(error.message);
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    if (!this.supabase) throw new Error(isLocal() ? 'Password reset needs the API. With local data, create a new account instead.' : 'Password reset needs Supabase.');
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/login` });
+    if (error) throw new Error(error.message);
+  }
+
+  async signInDemo(email: string): Promise<void> {
+    this.token = null;
+    this.demoEmail = email;
+    writeStorage(DEMO_KEY, email);
+    await this.loadProfile();
+  }
+
+  async signOut(): Promise<void> {
+    await this.supabase?.auth.signOut();
+    this.clearLocal();
+    await this.router.navigateByUrl('/login');
+  }
+
+  async loadProfile(): Promise<Profile> {
+    const p = await firstValueFrom(this.api.me());
+    this.profile.set(p);
+    return p;
+  }
+
+  homeFor(role: Role | null): string {
+    return role === 'sales' || role === 'admin' ? '/sales/dashboard' : '/candidate/overview';
+  }
+
+  private clearLocal() {
+    this.token = null;
+    this.demoEmail = null;
+    writeStorage(DEMO_KEY, null);
+    this.profile.set(null);
+  }
+}
+
+/** Adds the bearer token (or demo header) to every API call. */
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  if (!req.url.startsWith(environment.apiUrl)) return next(req);
+  const { token, demoEmail } = inject(AuthService).credentials();
+  if (token) return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
+  if (demoEmail) return next(req.clone({ setHeaders: { 'X-Demo-Email': demoEmail } }));
+  return next(req);
+};
+
+/** Route guard: signed in, and (optionally) one of the given roles. Admins can open everything. */
+export const roleGuard = (...roles: Role[]): CanActivateFn => () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const role = auth.role();
+  if (!role) return router.parseUrl('/login');
+  if (roles.length && role !== 'admin' && !roles.includes(role)) return router.parseUrl(auth.homeFor(role));
+  return true;
+};
+
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isSignedIn() ? inject(Router).parseUrl(auth.homeFor(auth.role())) : true;
+};
+
+/**
+ * Session storage for Supabase that honours "Keep me signed in":
+ * remembered sessions go to localStorage, others to sessionStorage (cleared when the tab closes).
+ */
+const REMEMBER_KEY = 'tp.remember';
+const sessionStore = {
+  getItem: (key: string) => {
+    try { return localStorage.getItem(key) ?? sessionStorage.getItem(key); } catch { return null; }
+  },
+  setItem: (key: string, value: string) => {
+    try {
+      const remember = localStorage.getItem(REMEMBER_KEY) !== '0';
+      (remember ? localStorage : sessionStorage).setItem(key, value);
+      (remember ? sessionStorage : localStorage).removeItem(key);
+    } catch { /* storage blocked */ }
+  },
+  removeItem: (key: string) => {
+    try { localStorage.removeItem(key); sessionStorage.removeItem(key); } catch { /* storage blocked */ }
+  },
+};
+
+function readStorage(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStorage(key: string, value: string | null) {
+  try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* storage blocked */ }
+}

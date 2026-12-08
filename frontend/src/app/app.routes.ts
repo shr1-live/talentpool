@@ -1,0 +1,34 @@
+import { Routes } from '@angular/router';
+import { guestGuard, roleGuard } from './core/auth.service';
+import { ShellComponent } from './layout/shell.component';
+
+export const routes: Routes = [
+  { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent), title: 'Sign in · 55 TalentPool' },
+  {
+    path: 'candidate',
+    component: ShellComponent,
+    canActivate: [roleGuard('candidate')],
+    children: [
+      { path: 'overview', loadComponent: () => import('./features/candidate/overview.component').then(m => m.CandidateOverviewComponent), title: 'Overview · 55 TalentPool' },
+      { path: 'profile', loadComponent: () => import('./features/candidate/profile.component').then(m => m.CandidateProfileComponent), title: 'My profile · 55 TalentPool' },
+      { path: 'opportunities', loadComponent: () => import('./features/candidate/opportunities.component').then(m => m.OpportunitiesComponent), title: 'Opportunities · 55 TalentPool' },
+      { path: 'interviews', loadComponent: () => import('./features/candidate/interviews.component').then(m => m.MyInterviewsComponent), title: 'Interviews · 55 TalentPool' },
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+    ],
+  },
+  {
+    path: 'sales',
+    component: ShellComponent,
+    canActivate: [roleGuard('sales')],
+    children: [
+      { path: 'dashboard', loadComponent: () => import('./features/sales/dashboard.component').then(m => m.SalesDashboardComponent), title: 'Dashboard · 55 TalentPool' },
+      { path: 'requirements', loadComponent: () => import('./features/sales/requirements.component').then(m => m.RequirementsComponent), title: 'Requirements · 55 TalentPool' },
+      { path: 'ranked', loadComponent: () => import('./features/sales/ranked.component').then(m => m.RankedComponent), title: 'Ranked profiles · 55 TalentPool' },
+      { path: 'pool', loadComponent: () => import('./features/sales/pool.component').then(m => m.PoolComponent), title: 'Talent pool · 55 TalentPool' },
+      { path: 'invites', loadComponent: () => import('./features/sales/invites.component').then(m => m.InvitesComponent), title: 'Shortlist and invites · 55 TalentPool' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+    ],
+  },
+  { path: '', pathMatch: 'full', redirectTo: 'candidate' },
+  { path: '**', redirectTo: '' },
+];

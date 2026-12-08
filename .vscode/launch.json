@@ -1,0 +1,24 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (.NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build api",
+      "program": "${workspaceFolder}/backend/src/TalentPool.Api/bin/Debug/net8.0/TalentPool.Api.dll",
+      "cwd": "${workspaceFolder}/backend/src/TalentPool.Api",
+      "env": { "ASPNETCORE_ENVIRONMENT": "Development", "ASPNETCORE_URLS": "http://localhost:5080" },
+      "serverReadyAction": { "action": "openExternally", "pattern": "Now listening on: (http://\\S+)", "uriFormat": "%s/swagger" }
+    },
+    {
+      "name": "Web (Angular)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "serve web",
+      "url": "http://localhost:4200",
+      "webRoot": "${workspaceFolder}/frontend"
+    }
+  ],
+  "compounds": [{ "name": "Full stack", "configurations": ["API (.NET)", "Web (Angular)"] }]
+}

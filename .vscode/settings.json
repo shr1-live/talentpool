@@ -1,0 +1,10 @@
+{
+  "editor.formatOnSave": false,
+  "files.exclude": { "**/bin": true, "**/obj": true, "**/node_modules": true, "**/.angular": true },
+  "search.exclude": { "**/dist": true, "**/package-lock.json": true },
+  "dotnet.defaultSolution": "backend/TalentPool.sln",
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "sqltools.connections": [
+    { "name": "Local TalentPool", "driver": "PostgreSQL", "server": "localhost", "port": 5432, "database": "talentpool", "username": "postgres", "password": "postgres" }
+  ]
+}

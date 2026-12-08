@@ -1,0 +1,67 @@
+# Try the API with the VS Code REST Client extension (humao.rest-client) or Rider/Visual Studio .http support.
+# Needs the API running with Auth:DemoMode=true (docker compose up -d).
+
+@api = http://localhost:5080
+@candidate = ankit.sharma@demo.55
+@sales = sagar.j@demo.55
+
+### Health
+GET {{api}}/health
+
+### Skills taxonomy
+GET {{api}}/api/skills
+
+### --- Candidate ---------------------------------------------------------
+
+### My profile
+GET {{api}}/api/me
+X-Demo-Email: {{candidate}}
+
+### Update hours and skills
+PUT {{api}}/api/me/profile
+X-Demo-Email: {{candidate}}
+Content-Type: application/json
+
+{ "hoursBooked": 16, "skills": ["Angular", ".NET Core", "SQL Server", "Azure", "C#"], "learning": ["React", "Kubernetes"] }
+
+### Opportunities
+GET {{api}}/api/me/opportunities
+X-Demo-Email: {{candidate}}
+
+### Overview KPIs
+GET {{api}}/api/me/overview
+X-Demo-Email: {{candidate}}
+
+### --- Sales -------------------------------------------------------------
+
+### Dashboard
+GET {{api}}/api/dashboard?period=12m
+X-Demo-Email: {{sales}}
+
+### Post a requirement (ranks everyone and notifies the top 3)
+POST {{api}}/api/requirements
+X-Demo-Email: {{sales}}
+Content-Type: application/json
+
+{
+  "title": "Angular Developer",
+  "clientName": "Healthtech client",
+  "description": "Angular 17 front end with NgRx, talking to .NET APIs. Azure DevOps pipelines.",
+  "mustSkills": ["Angular", "TypeScript"],
+  "niceSkills": ["NgRx"],
+  "minExperience": 3,
+  "hoursNeeded": 30,
+  "autoNotify": true,
+  "learningCredit": true
+}
+
+### Ranked profiles for the seeded .NET + Angular requirement
+GET {{api}}/api/requirements/11111111-0000-0000-0000-000000000001/matches
+X-Demo-Email: {{sales}}
+
+### Reschedule the seeded group interview to tomorrow 15:00 UTC
+PUT {{api}}/api/interviews/22222222-0000-0000-0000-000000000001/reschedule
+X-Demo-Email: {{sales}}
+Content-Type: application/json
+
+{ "startsAt": "2026-12-12T15:00:00Z", "reason": "Client panel moved" }

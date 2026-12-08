@@ -1,0 +1,128 @@
+using Microsoft.EntityFrameworkCore;
+using TalentPool.Api.Domain;
+
+namespace TalentPool.Api.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<SkillCategory> SkillCategories => Set<SkillCategory>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<Profile> Profiles => Set<Profile>();
+    public DbSet<ProfileSkill> ProfileSkills => Set<ProfileSkill>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Requirement> Requirements => Set<Requirement>();
+    public DbSet<RequirementSkill> RequirementSkills => Set<RequirementSkill>();
+    public DbSet<MatchScore> MatchScores => Set<MatchScore>();
+    public DbSet<Interest> Interests => Set<Interest>();
+    public DbSet<Shortlist> Shortlists => Set<Shortlist>();
+    public DbSet<Interview> Interviews => Set<Interview>();
+    public DbSet<InterviewParticipant> InterviewParticipants => Set<InterviewParticipant>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ActivityLog> ActivityLog => Set<ActivityLog>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // Table names are set explicitly so they never depend on DbSet naming.
+        // All tables live in the "talentpool" schema (database/migrations), so the app can share a Supabase project.
+        b.HasDefaultSchema("talentpool");
+
+        b.Entity<SkillCategory>().ToTable("skill_categories");
+
+        b.Entity<Skill>(e =>
+        {
+            e.ToTable("skills");
+            e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Profile>(e =>
+        {
+            e.ToTable("profiles");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.HasMany(x => x.Skills).WithOne().HasForeignKey(x => x.ProfileId);
+        });
+
+        b.Entity<ProfileSkill>(e =>
+        {
+            e.ToTable("profile_skills");
+            e.HasKey(x => new { x.ProfileId, x.SkillId });
+            e.HasOne(x => x.Skill).WithMany().HasForeignKey(x => x.SkillId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Client>().ToTable("clients");
+
+        b.Entity<Requirement>(e =>
+        {
+            e.ToTable("requirements");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId);
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy);
+            e.HasMany(x => x.Skills).WithOne().HasForeignKey(x => x.RequirementId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<RequirementSkill>(e =>
+        {
+            e.ToTable("requirement_skills");
+            e.HasKey(x => new { x.RequirementId, x.SkillId });
+            e.HasOne(x => x.Skill).WithMany().HasForeignKey(x => x.SkillId);
+        });
+
+        b.Entity<MatchScore>(e =>
+        {
+            e.ToTable("match_scores");
+            e.HasKey(x => new { x.RequirementId, x.ProfileId });
+            e.Property(x => x.ComputedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Interest>(e =>
+        {
+            e.ToTable("interests");
+            e.HasKey(x => new { x.RequirementId, x.ProfileId });
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Shortlist>(e =>
+        {
+            e.ToTable("shortlists");
+            e.HasKey(x => new { x.RequirementId, x.ProfileId });
+            e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Interview>(e =>
+        {
+            e.ToTable("interviews");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId);
+            e.HasMany(x => x.Participants).WithOne(x => x.Interview).HasForeignKey(x => x.InterviewId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<InterviewParticipant>(e =>
+        {
+            e.ToTable("interview_participants");
+            e.HasKey(x => new { x.InterviewId, x.ProfileId });
+            e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.ToTable("notifications");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.HasOne(x => x.Sender).WithMany().HasForeignKey(x => x.SenderId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<ActivityLog>(e =>
+        {
+            e.ToTable("activity_log");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+    }
+}

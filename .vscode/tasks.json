@@ -1,0 +1,12 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "db up", "type": "shell", "command": "docker compose up -d db", "problemMatcher": [] },
+    { "label": "build api", "type": "process", "command": "dotnet", "args": ["build", "${workspaceFolder}/backend/src/TalentPool.Api/TalentPool.Api.csproj"], "problemMatcher": "$msCompile", "dependsOn": "db up" },
+    { "label": "test api", "type": "shell", "command": "dotnet test backend/TalentPool.sln", "group": "test", "problemMatcher": "$msCompile" },
+    {
+      "label": "serve web", "type": "shell", "command": "npm start", "options": { "cwd": "${workspaceFolder}/frontend" }, "isBackground": true,
+      "problemMatcher": { "owner": "angular", "pattern": { "regexp": "^$" }, "background": { "activesBegin": ".", "beginsPattern": "Building", "endsPattern": "Watch mode enabled|bundle generation complete" } }
+    }
+  ]
+}

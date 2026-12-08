@@ -1,0 +1,36 @@
+# Local development: Postgres with schema + demo data, and the .NET API.
+#   docker compose up -d          -> API on http://localhost:5080 (Swagger at /swagger), DB on localhost:5432
+#   cd frontend && npm start      -> app on http://localhost:4200
+# The Supabase-only file (0002) is skipped locally; demo sign-in is on.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: talentpool
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/migrations/0001_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./database/migrations/0003_seed_skills.sql:/docker-entrypoint-initdb.d/02_skills.sql:ro
+      - ./database/seed/demo_seed.sql:/docker-entrypoint-initdb.d/03_demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d talentpool"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=db;Port=5432;Database=talentpool;Username=postgres;Password=postgres
+      Auth__DemoMode: "true"
+      Swagger__Enabled: "true"
+      Cors__Origins: http://localhost:4200
+    ports: ["5080:8080"]
+
+volumes:
+  pgdata:
