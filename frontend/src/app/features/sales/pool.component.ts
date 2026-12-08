@@ -1,20 +1,31 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { ago, initials } from '../../core/format';
+import { ago, availabilityBadge, initials, today } from '../../core/format';
 import { PoolEntry } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
-import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, SwitchComponent } from '../../shared/ui';
+import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, SwitchComponent, saveBlob } from '../../shared/ui';
 
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <tp-page-header title="Talent pool" />
+      <tp-page-header title="Talent pool">
+        <div class="pop-anchor">
+          <button type="button" class="btn btn--secondary" aria-haspopup="menu" [attr.aria-expanded]="exportOpen()" (click)="exportOpen.set(!exportOpen())"><tp-icon name="download" [size]="16" />Export<tp-icon name="chevron-down" [size]="14" /></button>
+          @if (exportOpen()) {
+            <div class="pop pop--right" role="menu" aria-label="Export">
+              <button type="button" role="menuitem" class="menu__item" (click)="excel()"><tp-icon name="file" [size]="16" />Excel (.csv)</button>
+              <a role="menuitem" class="menu__item" routerLink="/print/pool" [queryParams]="printParams()"><tp-icon name="print" [size]="16" />PDF</a>
+            </div>
+          }
+        </div>
+      </tp-page-header>
 
       <div class="card card--tight">
         <div class="row" style="gap: 12px 24px">
@@ -23,6 +34,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
             <input class="input" type="search" [(ngModel)]="q" (ngModelChange)="debounced()" placeholder="Search people or skills" aria-label="Search people or skills">
           </span>
           <div><tp-switch label="Only 20 h+ free" [(checked)]="freeOnly" (changed)="load()" [compact]="true" /></div>
+          <div><tp-switch label="Free within 30 days" [(checked)]="soon" (changed)="load()" [compact]="true" /></div>
         </div>
         <div class="row" role="group" aria-label="Filter by tech stack" style="gap: 6px">
           @for (t of stacks; track t) {<button type="button" class="pill" [attr.aria-pressed]="tech() === t" (click)="tech.set(t); load()">{{ t }}</button>}
@@ -35,12 +47,15 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
-                <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th></tr></thead>
+                <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th><span class="sr-only">Portfolio</span></th></tr></thead>
                 <tbody>
                   @for (p of rows; track p.profileId) {
                     <tr>
                       <td><div class="row row--nowrap" style="gap: 12px"><span class="avatar avatar--sm" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
-                        <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · {{ ago(p.updatedAt) }}</div></div></div></td>
+                        <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · {{ ago(p.updatedAt) }}</div>
+                          @if (badge(p); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
+                          @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
+                        </div></div></td>
                       <td><div class="chips" style="min-width: 240px">
                         @for (s of p.skills.slice(0, 5); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
                         @if (p.skills.length > 5) {<span class="chip">+{{ p.skills.length - 5 }}</span>}
@@ -49,6 +64,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
                       <td class="small">{{ p.currentProject ?? 'Available' }}</td>
                       <td><div class="stack" style="--gap: 6px"><div class="row row--between"><span class="tiny">{{ p.hoursBooked }} h booked</span><span class="tiny strong" [style.color]="p.freeHours >= 16 ? 'var(--good)' : 'var(--warn)'">{{ p.freeHours }} h free</span></div>
                         <div class="track"><span [style.width.%]="p.hoursBooked / 40 * 100"></span></div></div></td>
+                      <td><a class="icon-btn icon-btn--sm" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name" title="Portfolio"><tp-icon name="download" [size]="16" /></a></td>
                     </tr>
                   }
                 </tbody>
@@ -61,6 +77,14 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
       </section>
     </div>
   `,
+  styles: [`
+    .chip--sm { font-size: 11px; padding: 1px 8px; margin: 4px 4px 0 0; }
+    .pop-anchor { position: relative; }
+    .pop--right { position: absolute; right: 0; top: calc(100% + 8px); min-width: 190px; background: var(--surface); border-radius: calc(var(--r-card) * .8); box-shadow: var(--shadow-pop); padding: 8px; z-index: 40; display: flex; flex-direction: column; gap: 2px; }
+    .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
+    .menu__item:hover { background: var(--surface-2); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  `],
 })
 export class PoolComponent implements OnInit {
   private readonly live = onLiveChange(['profiles'], () => this.load());
@@ -71,8 +95,11 @@ export class PoolComponent implements OnInit {
   readonly list = signal<PoolEntry[] | null>(null);
   readonly ago = ago;
   readonly initials = initials;
+  readonly badge = availabilityBadge;
+  readonly exportOpen = signal(false);
   q = '';
   freeOnly = false;
+  soon = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit() { this.load(); }
@@ -80,7 +107,19 @@ export class PoolComponent implements OnInit {
   debounced() { clearTimeout(this.timer); this.timer = setTimeout(() => this.load(), 300); }
 
   load() {
-    this.api.pool({ q: this.q.trim(), skill: this.tech() === 'All' ? undefined : this.tech(), minFreeHours: this.freeOnly ? 20 : undefined })
+    this.api.pool({ q: this.q.trim(), skill: this.tech() === 'All' ? undefined : this.tech(), minFreeHours: this.freeOnly ? 20 : undefined, availableSoon: this.soon })
       .subscribe({ next: l => this.list.set(l), error: e => this.ui.fail(this.ui.errorText(e)) });
   }
+
+  printParams() {
+    return { q: this.q.trim() || null, skill: this.tech() === 'All' ? null : this.tech(), free: this.freeOnly ? 20 : null, soon: this.soon ? 1 : null };
+  }
+
+  excel() {
+    this.exportOpen.set(false);
+    this.api.export('pool').subscribe({ next: b => saveBlob(b, `talent-pool-${today()}.csv`), error: e => this.ui.fail(this.ui.errorText(e)) });
+  }
+
+  @HostListener('document:click', ['$event'])
+  outside(e: MouseEvent) { if (this.exportOpen() && !(e.target as Element).closest('.pop-anchor')) this.exportOpen.set(false); }
 }

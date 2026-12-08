@@ -189,6 +189,6 @@ public sealed class DashboardService(AppDbContext db)
             matchDates.Count(d => d >= now.AddDays(-30)),
             pastRows.Count(p => p.Attendance == AttendanceStatus.Appeared),
             pastRows.Count(p => p.Outcome == Outcomes.Selected),
-            me.FreeHours(), me.OpenToWork, next?.ToDto(), skillDemand, perMonth, history);
+            me.FreeHours(), me.OpenToWork, next?.ToDto().ForCandidate(me.Id), skillDemand, perMonth, history);
     }
 }

@@ -20,17 +20,20 @@ requirements 1─* activity_log
 |---|---|---|
 | `skill_categories` | slug, name, sort_order | Frontend, Backend: .NET, Backend: Java, JavaScript / MERN, Data Engineering, Data Science & AI, Databases, Cloud, DevOps & Platform, Testing & QA, Mobile, Practices, Other |
 | `skills` | slug, name, category_id, aliases[] | 94 seeded. `aliases` (lower-case) drive resume and JD parsing |
-| `profiles` | user_id (Supabase auth id), email, full_name, role, title, years_experience, location, current_project, project_role, hours_booked (0–40), open_to_work, notify_in_app, notify_email, resume_path, resume_file_name, resume_updated_at, avatar_hue | One row per person, created by the auth trigger on sign-up |
+| `profiles` | user_id (Supabase auth id), email, full_name, role, title, years_experience, location, current_project, project_role, hours_booked (0–40), project_end_date, available_since, active, last_nudged_at, open_to_work, notify_in_app, notify_email, resume_path, resume_file_name, resume_updated_at, avatar_hue | One row per person, created by the auth trigger on sign-up. `available_since` is set when free hours reach 20+, cleared when booked |
 | `profile_skills` | profile_id, skill_id, kind, source | `source = resume` when added by parsing |
 | `clients` | name, location | Created on the fly when a requirement names a new client |
-| `requirements` | title, short_title, client_id, description, min_experience, hours_needed, start_date, status (open, on_hold, closed), auto_notify, learning_credit, created_by | |
+| `requirements` | title, short_title, client_id, description, min_experience, hours_needed, start_date, status (open, on_hold, closed), closed_reason (filled, cancelled, no_candidates), closed_at, auto_notify, learning_credit, created_by | |
 | `requirement_skills` | requirement_id, skill_id, kind, source | `source = jd` when found in the description |
 | `match_scores` | requirement_id, profile_id, total, must_score, nice_score, exp_score, bandwidth_score, rank, computed_at | Replaced whenever a requirement is ranked with default settings |
 | `interests` | requirement_id, profile_id | |
-| `shortlists` | requirement_id, profile_id, added_by | |
-| `interviews` | requirement_id, mode (group, individual), title, starts_at, duration_minutes, status (scheduled, rescheduled, cancelled, completed), previous_starts_at, meeting_url | Individual invites create one row per person |
-| `interview_participants` | interview_id, profile_id, attendance (pending, appeared, no_show), outcome (pending, selected, rejected) | Feeds every interview KPI |
-| `notifications` | profile_id, type (match, note, invite, reschedule, interest, system), title, body, requirement_id, interview_id, sender_id, read_at | |
+| `shortlists` | requirement_id, profile_id, added_by, stage (shortlisted, interview, selected, joined, released), stage_changed_at | The pipeline |
+| `interviews` | requirement_id, mode (group, individual), title, starts_at, duration_minutes, status (scheduled, rescheduled, cancelled, completed), previous_starts_at, meeting_url, round, reminded_24h_at, reminded_1h_at, ical_sequence | Individual invites create one row per person |
+| `interview_participants` | interview_id, profile_id, attendance (pending, appeared, no_show), outcome (pending, selected, rejected, on_hold, next_round), outcome_reason, tech_rating, comm_rating (1–5), feedback_by, feedback_at, rsvp (pending, accepted, declined, reschedule_requested), rsvp_reason, rsvp_at | Feeds every interview KPI. Ratings and reasons are internal |
+| `allocations` | profile_id, requirement_id, project, hours_per_week, start_date, end_date, created_by | Written when a selected person is allocated |
+| `availability_alerts` | requirement_id, profile_id, sent_at | At most one "now available" alert per person per requirement per week |
+| `email_outbox` | to_email, subject, html, ics, status, attempts, last_error, sent_at | Queued email; the API's email worker sends it |
+| `notifications` | profile_id, type (match, note, invite, reschedule, interest, system, available, reminder, result, rsvp, nudge, closed), title, body, requirement_id, interview_id, sender_id, read_at | |
 | `activity_log` | actor_id, requirement_id, message | Shown on the invites page |
 
 ## Views

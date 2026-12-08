@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, input, model, output, signal, viewChild } from '@angular/core';
 import { scoreTone } from '../core/format';
 import { IconComponent } from './icon.component';
 import { SparklineComponent } from './charts';
@@ -248,4 +248,88 @@ export function busyFlag() {
       try { return await fn(); } finally { busy.set(false); }
     },
   };
+}
+
+/**
+ * Modal dialog on the native <dialog> element: focus is trapped, Escape closes it, and the page behind is inert.
+ * Open it by setting [open]; it emits (closed) when dismissed.
+ */
+@Component({
+  selector: 'tp-dialog',
+  standalone: true,
+  imports: [IconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <dialog #dlg class="dlg" [attr.aria-labelledby]="id" (close)="closed.emit()" (click)="backdrop($event)">
+      <div class="dlg__box">
+        <div class="dlg__head">
+          <h2 class="h2" [id]="id">{{ heading() }}</h2>
+          <button type="button" class="icon-btn icon-btn--sm" aria-label="Close" (click)="dlg.close()"><tp-icon name="x" [size]="16" /></button>
+        </div>
+        <ng-content />
+      </div>
+    </dialog>
+  `,
+  styles: [`
+    .dlg { border: none; padding: 0; background: transparent; max-width: min(480px, calc(100vw - 24px)); width: 100%; color: var(--ink); }
+    .dlg::backdrop { background: rgba(10, 12, 40, 0.42); }
+    .dlg__box { background: var(--surface); border-radius: var(--r-card, 16px); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); }
+    .dlg__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  `],
+})
+export class DialogComponent {
+  private static seq = 0;
+  readonly id = `tp-dlg-${++DialogComponent.seq}`;
+  readonly heading = input.required<string>();
+  readonly open = input(false);
+  readonly closed = output<void>();
+  private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
+
+  constructor() {
+    effect(() => {
+      const el = this.dlg().nativeElement;
+      if (this.open() && !el.open) el.showModal();
+      else if (!this.open() && el.open) el.close();
+    });
+  }
+
+  /** Clicking the dimmed area outside the box closes it. */
+  backdrop(e: MouseEvent) { if (e.target === this.dlg().nativeElement) this.dlg().nativeElement.close(); }
+}
+
+/** 1 to 5 rating as a row of buttons (radio group). */
+@Component({
+  selector: 'tp-rating',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="rate" role="radiogroup" [attr.aria-label]="label()">
+      @for (n of steps; track n) {
+        <button type="button" role="radio" [attr.aria-checked]="value() === n" [attr.aria-label]="n + ' of 5'" (click)="value.set(value() === n ? null : n)">{{ n }}</button>
+      }
+    </div>
+  `,
+  styles: [`
+    .rate { display: inline-flex; gap: 6px; }
+    .rate button { width: 40px; height: 40px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); font: 600 15px var(--font-ui); color: var(--muted); cursor: pointer; }
+    .rate button:hover { border-color: var(--input-border); color: var(--ink); }
+    .rate button[aria-checked='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  `],
+})
+export class RatingComponent {
+  readonly label = input.required<string>();
+  readonly value = model<number | null>(null);
+  readonly steps = [1, 2, 3, 4, 5];
+}
+
+/** Saves a Blob as a file (exports, calendar files). */
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

@@ -3,7 +3,8 @@
 import { CatalogSkill } from './engine';
 import { SKILL_SEED } from './skills.data';
 
-export type NotificationType = 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system';
+export type NotificationType = 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system'
+  | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
 
 export interface DbProfile {
   id: string; email: string; fullName: string; role: 'candidate' | 'sales' | 'admin'; title: string | null; yearsExperience: number;
@@ -12,18 +13,37 @@ export interface DbProfile {
   avatarHue: string; has: number[]; learning: number[]; createdAt: string; updatedAt: string;
   /** SHA-256 of the password for accounts created with "Create account"; demo accounts have none. */
   passwordHash: string | null;
+  /** 'yyyy-mm-dd' */
+  projectEndDate: string | null;
+  /** When the person last went from fully booked to having free hours; null while fully booked. */
+  availableSince: string | null;
+  active: boolean;
+  lastNudgedAt: string | null;
 }
 export interface DbClient { id: string; name: string; location: string | null; }
 export interface DbRequirement {
   id: string; title: string; shortTitle: string; clientId: string | null; description: string; minExperience: number; hoursNeeded: number;
   startDate: string | null; status: 'open' | 'on_hold' | 'closed'; autoNotify: boolean; learningCredit: boolean;
   must: number[]; nice: number[]; fromJd: number[]; createdBy: string | null; createdAt: string;
+  closedReason: 'filled' | 'cancelled' | 'no_candidates' | null; closedAt: string | null;
 }
-export interface DbParticipant { profileId: string; attendance: 'pending' | 'appeared' | 'no_show'; outcome: 'pending' | 'selected' | 'rejected'; }
+export interface DbParticipant {
+  profileId: string; attendance: 'pending' | 'appeared' | 'no_show'; outcome: 'pending' | 'selected' | 'rejected' | 'on_hold' | 'next_round';
+  rsvp: 'pending' | 'accepted' | 'declined' | 'reschedule_requested'; rsvpReason: 'on_leave' | 'time_clash' | 'project_deadline' | 'not_interested' | null;
+  rsvpAt: string | null; techRating: number | null; commRating: number | null;
+  outcomeReason: 'technical' | 'communication' | 'experience' | 'availability' | 'role_closed' | null; feedbackAt: string | null;
+}
+export type Stage = 'shortlisted' | 'interview' | 'selected' | 'joined' | 'released';
+export interface DbShortlist { requirementId: string; profileId: string; addedBy: string | null; createdAt: string; stage: Stage; stageChangedAt: string; }
+export interface DbAllocation {
+  id: string; profileId: string; requirementId: string | null; project: string; hoursPerWeek: number; startDate: string; endDate: string | null;
+  createdBy: string | null; createdAt: string;
+}
 export interface DbInterview {
   id: string; requirementId: string; mode: 'group' | 'individual'; title: string; startsAt: string; durationMinutes: number;
   status: 'scheduled' | 'rescheduled' | 'cancelled' | 'completed'; previousStartsAt: string | null; meetingUrl: string | null;
   createdBy: string | null; createdAt: string; participants: DbParticipant[];
+  round: number; reminded24hAt: string | null; reminded1hAt: string | null; icalSequence: number;
 }
 export interface DbNotification {
   id: string; profileId: string; type: NotificationType; title: string; body: string; requirementId: string | null;
@@ -35,14 +55,45 @@ export interface Db {
   profiles: DbProfile[];
   clients: DbClient[];
   requirements: DbRequirement[];
-  shortlists: { requirementId: string; profileId: string; addedBy: string | null; createdAt: string }[];
+  shortlists: DbShortlist[];
   interests: { requirementId: string; profileId: string; createdAt: string }[];
   interviews: DbInterview[];
   notifications: DbNotification[];
   activity: { actorId: string | null; requirementId: string | null; message: string; createdAt: string }[];
+  allocations: DbAllocation[];
+  availabilityAlerts: { requirementId: string; profileId: string; alertedAt: string }[];
 }
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
+
+/** Brings data saved by an older version up to date, keeping everything people added. */
+export function migrateDb(db: Db): Db {
+  if (db.version >= DB_VERSION) return db;
+  for (const p of db.profiles) {
+    p.projectEndDate ??= null;
+    p.active ??= true;
+    p.lastNudgedAt ??= null;
+    if (p.availableSince === undefined) p.availableSince = p.hoursBooked < 40 ? p.updatedAt : null;
+  }
+  for (const r of db.requirements) { r.closedReason ??= r.status === 'closed' ? 'filled' : null; r.closedAt ??= null; }
+  for (const s of db.shortlists) { s.stage ??= 'shortlisted'; s.stageChangedAt ??= s.createdAt; }
+  for (const i of db.interviews) {
+    i.round ??= 1; i.reminded24hAt ??= null; i.reminded1hAt ??= null; i.icalSequence ??= 0;
+    for (const pt of i.participants) {
+      pt.rsvp ??= 'pending'; pt.rsvpReason ??= null; pt.rsvpAt ??= null; pt.techRating ??= null; pt.commRating ??= null;
+      pt.outcomeReason ??= null; pt.feedbackAt ??= null;
+      if (pt.attendance !== 'pending' || pt.outcome !== 'pending') pt.rsvp = 'accepted';
+    }
+    for (const pt of i.participants) {
+      const s = db.shortlists.find(x => x.requirementId === i.requirementId && x.profileId === pt.profileId);
+      if (s && s.stage === 'shortlisted') s.stage = 'interview';
+    }
+  }
+  db.allocations ??= [];
+  db.availabilityAlerts ??= [];
+  db.version = DB_VERSION;
+  return db;
+}
 
 /**
  * Sign-in test accounts for local data mode (email + password). They are added to every browser's data,
@@ -56,6 +107,7 @@ export function ensureTestAccounts(db: Db): boolean {
   const accounts: [string, string, DbProfile['role'], string, number, number, string[]][] = [
     ['test.candidate@talentpool.local', 'Test Candidate', 'candidate', 'Full-Stack Developer', 5, 10, ['angular', 'dotnet-core', 'sql-server', 'azure']],
     ['test.sales@talentpool.local', 'Test Sales', 'sales', 'Sales Manager', 6, 0, []],
+    ['test.admin@talentpool.local', 'Test Admin', 'admin', 'Resource Manager', 8, 0, []],
   ];
   let added = false;
   for (const [email, fullName, role, title, years, booked, skills] of accounts) {
@@ -67,6 +119,7 @@ export function ensureTestAccounts(db: Db): boolean {
       avatarHue: role === 'sales' ? '#FFEDA9' : '#D4DBFF',
       has: skills.map(slug => db.skills.find(s => s.slug === slug)?.id).filter((id): id is number => id !== undefined),
       learning: [], createdAt: at, updatedAt: at, passwordHash: TEST_PASSWORD_HASH,
+      projectEndDate: null, availableSince: role === 'candidate' ? at : null, active: true, lastNudgedAt: null,
     });
     added = true;
   }
@@ -92,6 +145,7 @@ function mulberry32(seed: number) {
 const PEOPLE: [string, string, DbProfile['role'], string, number, string, string | null, string | null, number, string, string[], string[]][] = [
   ['sagar.j@demo.55', 'Sagar J.', 'sales', 'Sales Lead', 9, 'Gurugram', null, null, 0, '#FFEDA9', [], []],
   ['neha.r@demo.55', 'Neha R.', 'sales', 'Account Manager', 6, 'Stockholm', null, null, 0, '#E3FFF0', [], []],
+  ['ritu.m@demo.55', 'Ritu Malhotra', 'admin', 'Resource Manager', 11, 'Gurugram', null, null, 0, '#F1EBFF', [], []],
   ['ankit.sharma@demo.55', 'Ankit Sharma', 'candidate', '.NET Lead', 8, 'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
     ['angular', 'dotnet-core', 'sql-server', 'azure', 'csharp', 'web-api', 'ef-core'], ['react', 'kubernetes']],
   ['karan.singh@demo.55', 'Karan Singh', 'candidate', 'Full-Stack Developer', 4, 'Gurugram', 'HR portal revamp', 'Developer', 16, '#E3FFF0',
@@ -147,6 +201,7 @@ export function createSeed(now = new Date()): Db {
     id: newId(), email, fullName, role, title, yearsExperience: years, location, currentProject: project, projectRole,
     hoursBooked: booked, openToWork: true, notifyInApp: true, notifyEmail: false, resumeFileName: null, resumeUpdatedAt: null,
     avatarHue: hue, has: has.map(sid), learning: learning.map(sid), createdAt: at(-120 + i), updatedAt: at(-(i % 9) - 1, -i), passwordHash: null,
+    projectEndDate: null, availableSince: role === 'candidate' && booked < 40 ? at(-10) : null, active: true, lastNudgedAt: null,
   }));
   const byEmail = (email: string) => profiles.find(p => p.email === email)!;
   const sagar = byEmail('sagar.j@demo.55');
@@ -160,17 +215,20 @@ export function createSeed(now = new Date()): Db {
     id: newId(), title, shortTitle, clientId: client(clientName), description, minExperience: minExp, hoursNeeded: hours,
     startDate: dateOnly(startIn), status: 'open', autoNotify: true, learningCredit: true,
     must: must.map(sid), nice: nice.map(sid), fromJd: [], createdBy: by.id, createdAt: at(0, -createdHoursAgo),
+    closedReason: null, closedAt: null,
   });
   const dotnetLead = open('Senior Full-Stack Engineer (.NET + Angular)', '.NET + Angular lead', 'Retail client',
     'Lead a squad modernising POS APIs on .NET 8 and an Angular back-office. Azure hosting.', 5, 24, 28, sagar, 2,
     ['angular', 'dotnet-core', 'sql-server'], ['azure']);
   const reactFe = open('React Front-End Developer', 'React front end', 'Martech client',
-    'Build dashboards in React and TypeScript with a Node.js BFF.', 3, 20, 35, neha, 24, ['react', 'typescript'], ['nodejs', 'angular']);
+    'Build dashboards in React and TypeScript with a Node.js BFF.', 3, 20, 35, neha, 144, ['react', 'typescript'], ['nodejs', 'angular']);
   const dataAi = open('Data Engineer, agentic AI pipeline', 'Data engineer, AI', 'Logistics client',
     'Python and Spark pipelines feeding LLM agents. Azure preferred.', 5, 40, 42, sagar, 120, ['python', 'spark', 'sql'], ['llm-agents', 'azure']);
 
   const requirements: DbRequirement[] = [dotnetLead, reactFe, dataAi];
   const interviews: DbInterview[] = [];
+  const shortlists: Db['shortlists'] = [];
+  const allocations: DbAllocation[] = [];
   const candidates = profiles.filter(p => p.role === 'candidate').sort((a, b) => a.email.localeCompare(b.email));
 
   // 12 months of closed requirements, each with one completed interview round.
@@ -188,6 +246,7 @@ export function createSeed(now = new Date()): Db {
         description: 'Historic demo requirement', minExperience: 3 + Math.floor(rnd() * 4), hoursNeeded: 40, startDate: null,
         status: 'closed', autoNotify: false, learningCredit: true, must: [...new Set(stack.map(sid))], nice: [], fromJd: [],
         createdBy: (rnd() < 0.6 ? sagar : neha).id, createdAt: new Date(when.getTime() - 10 * 86_400_000).toISOString(),
+        closedReason: null, closedAt: new Date(when.getTime() + 5 * 86_400_000).toISOString(),
       };
       requirements.push(req);
       const participants: DbParticipant[] = [];
@@ -196,16 +255,36 @@ export function createSeed(now = new Date()): Db {
         const p = candidates[Math.floor(rnd() * candidates.length)];
         const r = rnd();
         if (participants.some(x => x.profileId === p.id)) continue;
+        // 30% selected (ratings 4-5), 50% not selected with a reason (ratings 2-3), 20% no-show
+        const selected = r < 0.3, rejected = r >= 0.3 && r < 0.8;
         participants.push({
           profileId: p.id,
           attendance: r < 0.8 ? 'appeared' : 'no_show',
-          outcome: r < 0.3 ? 'selected' : r < 0.8 ? 'rejected' : 'pending',
+          outcome: selected ? 'selected' : 'rejected',
+          rsvp: 'accepted', rsvpReason: null, rsvpAt: new Date(when.getTime() - 2 * 86_400_000).toISOString(),
+          techRating: selected ? 4 + Math.floor(rnd() * 2) : rejected ? 2 + Math.floor(rnd() * 2) : null,
+          commRating: selected ? 4 + Math.floor(rnd() * 2) : rejected ? 2 + Math.floor(rnd() * 3) : null,
+          outcomeReason: rejected ? (['technical', 'technical', 'communication', 'experience', 'availability'] as const)[Math.floor(rnd() * 5)] : null,
+          feedbackAt: new Date(when.getTime() + 86_400_000).toISOString(),
         });
+        shortlists.push({
+          requirementId: req.id, profileId: p.id, addedBy: req.createdBy, createdAt: new Date(when.getTime() - 7 * 86_400_000).toISOString(),
+          stage: selected ? 'joined' : 'released', stageChangedAt: new Date(when.getTime() + 3 * 86_400_000).toISOString(),
+        });
+        if (selected) {
+          const start = new Date(when.getTime() + 14 * 86_400_000);
+          allocations.push({
+            id: newId(), profileId: p.id, requirementId: req.id, project: req.title, hoursPerWeek: 40,
+            startDate: start.toISOString().slice(0, 10), endDate: new Date(start.getTime() + 182 * 86_400_000).toISOString().slice(0, 10),
+            createdBy: req.createdBy, createdAt: start.toISOString(),
+          });
+        }
       }
+      req.closedReason = participants.some(x => x.outcome === 'selected') ? 'filled' : rnd() < 0.5 ? 'no_candidates' : 'cancelled';
       interviews.push({
         id: newId(), requirementId: req.id, mode: rnd() < 0.6 ? 'group' : 'individual', title: 'Technical round',
         startsAt: when.toISOString(), durationMinutes: 60, status: 'completed', previousStartsAt: null, meetingUrl: null,
-        createdBy: req.createdBy, createdAt: req.createdAt, participants,
+        createdBy: req.createdBy, createdAt: req.createdAt, participants, round: 1, reminded24hAt: null, reminded1hAt: null, icalSequence: 0,
       });
     }
   }
@@ -214,17 +293,40 @@ export function createSeed(now = new Date()): Db {
   const ankit = byEmail('ankit.sharma@demo.55');
   const karan = byEmail('karan.singh@demo.55');
   const upcoming = new Date(dayStart.getTime() + (3 * 24 + 5.5) * 3_600_000).toISOString();
-  const shortlists = [ankit, karan].map((p, i) => ({ requirementId: dotnetLead.id, profileId: p.id, addedBy: sagar.id, createdAt: at(0, -1, i) }));
-  const groupIv: DbInterview = {
+  const fresh = (profileId: string, rsvp: DbParticipant['rsvp'], rsvpAt: string | null): DbParticipant => ({
+    profileId, attendance: 'pending', outcome: 'pending', rsvp, rsvpReason: null, rsvpAt, techRating: null, commRating: null, outcomeReason: null, feedbackAt: null,
+  });
+  [ankit, karan].forEach((p, i) => shortlists.push({ requirementId: dotnetLead.id, profileId: p.id, addedBy: sagar.id, createdAt: at(0, -1, i), stage: 'interview', stageChangedAt: at(0, -1) }));
+  interviews.push({
     id: newId(), requirementId: dotnetLead.id, mode: 'group', title: `${dotnetLead.title}: technical round`, startsAt: upcoming,
     durationMinutes: 60, status: 'scheduled', previousStartsAt: null, meetingUrl: null, createdBy: sagar.id, createdAt: at(0, -1),
-    participants: [ankit, karan].map(p => ({ profileId: p.id, attendance: 'pending' as const, outcome: 'pending' as const })),
-  };
-  interviews.push(groupIv);
+    participants: [fresh(ankit.id, 'accepted', at(0, 0, -40)), fresh(karan.id, 'pending', null)],
+    round: 1, reminded24hAt: null, reminded1hAt: null, icalSequence: 0,
+  });
+
+  // React role: a round held 2 days ago that still needs feedback.
+  const priya = byEmail('priya.nair@demo.55');
+  const aisha = byEmail('aisha.khan@demo.55');
+  [priya, aisha].forEach(p => shortlists.push({ requirementId: reactFe.id, profileId: p.id, addedBy: neha.id, createdAt: at(-4), stage: 'interview', stageChangedAt: at(-3) }));
+  interviews.push({
+    id: newId(), requirementId: reactFe.id, mode: 'group', title: `${reactFe.title}: technical round`,
+    startsAt: new Date(dayStart.getTime() - 2 * 86_400_000 + 5 * 3_600_000).toISOString(), durationMinutes: 60, status: 'scheduled',
+    previousStartsAt: null, meetingUrl: null, createdBy: neha.id, createdAt: at(-3),
+    participants: [fresh(priya.id, 'accepted', at(-3)), fresh(aisha.id, 'accepted', at(-3))],
+    round: 1, reminded24hAt: at(-3), reminded1hAt: at(-2, -1), icalSequence: 0,
+  });
+
+  // Availability: project end dates and how long people have had free hours.
+  const ends: [string, number][] = [['rahul.verma@demo.55', 12], ['meera.iyer@demo.55', 45], ['dev.patel@demo.55', 9], ['ankit.sharma@demo.55', 75]];
+  for (const [email, days] of ends) byEmail(email).projectEndDate = dateOnly(days);
+  const since: [string, number][] = [['sneha.kapoor@demo.55', 23], ['aisha.khan@demo.55', 41], ['rohan.das@demo.55', 17], ['priya.nair@demo.55', 6],
+    ['karan.singh@demo.55', 11], ['ankit.sharma@demo.55', 4], ['nikhil.jain@demo.55', 9], ['lakshmi.r@demo.55', 14], ['arjun.mehta@demo.55', 8],
+    ['vikram.rao@demo.55', 3], ['fatima.ali@demo.55', 12], ['dev.patel@demo.55', 2]];
+  for (const [email, days] of since) byEmail(email).availableSince = at(-days);
 
   return {
     version: DB_VERSION, skills, profiles, clients, requirements, shortlists, interests: [], interviews,
-    notifications: [],
+    notifications: [], allocations, availabilityAlerts: [],
     activity: [{ actorId: sagar.id, requirementId: dotnetLead.id, message: `Requirement posted: ${dotnetLead.title}`, createdAt: dotnetLead.createdAt }],
   };
 }

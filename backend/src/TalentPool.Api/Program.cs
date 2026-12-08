@@ -29,7 +29,22 @@ builder.Services.AddScoped<RankingService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<ResumeService>();
-builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+builder.Services.AddScoped<AvailabilityService>();
+builder.Services.AddScoped<ReportService>();
+
+// Email (queued, sent in the background) and the Sales channel in Teams. Both are off until configured.
+builder.Services.Configure<EmailOptions>(config.GetSection("Email"));
+builder.Services.Configure<TeamsOptions>(config.GetSection("Teams"));
+if (string.Equals(config["Email:Provider"], "smtp", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+else
+    builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
+builder.Services.AddHostedService<EmailWorker>();
+builder.Services.AddHttpClient("teams");
+builder.Services.AddSingleton<TeamsNotifier>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TeamsNotifier>());
+// Interview reminders, "feedback due", profile nudges and the Monday summary. Off with Jobs:Enabled=false.
+if (config.GetValue("Jobs:Enabled", true)) builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.AddHttpClient("supabase");
 builder.Services.AddSignalR();
 builder.Services.AddTalentPoolAuth(config);
@@ -78,7 +93,7 @@ app.MapGet("/api/skills", async (SkillCatalog catalog, CancellationToken ct) =>
 app.MapGet("/api/demo/accounts", async (AppDbContext db, CancellationToken ct) =>
     !config.GetValue<bool>("Auth:DemoMode")
         ? Results.NotFound()
-        : Results.Ok(await db.Profiles.AsNoTracking().Where(p => p.UserId == null)
+        : Results.Ok(await db.Profiles.AsNoTracking().Where(p => p.UserId == null && p.Active)
             .OrderBy(p => p.Role).ThenBy(p => p.FullName)
             .Select(p => new { p.Email, p.FullName, p.Role, p.Title }).Take(20).ToListAsync(ct)));
 
@@ -97,6 +112,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapMe();
 app.MapSales();
+app.MapAdmin();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.Run();

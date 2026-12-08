@@ -34,3 +34,20 @@ export const toLocalInput = (d: Date) => {
 };
 
 export const splitList = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean);
+
+/** Short availability badge: "Free in 9 days" for a project ending soon, "Available 23 days" for someone on the bench. */
+export function availabilityBadge(p: { freeHours: number; projectEndDate: string | null; availableSince: string | null }): { text: string; tone: 'good' | 'tint' | 'warn' } | null {
+  const day = 86400_000;
+  if (p.projectEndDate) {
+    const left = Math.ceil((new Date(p.projectEndDate + 'T00:00:00').getTime() - Date.now()) / day);
+    if (left >= 0 && left <= 30) return { text: left === 0 ? 'Free today' : `Free in ${left} ${left === 1 ? 'day' : 'days'}`, tone: 'tint' };
+  }
+  if (p.availableSince && p.freeHours >= 20) {
+    const days = Math.max(0, Math.floor((Date.now() - new Date(p.availableSince).getTime()) / day));
+    return { text: days < 1 ? 'Available today' : `Available ${days} ${days === 1 ? 'day' : 'days'}`, tone: days >= 30 ? 'warn' : 'good' };
+  }
+  return null;
+}
+
+/** Local date as yyyy-mm-dd, for file names. */
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

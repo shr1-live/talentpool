@@ -1,6 +1,6 @@
 namespace TalentPool.Api.Domain;
 
-// Entities map 1:1 to tables in database/migrations/0001_init.sql (snake_case via EFCore.NamingConventions).
+// Entities map 1:1 to tables in database/migrations/*.sql (snake_case via EFCore.NamingConventions).
 // The database is created by SQL migrations, never by EF. Keep these in step with the SQL.
 
 public static class Roles
@@ -44,6 +44,42 @@ public static class Outcomes
     public const string Pending = "pending";
     public const string Selected = "selected";
     public const string Rejected = "rejected";
+    public const string OnHold = "on_hold";
+    public const string NextRound = "next_round";
+    public static readonly string[] All = { Pending, Selected, Rejected, OnHold, NextRound };
+}
+
+/// <summary>Why a candidate was not selected. Fixed list, so reports can count them.</summary>
+public static class OutcomeReasons
+{
+    public static readonly string[] All = { "technical", "communication", "experience", "availability", "role_closed" };
+}
+
+/// <summary>A candidate's answer to an interview invite.</summary>
+public static class RsvpStatus
+{
+    public const string Pending = "pending";
+    public const string Accepted = "accepted";
+    public const string Declined = "declined";
+    public const string RescheduleRequested = "reschedule_requested";
+    public static readonly string[] Answers = { Accepted, Declined, RescheduleRequested };
+    public static readonly string[] Reasons = { "on_leave", "time_clash", "project_deadline", "not_interested" };
+}
+
+/// <summary>Where a shortlisted person is in a requirement's pipeline.</summary>
+public static class PipelineStages
+{
+    public const string Shortlisted = "shortlisted";
+    public const string Interview = "interview";
+    public const string Selected = "selected";
+    public const string Joined = "joined";
+    public const string Released = "released";
+    public static readonly string[] All = { Shortlisted, Interview, Selected, Joined, Released };
+}
+
+public static class ClosedReasons
+{
+    public static readonly string[] All = { "filled", "cancelled", "no_candidates" };
 }
 
 public static class NotificationTypes
@@ -54,6 +90,12 @@ public static class NotificationTypes
     public const string Reschedule = "reschedule";
     public const string Interest = "interest";
     public const string System = "system";
+    public const string Available = "available";
+    public const string Reminder = "reminder";
+    public const string Result = "result";
+    public const string Rsvp = "rsvp";
+    public const string Nudge = "nudge";
+    public const string Closed = "closed";
 }
 
 public class SkillCategory
@@ -95,12 +137,24 @@ public class Profile
     public string? ResumeFileName { get; set; }
     public DateTimeOffset? ResumeUpdatedAt { get; set; }
     public string AvatarHue { get; set; } = "#D4DBFF";
+    public DateOnly? ProjectEndDate { get; set; }
+    /// <summary>When the person last went from fully booked to having free hours; null while fully booked.</summary>
+    public DateTimeOffset? AvailableSince { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTimeOffset? LastNudgedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     public List<ProfileSkill> Skills { get; set; } = new();
 
     public int FreeHours(int capacity = 40) => Math.Max(capacity - HoursBooked, 0);
+
+    /// <summary>Keeps <see cref="AvailableSince"/> in step with booked hours. Call after changing them.</summary>
+    public void TrackAvailability(DateTimeOffset now)
+    {
+        if (FreeHours() == 0) AvailableSince = null;
+        else AvailableSince ??= now;
+    }
 }
 
 public class ProfileSkill
@@ -132,6 +186,8 @@ public class Requirement
     public short HoursNeeded { get; set; } = 40;
     public DateOnly? StartDate { get; set; }
     public string Status { get; set; } = "open";
+    public string? ClosedReason { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
     public bool AutoNotify { get; set; } = true;
     public bool LearningCredit { get; set; } = true;
     public Guid? CreatedBy { get; set; }
@@ -177,6 +233,8 @@ public class Shortlist
     public Guid ProfileId { get; set; }
     public Profile? Profile { get; set; }
     public Guid? AddedBy { get; set; }
+    public string Stage { get; set; } = PipelineStages.Shortlisted;
+    public DateTimeOffset StageChangedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -192,11 +250,18 @@ public class Interview
     public string Status { get; set; } = InterviewStatuses.Scheduled;
     public DateTimeOffset? PreviousStartsAt { get; set; }
     public string? MeetingUrl { get; set; }
+    public short Round { get; set; } = 1;
+    public DateTimeOffset? Reminded24hAt { get; set; }
+    public DateTimeOffset? Reminded1hAt { get; set; }
+    /// <summary>Bumped on every reschedule or cancel so calendar apps update the same event.</summary>
+    public int IcalSequence { get; set; }
     public Guid? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     public List<InterviewParticipant> Participants { get; set; } = new();
+
+    public DateTimeOffset EndsAt => StartsAt.AddMinutes(DurationMinutes);
 }
 
 public class InterviewParticipant
@@ -207,6 +272,14 @@ public class InterviewParticipant
     public Profile? Profile { get; set; }
     public string Attendance { get; set; } = AttendanceStatus.Pending;
     public string Outcome { get; set; } = Outcomes.Pending;
+    public string Rsvp { get; set; } = RsvpStatus.Pending;
+    public string? RsvpReason { get; set; }
+    public DateTimeOffset? RsvpAt { get; set; }
+    public short? TechRating { get; set; }
+    public short? CommRating { get; set; }
+    public string? OutcomeReason { get; set; }
+    public Guid? FeedbackBy { get; set; }
+    public DateTimeOffset? FeedbackAt { get; set; }
 }
 
 public class Notification
@@ -231,4 +304,39 @@ public class ActivityLog
     public Guid? RequirementId { get; set; }
     public string Message { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class Allocation
+{
+    public Guid Id { get; set; }
+    public Guid ProfileId { get; set; }
+    public Profile? Profile { get; set; }
+    public Guid? RequirementId { get; set; }
+    public string Project { get; set; } = "";
+    public short HoursPerWeek { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class AvailabilityAlert
+{
+    public Guid RequirementId { get; set; }
+    public Guid ProfileId { get; set; }
+    public DateTimeOffset AlertedAt { get; set; }
+}
+
+public class EmailOutbox
+{
+    public Guid Id { get; set; }
+    public string ToEmail { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Html { get; set; } = "";
+    public string? Ics { get; set; }
+    public string Status { get; set; } = "queued";
+    public short Attempts { get; set; }
+    public string? LastError { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
 }

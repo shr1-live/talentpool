@@ -8,18 +8,22 @@
 - [x] Group and individual interview invites, reschedule, cancel, outcomes
 - [x] Live notifications (SignalR); sales and candidate dashboards
 - [x] CI, Docker, Render, Vercel, Supabase
+- [x] Requirement lifecycle: edit, hold, close with a reason, reopen
+- [x] Pipeline stages, RSVP with fixed reasons, clash check, 24 h and 1 h reminders
+- [x] Structured feedback (attendance, ratings, result, reason, next round); candidates see the result only
+- [x] Allocation from a selection; project end dates, "free within 30 days", days available, 60-day profile nudge
+- [x] Email over SMTP with `.ics` invites, Teams channel alerts, Monday summary
+- [x] Admin: users, roles, turn off accounts; client and skill rename/merge/aliases
+- [x] Reports page, CSV exports, printable portfolio and pool (Save as PDF)
 
 ## Next
-- **Real email** via SendGrid, Amazon SES or Microsoft Graph: implement `IEmailSender`, add templates for match, note, invite and reschedule.
-- **Calendar invites**: attach an `.ics` file to invite and reschedule emails; optional Microsoft Graph or Google Calendar sync; auto-create Teams meeting links.
-- **Admin area**: manage users and roles, clients, the skills taxonomy (merge "Other" skills, edit aliases), matching weights.
-- **Requirement lifecycle**: edit, close, reopen; re-notify when someone becomes available.
-- **Availability alerts**: when a candidate frees up hours, re-rank open requirements and notify Sales of new top matches.
-- **Audit and privacy**: who viewed or downloaded a resume; data export and delete for a candidate.
+- **Teams direct messages and Outlook calendar sync** via Microsoft Graph (needs an Entra app registration): post to people rather than a channel, create Teams meeting links automatically.
+- **Audit and privacy**: who viewed or downloaded a resume or portfolio; data export and delete for a candidate.
+- **Matching weights in Admin**.
 
 ## Later
 - **Mobile app**: the API is ready. Options: Angular + Capacitor (reuse this codebase), .NET MAUI, or Flutter. Start with the candidate side: notifications, interviews, quick hours update.
 - **Smarter matching**: semantic skill similarity with embeddings (pgvector in Supabase), experience per skill from resume dates, seniority and location fit, learning from which shortlisted people get selected.
 - **AI assistant for Sales**: draft tailored notes, summarise a resume against a requirement, turn a client email into a requirement.
 - **Integrations**: Slack or Teams bot for notifications; HRMS sync for project allocation and hours; ATS export.
-- **Reporting**: Power BI / Metabase on the reporting views; scheduled weekly summary to Sales leads.
+- **Reporting**: Power BI / Metabase on the reporting views.

@@ -176,6 +176,10 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
             db.Profiles.Add(p);
             await db.SaveChangesAsync(ct);
         }
+        else if (!p.Active)
+        {
+            throw new UnauthorizedAccessException("This account is turned off.");
+        }
         else if (p.UserId is null && userId is not null)
         {
             p.UserId = userId; // link a pre-registered profile to its auth account

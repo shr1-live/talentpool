@@ -3,8 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  Activity, AppNotification, CandidateOverview, CreateRequirement, CreateRequirementResult, Dashboard, DemoAccount, Interview,
-  Match, Opportunities, PoolEntry, Profile, Requirement, ResumeParseResult, ScheduleInterview, Skill, UpdateProfile,
+  Activity, AdminClient, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
+  CreateRequirementResult, Dashboard, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
+  Profile, Report, Requirement, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
 /** Typed wrapper over the .NET API. One method per endpoint; see docs/API.md. */
@@ -58,19 +59,61 @@ export class ApiService {
   reschedule(interviewId: string, startsAt: string, reason?: string): Observable<Interview> {
     return this.http.put<Interview>(this.url(`/api/interviews/${interviewId}/reschedule`), { startsAt, reason });
   }
-  setParticipant(interviewId: string, profileId: string, body: { attendance?: string; outcome?: string }): Observable<void> {
+  setParticipant(interviewId: string, profileId: string, body: Feedback): Observable<void> {
     return this.http.put<void>(this.url(`/api/interviews/${interviewId}/participants/${profileId}`), body);
   }
   cancelInterview(interviewId: string): Observable<void> { return this.http.delete<void>(this.url(`/api/interviews/${interviewId}`)); }
   activity(id?: string): Observable<Activity[]> { return this.http.get<Activity[]>(this.url(id ? `/api/requirements/${id}/activity` : '/api/activity')); }
-  pool(filter: { q?: string; skill?: string; minFreeHours?: number }): Observable<PoolEntry[]> {
+  pool(filter: { q?: string; skill?: string; minFreeHours?: number; availableSoon?: boolean }): Observable<PoolEntry[]> {
     let params = new HttpParams();
     if (filter.q) params = params.set('q', filter.q);
     if (filter.skill) params = params.set('skill', filter.skill);
     if (filter.minFreeHours) params = params.set('minFreeHours', String(filter.minFreeHours));
+    if (filter.availableSoon) params = params.set('availableSoon', 'true');
     return this.http.get<PoolEntry[]>(this.url('/api/profiles'), { params });
   }
   profileResumeUrl(profileId: string): Observable<{ url: string }> { return this.http.get<{ url: string }>(this.url(`/api/profiles/${profileId}/resume-url`)); }
   clients(): Observable<{ id: string; name: string; location: string | null }[]> { return this.http.get<{ id: string; name: string; location: string | null }[]>(this.url('/api/clients')); }
   dashboard(period: '30d' | '90d' | '12m'): Observable<Dashboard> { return this.http.get<Dashboard>(this.url('/api/dashboard'), { params: { period } }); }
+
+  // ---------------------------------------------------------------- phase 2: lifecycle, pipeline, interviews
+  updateRequirement(id: string, body: CreateRequirement): Observable<CreateRequirementResult> { return this.http.put<CreateRequirementResult>(this.url(`/api/requirements/${id}`), body); }
+  closeRequirement(id: string, reason: ClosedReason): Observable<{ released: number }> { return this.http.post<{ released: number }>(this.url(`/api/requirements/${id}/close`), { reason }); }
+  reopenRequirement(id: string): Observable<void> { return this.http.post<void>(this.url(`/api/requirements/${id}/reopen`), {}); }
+  pipeline(id: string): Observable<PipelineEntry[]> { return this.http.get<PipelineEntry[]>(this.url(`/api/requirements/${id}/pipeline`)); }
+  moveStage(id: string, profileId: string, stage: Stage): Observable<void> { return this.http.put<void>(this.url(`/api/requirements/${id}/pipeline/${profileId}`), { stage }); }
+  allocate(id: string, body: { profileId: string; startDate: string; hoursPerWeek: number; endDate?: string | null }): Observable<Allocation> {
+    return this.http.post<Allocation>(this.url(`/api/requirements/${id}/allocate`), body);
+  }
+  clashes(profileIds: string[], startsAt: string, durationMinutes: number, ignoreInterviewId?: string): Observable<Clash[]> {
+    const params: Record<string, string> = { profileIds: profileIds.join(','), startsAt, durationMinutes: String(durationMinutes) };
+    if (ignoreInterviewId) params['ignoreInterviewId'] = ignoreInterviewId;
+    return this.http.get<Clash[]>(this.url('/api/interviews/clashes'), { params });
+  }
+  feedbackDue(): Observable<FeedbackDue[]> { return this.http.get<FeedbackDue[]>(this.url('/api/interviews/feedback-due')); }
+  respond(interviewId: string, response: Rsvp, reason?: RsvpReason | null): Observable<void> {
+    return this.http.put<void>(this.url(`/api/me/interviews/${interviewId}/response`), { response, reason: reason ?? null });
+  }
+  calendarFile(interviewId: string): Observable<Blob> { return this.http.get(this.url(`/api/me/interviews/${interviewId}/calendar`), { responseType: 'blob' }); }
+
+  // ---------------------------------------------------------------- portfolio, reports, exports
+  myPortfolio(): Observable<Portfolio> { return this.http.get<Portfolio>(this.url('/api/me/portfolio')); }
+  portfolio(profileId: string): Observable<Portfolio> { return this.http.get<Portfolio>(this.url(`/api/profiles/${profileId}/portfolio`)); }
+  report(period: '30d' | '90d' | '12m'): Observable<Report> { return this.http.get<Report>(this.url('/api/reports'), { params: { period } }); }
+  export(kind: 'pool' | 'pipeline' | 'interviews', period = '90d'): Observable<Blob> {
+    return this.http.get(this.url(`/api/exports/${kind}.csv`), { params: { period }, responseType: 'blob' });
+  }
+
+  // ---------------------------------------------------------------- admin
+  adminUsers(q = ''): Observable<AdminUser[]> { return this.http.get<AdminUser[]>(this.url('/api/admin/users'), { params: { q } }); }
+  adminUpdateUser(id: string, body: { role?: Role; active?: boolean }): Observable<void> { return this.http.put<void>(this.url(`/api/admin/users/${id}`), body); }
+  adminClients(): Observable<AdminClient[]> { return this.http.get<AdminClient[]>(this.url('/api/admin/clients')); }
+  adminRenameClient(id: string, name: string): Observable<void> { return this.http.put<void>(this.url(`/api/admin/clients/${id}`), { name }); }
+  adminMergeClient(id: string, intoId: string): Observable<void> { return this.http.post<void>(this.url(`/api/admin/clients/${id}/merge`), { intoId }); }
+  adminSkills(q = ''): Observable<AdminSkill[]> { return this.http.get<AdminSkill[]>(this.url('/api/admin/skills'), { params: { q } }); }
+  adminSkillCategories(): Observable<string[]> { return this.http.get<string[]>(this.url('/api/admin/skill-categories')); }
+  adminUpdateSkill(id: number, body: { name?: string; aliases?: string[]; category?: string }): Observable<void> { return this.http.put<void>(this.url(`/api/admin/skills/${id}`), body); }
+  adminMergeSkill(id: number, intoId: number): Observable<{ people: number; requirements: number }> {
+    return this.http.post<{ people: number; requirements: number }>(this.url(`/api/admin/skills/${id}/merge`), { intoId });
+  }
 }

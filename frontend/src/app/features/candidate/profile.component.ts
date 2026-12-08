@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -10,11 +11,14 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
 @Component({
   selector: 'tp-candidate-profile',
   standalone: true,
-  imports: [FormsModule, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <tp-page-header title="My profile" [subtitle]="updated() ? 'Updated ' + updated() : ''" />
+      <tp-page-header title="My profile" [subtitle]="updated() ? 'Updated ' + updated() : ''">
+        <a class="btn btn--secondary" routerLink="/print/portfolio/me"><tp-icon name="download" [size]="16" />Download portfolio</a>
+      </tp-page-header>
+      @if (stale()) {<p class="notice notice--warn"><tp-icon name="clock" [size]="16" />Your profile hasn't changed in {{ staleDays() }} days. Check your project, hours and skills so Sales sees the right picture.</p>}
 
       <div class="split">
         <div class="stack" style="--gap: 20px">
@@ -43,6 +47,7 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
             <div class="grid" style="--min: 220px; gap: 14px">
               <label class="field">Project<input class="input" [(ngModel)]="form.currentProject" (ngModelChange)="touch()" name="project" placeholder="e.g. Retail POS modernisation"></label>
               <label class="field">Your role<input class="input" [(ngModel)]="form.projectRole" (ngModelChange)="touch()" name="projectRole" placeholder="e.g. Tech lead, API layer"></label>
+              <label class="field">Project ends <span class="field__hint">(optional, so Sales knows when you're free)</span><input class="input" type="date" [(ngModel)]="form.projectEndDate" (ngModelChange)="touch()" name="projectEnd"></label>
             </div>
             <div class="hours">
               <div class="field__row"><label class="field" for="hours" style="width:auto">Hours booked per week</label><span class="hours__val num">{{ form.hoursBooked }} / 40 h</span></div>
@@ -123,12 +128,14 @@ export class CandidateProfileComponent implements OnInit {
   readonly dirty = signal(false);
   readonly uploading = signal(false);
   readonly parsed = signal<string | null>(null);
+  readonly staleDays = computed(() => { const u = this.profile()?.updatedAt; return u ? Math.floor((Date.now() - new Date(u).getTime()) / 86400_000) : 0; });
+  readonly stale = computed(() => this.staleDays() >= 60);
   readonly updated = computed(() => (this.profile()?.updatedAt ? ago(this.profile()!.updatedAt) : ''));
   readonly ago = ago;
   readonly availability = availability;
   readonly initials = initials;
 
-  form = { fullName: '', title: '', yearsExperience: 0, location: '', currentProject: '', projectRole: '', hoursBooked: 0, openToWork: true, notifyInApp: true, notifyEmail: true };
+  form = { fullName: '', title: '', yearsExperience: 0, location: '', currentProject: '', projectRole: '', hoursBooked: 0, openToWork: true, notifyInApp: true, notifyEmail: true, projectEndDate: '' };
   skills: string[] = [];
   learning: string[] = [];
 
@@ -146,7 +153,7 @@ export class CandidateProfileComponent implements OnInit {
     this.form = {
       fullName: p.fullName, title: p.title ?? '', yearsExperience: p.yearsExperience, location: p.location ?? '',
       currentProject: p.currentProject ?? '', projectRole: p.projectRole ?? '', hoursBooked: p.hoursBooked,
-      openToWork: p.openToWork, notifyInApp: p.notifyInApp, notifyEmail: p.notifyEmail,
+      openToWork: p.openToWork, notifyInApp: p.notifyInApp, notifyEmail: p.notifyEmail, projectEndDate: p.projectEndDate ?? '',
     };
     this.skills = [...p.skills];
     this.learning = [...p.learning];
