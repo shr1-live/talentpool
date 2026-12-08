@@ -17,13 +17,16 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `/api/me` | | `ProfileDto` |
-| PUT | `/api/me/profile` | `UpdateProfileRequest` (all fields optional; `skills`/`learning` replace the lists) | `ProfileDto` |
+| PUT | `/api/me/profile` | `UpdateProfileRequest` (all fields optional; `skills`/`learning` replace the lists; `projectEndDate` `yyyy-mm-dd`, `""` clears) | `ProfileDto`; freeing up hours checks open requirements and alerts Sales |
 | POST | `/api/me/resume` | multipart `file` (PDF, DOCX, TXT ≤ 5 MB) | `ResumeParseResult` (skills found, skills added, years detected, profile) |
 | GET | `/api/me/resume-url` | | `{ url }` signed for 10 minutes |
 | GET | `/api/me/overview` | | `CandidateOverviewDto` |
 | GET | `/api/me/opportunities` | | `{ matched: OpportunityDto[], others: OpportunityDto[] }` |
 | POST | `/api/me/opportunities/{requirementId}/interest` | | 204; notifies the poster |
-| GET | `/api/me/interviews` | | `InterviewDto[]` upcoming (one-to-one interviews hide other people) |
+| GET | `/api/me/interviews` | | `InterviewDto[]` (one-to-one interviews hide other people; ratings and reasons are never sent to candidates) |
+| PUT | `/api/me/interviews/{id}/response` | `{ response: accepted \| declined \| reschedule_requested, reason?: on_leave \| time_clash \| project_deadline \| not_interested }` | 204; tells the organiser (and the Teams channel when not accepted) |
+| GET | `/api/me/interviews/{id}/calendar` | | `text/calendar` `.ics` file |
+| GET | `/api/me/portfolio` | | `PortfolioDto` (results only) |
 | GET | `/api/me/notifications` | | `NotificationDto[]` latest 50 |
 | POST | `/api/me/notifications/read-all` | | 204 |
 
@@ -31,26 +34,51 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
-| GET | `/api/requirements` | `?status=open` | `RequirementDto[]` with top score, notified, interviews, shortlist count |
+| GET | `/api/requirements` | `?status=open \| on_hold \| closed` | `RequirementDto[]` with top score, notified, interviews, shortlist count |
 | GET | `/api/requirements/{id}` | | `RequirementDto` |
 | POST | `/api/requirements` | `CreateRequirementRequest` | 201 `{ requirement, ranked, notified }`; ranks and auto-notifies |
-| PUT | `/api/requirements/{id}/status` | `{ status: open \| on_hold \| closed }` | 204 |
+| PUT | `/api/requirements/{id}` | `CreateRequirementRequest` | `{ requirement, ranked, notified }`; re-ranks, notifies only new top people |
+| PUT | `/api/requirements/{id}/status` | `{ status: open \| on_hold }` | 204 |
+| POST | `/api/requirements/{id}/close` | `{ reason: filled \| cancelled \| no_candidates }` | `{ released }`; releases the pipeline, cancels upcoming interviews |
+| POST | `/api/requirements/{id}/reopen` | | 204 |
+| GET | `/api/requirements/{id}/pipeline` | | `PipelineEntryDto[]` with stage, RSVP, last result |
+| PUT | `/api/requirements/{id}/pipeline/{profileId}` | `{ stage }` | 204 |
+| POST | `/api/requirements/{id}/allocate` | `{ profileId, startDate, hoursPerWeek, endDate? }` | `AllocationDto`; books hours, sets project, releases the others when the role is filled |
 | GET | `/api/requirements/{id}/matches` | `?learningCredit=true&hideBooked=false` | `MatchDto[]` ranked, with `params` breakdown |
 | POST | `/api/requirements/{id}/notify` | `{ profileIds, message? }` | `{ sent }` tailored note |
 | GET | `/api/requirements/{id}/shortlist` | | `PoolEntryDto[]` |
 | PUT | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | DELETE | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | GET | `/api/requirements/{id}/interviews` | | `InterviewDto[]` |
-| POST | `/api/requirements/{id}/interviews` | `{ mode: group \| individual, startsAt, durationMinutes, meetingUrl?, profileIds?, title? }` (defaults to the shortlist) | `InterviewDto[]`; notifies everyone |
+| GET | `/api/interviews/clashes` | `?profileIds=a,b&startsAt=&durationMinutes=&ignoreInterviewId=` | `ClashDto[]` |
+| GET | `/api/interviews/feedback-due` | | `FeedbackDueDto[]` past interviews without results |
+| POST | `/api/requirements/{id}/interviews` | `{ mode: group \| individual, startsAt, durationMinutes, meetingUrl?, profileIds?, title?, allowClash? }` (defaults to the shortlist) | `InterviewDto[]`; 409 on a clash unless `allowClash`; notifies everyone with an `.ics` |
 | PUT | `/api/interviews/{id}/reschedule` | `{ startsAt, reason? }` | `InterviewDto`; notifies and pings live pages |
-| PUT | `/api/interviews/{id}/participants/{profileId}` | `{ attendance?, outcome? }` | 204 |
+| PUT | `/api/interviews/{id}/participants/{profileId}` | `{ attendance?, outcome?: selected \| rejected \| on_hold \| next_round, outcomeReason?, techRating?, commRating? }` (1–5) | 204; candidate is told the result only |
 | DELETE | `/api/interviews/{id}` | | 204; cancels and notifies |
 | GET | `/api/requirements/{id}/activity` | | `ActivityDto[]` |
 | GET | `/api/activity` | | latest 30 across requirements |
-| GET | `/api/profiles` | `?q=&skill=&minFreeHours=` | `PoolEntryDto[]` |
+| GET | `/api/profiles` | `?q=&skill=&minFreeHours=&availableSoon=true` | `PoolEntryDto[]` active people, with no-shows and availability |
+| GET | `/api/profiles/{id}/portfolio` | | `PortfolioDto` with ratings and reasons |
+| GET | `/api/reports` | `?period=30d \| 90d \| 12m` | `ReportDto` |
+| GET | `/api/exports/pool.csv`, `/pipeline.csv`, `/interviews.csv` | `?period=` | CSV (UTF-8 with BOM, opens in Excel) |
 | GET | `/api/profiles/{id}/resume-url` | | `{ url }` |
 | GET | `/api/clients` | | `ClientDto[]` |
 | GET | `/api/dashboard` | `?period=30d \| 90d \| 12m` | `DashboardDto` |
+
+## Admin (role `admin`)
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | `/api/admin/users` | `?q=` | `AdminUserDto[]` |
+| PUT | `/api/admin/users/{id}` | `{ role?, active? }` | 204; turned-off people can't sign in and aren't matched |
+| GET | `/api/admin/clients` | | `AdminClientDto[]` |
+| PUT | `/api/admin/clients/{id}` | `{ name }` | 204 |
+| POST | `/api/admin/clients/{id}/merge` | `{ intoId }` | 204 |
+| GET | `/api/admin/skills` | `?q=` | `AdminSkillDto[]` |
+| GET | `/api/admin/skill-categories` | | `string[]` |
+| PUT | `/api/admin/skills/{id}` | `{ name?, aliases?, category? }` | 204 |
+| POST | `/api/admin/skills/{id}/merge` | `{ intoId }` | `{ people, requirements }` |
 | POST | `/api/admin/recompute` | | re-ranks all open requirements |
 
 ## SignalR `/hubs/notifications`

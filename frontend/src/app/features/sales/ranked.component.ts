@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { initials } from '../../core/format';
+import { availabilityBadge, initials } from '../../core/format';
 import { Match } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
@@ -53,7 +53,9 @@ import { SalesState } from './sales-state.service';
                       @if (m.interested) {<span class="chip chip--good"><tp-icon name="sparkle" [size]="12" />Interested</span>}
                       @else if (m.notified) {<span class="chip chip--tint">Notified</span>}
                     </div>
-                    <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}</div>
+                    <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}
+                      @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
+                      <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a></div>
                   </div>
                   <tp-ring [value]="m.total" [size]="60" />
                 </div>
@@ -106,6 +108,8 @@ import { SalesState } from './sales-state.service';
     }
   `,
   styles: [`
+    .chip--sm { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
+    .link-sm { margin-left: 8px; font: 500 12px var(--font-ui); color: var(--link); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
     .tb-switch { width: auto; }
     .m { gap: 14px; padding: 18px 20px; }
@@ -135,6 +139,7 @@ export class RankedComponent {
   readonly showHow = signal(false);
   readonly reqId = computed(() => this.state.selected()?.id ?? null);
   readonly initials = initials;
+  readonly badge = availabilityBadge;
   hideBooked = false;
   learningCredit = true;
   note = '';

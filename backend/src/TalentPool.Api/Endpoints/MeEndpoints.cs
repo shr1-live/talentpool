@@ -18,10 +18,21 @@ public static class MeEndpoints
         g.MapGet("", async (CurrentUser cu, AppDbContext db, CancellationToken ct) =>
             (await LoadMeAsync(cu, db, ct)).ToDto());
 
-        g.MapPut("/profile", async (UpdateProfileRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, CancellationToken ct) =>
+        g.MapPut("/profile", async (UpdateProfileRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, AvailabilityService availability, CancellationToken ct) =>
         {
             var me = await LoadMeAsync(cu, db, ct, tracking: true);
             if (req.HoursBooked is < 0 or > 40) return Results.ValidationProblem(new Dictionary<string, string[]> { ["hoursBooked"] = new[] { "Must be between 0 and 40." } });
+            DateOnly? endDate = null;
+            if (req.ProjectEndDate is { Length: > 0 } raw)
+            {
+                if (!DateOnly.TryParseExact(raw, "yyyy-MM-dd", out var parsed))
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectEndDate"] = new[] { "Use a valid date." } });
+                endDate = parsed;
+            }
+
+            var freeBefore = me.FreeHours();
+            var openBefore = me.OpenToWork;
+            var skillsBefore = me.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.SkillId).ToHashSet();
 
             if (req.FullName is { Length: > 0 }) me.FullName = req.FullName.Trim();
             if (req.Title is not null) me.Title = req.Title.Trim();
@@ -33,6 +44,7 @@ public static class MeEndpoints
             if (req.OpenToWork is { } o) me.OpenToWork = o;
             if (req.NotifyInApp is { } ia) me.NotifyInApp = ia;
             if (req.NotifyEmail is { } em) me.NotifyEmail = em;
+            if (req.ProjectEndDate is not null) me.ProjectEndDate = endDate;
 
             if (req.Skills is not null || req.Learning is not null)
             {
@@ -53,7 +65,13 @@ public static class MeEndpoints
                     me.Skills.Add(new ProfileSkill { ProfileId = me.Id, SkillId = id, Kind = kind, Source = "manual", CreatedAt = DateTimeOffset.UtcNow });
             }
             me.UpdatedAt = DateTimeOffset.UtcNow;
+            me.TrackAvailability(me.UpdatedAt);
             await db.SaveChangesAsync(ct);
+
+            // More free hours, back open to work, or new skills: tell Sales if this person now fits an open role.
+            var gainedSkills = me.Skills.Any(s => s.Kind == SkillKinds.Has && !skillsBefore.Contains(s.SkillId));
+            if (me.Role == Roles.Candidate && (me.FreeHours() > freeBefore || (me.OpenToWork && !openBefore) || gainedSkills))
+                await availability.CheckAsync(me.Id, ct);
             return Results.Ok((await LoadMeAsync(cu, db, ct, reload: true)).ToDto());
         });
 
@@ -157,11 +175,57 @@ public static class MeEndpoints
                 .Include(i => i.Requirement!).ThenInclude(r => r.Client)
                 .Include(i => i.Participants).ThenInclude(p => p.Profile)
                 .OrderBy(i => i.StartsAt).ToListAsync(ct);
-            // Group interviews show everyone; one-to-one interviews only show the person themself.
-            return list.Select(i => i.Mode == InterviewModes.Individual
-                ? i.ToDto() with { Participants = i.ToDto().Participants.Where(p => p.ProfileId == me.Id).ToArray() }
-                : i.ToDto()).ToArray();
+            // Group interviews show everyone; one-to-one interviews only the person themself. No ratings or reasons.
+            return list.Select(i => i.ToDto().ForCandidate(me.Id)).ToArray();
         });
+
+        // Accept, decline (with a reason) or ask for another time. Sales is told unless it's a plain accept.
+        g.MapPut("/interviews/{id:guid}/response", async (Guid id, RsvpRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        {
+            if (!RsvpStatus.Answers.Contains(body.Response)) return Results.BadRequest(new { error = "Answer accepted, declined or reschedule_requested." });
+            if (body.Response != RsvpStatus.Accepted && (body.Reason is null || !RsvpStatus.Reasons.Contains(body.Reason)))
+                return Results.BadRequest(new { error = "Pick a reason." });
+            var me = await cu.GetAsync(ct);
+            var p = await db.InterviewParticipants.Include(x => x.Interview!).ThenInclude(i => i.Requirement)
+                .FirstOrDefaultAsync(x => x.InterviewId == id && x.ProfileId == me.Id, ct);
+            if (p is null) return Results.NotFound();
+            if (p.Interview!.Status == InterviewStatuses.Cancelled) return Results.BadRequest(new { error = "This interview was cancelled." });
+            if (p.Interview.StartsAt < DateTimeOffset.UtcNow) return Results.BadRequest(new { error = "This interview has already started." });
+
+            p.Rsvp = body.Response;
+            p.RsvpReason = body.Response == RsvpStatus.Accepted ? null : body.Reason;
+            p.RsvpAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+
+            var iv = p.Interview;
+            var reason = (body.Reason ?? "").Replace('_', ' ');
+            var (title, text) = body.Response switch
+            {
+                RsvpStatus.Accepted => ($"Accepted: {me.FullName}", $"{iv.Requirement!.Title}, {iv.StartsAt:ddd d MMM, HH:mm} UTC."),
+                RsvpStatus.Declined => ($"Declined: {me.FullName}", $"{iv.Requirement!.Title}, {iv.StartsAt:ddd d MMM, HH:mm} UTC. Reason: {reason}."),
+                _ => ($"New time requested: {me.FullName}", $"{iv.Requirement!.Title}, {iv.StartsAt:ddd d MMM, HH:mm} UTC. Reason: {reason}."),
+            };
+            if (iv.CreatedBy is { } owner) await notify.SendAsync(new[] { owner }, NotificationTypes.Rsvp, title, text, iv.RequirementId, iv.Id, me, ct);
+            await notify.LogAsync(me.Id, iv.RequirementId, $"{title} ({iv.Requirement!.Title})", ct);
+            if (iv.CreatedBy is { } o2) await notify.PingAsync(new[] { o2 }, "interviews", ct);
+            return Results.NoContent();
+        });
+
+        // Calendar file for one interview ("Add to calendar").
+        g.MapGet("/interviews/{id:guid}/calendar", async (Guid id, CurrentUser cu, AppDbContext db, CancellationToken ct) =>
+        {
+            var me = await cu.GetAsync(ct);
+            var iv = await db.Interviews.AsNoTracking().Include(i => i.Requirement).Include(i => i.Participants)
+                .FirstOrDefaultAsync(i => i.Id == id && i.Participants.Any(p => p.ProfileId == me.Id), ct);
+            if (iv is null) return Results.NotFound();
+            var organiser = await db.Profiles.Where(p => p.Id == iv.CreatedBy).Select(p => p.Email).FirstOrDefaultAsync(ct) ?? "no-reply@talentpool.local";
+            var ics = Ics.For(iv, $"Interview: {iv.Requirement!.Title}", organiser, new[] { me.Email }, cancel: iv.Status == InterviewStatuses.Cancelled);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar", "interview.ics");
+        });
+
+        // Your own portfolio: profile, projects and interview history, without internal ratings or reasons.
+        g.MapGet("/portfolio", async (CurrentUser cu, AppDbContext db, CancellationToken ct) =>
+            await PortfolioAsync(db, (await cu.GetAsync(ct)).Id, internalView: false, ct));
 
         g.MapGet("/notifications", async (CurrentUser cu, AppDbContext db, CancellationToken ct) =>
         {
@@ -178,6 +242,23 @@ public static class MeEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, DateTimeOffset.UtcNow), ct);
             return Results.NoContent();
         });
+    }
+
+    /// <summary>One person's portfolio. Sales sees ratings and reasons; the person themself doesn't.</summary>
+    internal static async Task<PortfolioDto?> PortfolioAsync(AppDbContext db, Guid profileId, bool internalView, CancellationToken ct)
+    {
+        var p = await db.Profiles.AsNoTracking().Include(x => x.Skills).ThenInclude(s => s.Skill).FirstOrDefaultAsync(x => x.Id == profileId, ct);
+        if (p is null) return null;
+        var allocations = await db.Allocations.AsNoTracking().Where(a => a.ProfileId == profileId).OrderByDescending(a => a.StartDate)
+            .Select(a => new AllocationDto(a.Id, a.Project, a.HoursPerWeek, a.StartDate, a.EndDate, a.CreatedAt)).ToArrayAsync(ct);
+        var interviews = await db.InterviewParticipants.AsNoTracking()
+            .Where(x => x.ProfileId == profileId && x.Interview!.Status != InterviewStatuses.Cancelled && x.Interview.StartsAt < DateTimeOffset.UtcNow)
+            .OrderByDescending(x => x.Interview!.StartsAt).Take(30)
+            .Select(x => new PortfolioInterviewDto(x.Interview!.StartsAt, x.Interview.Requirement!.Title,
+                x.Interview.Requirement.Client != null ? x.Interview.Requirement.Client.Name : null, x.Interview.Round, x.Attendance, x.Outcome,
+                internalView ? x.TechRating : null, internalView ? x.CommRating : null, internalView ? x.OutcomeReason : null))
+            .ToArrayAsync(ct);
+        return new PortfolioDto(p.ToDto(), allocations, interviews, interviews.Count(i => i.Attendance == AttendanceStatus.NoShow), DateTimeOffset.UtcNow);
     }
 
     internal static async Task<Profile> LoadMeAsync(CurrentUser cu, AppDbContext db, CancellationToken ct, bool tracking = false, bool reload = false)

@@ -52,7 +52,8 @@ Sign in with a demo account on the sign-in page (Ankit Sharma is a candidate, Sa
 |---|---|---|
 | `test.candidate@talentpool.local` | `Test@1234` | Candidate |
 | `test.sales@talentpool.local` | `Test@1234` | Sales |
-| Any `@demo.55` demo account, e.g. `ankit.sharma@demo.55`, `sagar.j@demo.55` | any | as listed |
+| `test.admin@talentpool.local` | `Test@1234` | Admin (Sales pages plus **Admin** in the account menu) |
+| Any `@demo.55` demo account, e.g. `ankit.sharma@demo.55`, `sagar.j@demo.55`, `ritu.m@demo.55` (admin) | any | as listed |
 
 Browser data belongs to one browser: an account created in Chrome doesn't exist in Edge or on another computer. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#local-data-mode).
 

@@ -5,7 +5,7 @@ About 20 minutes. All three have free tiers. Order: Supabase, then Render, then 
 ## 1. Supabase (database, auth, storage)
 
 1. Create a project at supabase.com (region near your users, e.g. Mumbai `ap-south-1`), or reuse an existing one: see **Sharing a project with another app** below. Save the database password.
-2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `14 | 94 | 16` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
+2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `17 | 94 | 17` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
 3. **Project Settings → API** (or **API Keys**): copy the **Project URL**, the **anon / publishable key** (goes to the web app) and the **service_role / secret key** (goes to the API only).
 4. **Connect** (top bar) → **Session pooler** → copy the connection details. Render needs IPv4, which the pooler provides; the direct connection is IPv6. Convert it to an Npgsql string:
    ```
@@ -39,6 +39,11 @@ JWT signing: new Supabase projects sign tokens with asymmetric keys, which the A
    - `Supabase__ServiceRoleKey`: the service role key
    - leave `Supabase__JwtSecret` empty unless your project uses the legacy secret
 4. Deploy. Open `https://<your-api>.onrender.com/health` and check that `"database": true`. Swagger: `/swagger`.
+
+5. Optional, email and Teams. With `Email__Provider=log` emails are only written to the log. To send them set `Email__Provider=smtp` and:
+   - **Microsoft 365**: `Email__SmtpHost=smtp.office365.com`, port 587, a licensed mailbox (or shared mailbox with SMTP AUTH enabled) as `Email__SmtpUser`/`Email__SmtpPassword`, and `Email__From` set to that mailbox.
+   - **SendGrid**: `Email__SmtpHost=smtp.sendgrid.net`, port 587, user `apikey`, password = your API key, `Email__From` a verified sender.
+   Invites and reschedules carry an `.ics` file, so they land in Outlook calendars. For Teams alerts, add an **Incoming Webhook** (or a Workflows "post to channel when a webhook request is received") to the Sales channel and paste its URL into `Teams__WebhookUrl`.
 
 Free Render services sleep after 15 minutes idle; the first request then takes up to about a minute. Upgrade to a paid instance for real use.
 

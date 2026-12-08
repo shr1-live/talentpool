@@ -19,6 +19,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<InterviewParticipant> InterviewParticipants => Set<InterviewParticipant>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ActivityLog> ActivityLog => Set<ActivityLog>();
+    public DbSet<Allocation> Allocations => Set<Allocation>();
+    public DbSet<AvailabilityAlert> AvailabilityAlerts => Set<AvailabilityAlert>();
+    public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -92,6 +95,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
             e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.StageChangedAt).HasDefaultValueSql("now()");
         });
 
         b.Entity<Interview>(e =>
@@ -102,6 +106,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasMany(x => x.Participants).WithOne(x => x.Interview).HasForeignKey(x => x.InterviewId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.Reminded24hAt).HasColumnName("reminded_24h_at");
+            e.Property(x => x.Reminded1hAt).HasColumnName("reminded_1h_at");
+            e.Ignore(x => x.EndsAt);
         });
 
         b.Entity<InterviewParticipant>(e =>
@@ -122,6 +129,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ActivityLog>(e =>
         {
             e.ToTable("activity_log");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Allocation>(e =>
+        {
+            e.ToTable("allocations");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<AvailabilityAlert>(e =>
+        {
+            e.ToTable("availability_alerts");
+            e.HasKey(x => new { x.RequirementId, x.ProfileId });
+        });
+
+        b.Entity<EmailOutbox>(e =>
+        {
+            e.ToTable("email_outbox");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
     }

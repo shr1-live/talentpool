@@ -14,6 +14,7 @@ interface Tab { path: string; label: string; icon: string; }
 
 const NOTE_ICON: Record<AppNotification['type'], string> = {
   match: 'target', note: 'mail', invite: 'calendar', reschedule: 'clock', interest: 'sparkle', system: 'info',
+  available: 'users', reminder: 'bell', result: 'check-circle', rsvp: 'send', nudge: 'user', closed: 'briefcase',
 };
 
 @Component({
@@ -106,6 +107,9 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                     </div>
                     <button type="button" role="menuitem" class="menu__item" (click)="resetData()"><tp-icon name="clock" [size]="16" />Reset demo data</button>
                   }
+                  @if (p.role === 'admin') {
+                    <a role="menuitem" class="menu__item" routerLink="/sales/admin" (click)="open.set(null)"><tp-icon name="settings" [size]="16" />Admin</a>
+                  }
                   <button type="button" role="menuitem" class="menu__item" (click)="auth.signOut()"><tp-icon name="logout" [size]="16" />Sign out</button>
                 </div>
               }
@@ -196,6 +200,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         { path: '/sales/ranked', label: 'Ranked', icon: 'ranking' },
         { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
         { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
+        { path: '/sales/reports', label: 'Reports', icon: 'trend' },
       ]);
 
   private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });

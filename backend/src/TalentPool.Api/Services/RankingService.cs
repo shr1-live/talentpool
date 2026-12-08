@@ -16,7 +16,7 @@ public sealed class RankingService(AppDbContext db, IOptions<MatchingOptions> op
     public MatchingOptions Options => options.Value;
 
     public Task<List<Profile>> LoadCandidatesAsync(CancellationToken ct) =>
-        db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate).Include(p => p.Skills).ToListAsync(ct);
+        db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active).Include(p => p.Skills).ToListAsync(ct);
 
     public Task<Requirement?> LoadRequirementAsync(Guid id, CancellationToken ct) =>
         db.Requirements.Include(r => r.Skills).Include(r => r.Client).Include(r => r.Creator).FirstOrDefaultAsync(r => r.Id == id, ct);
@@ -91,6 +91,6 @@ public sealed class RankingService(AppDbContext db, IOptions<MatchingOptions> op
         };
         return new MatchDto(m.Rank, p.Id, p.FullName, p.Title, p.YearsExperience, p.CurrentProject, p.AvatarHue, m.Total, @params,
             await Names(m.MustHit), await Names(m.NiceHit), await Names(m.LearningHit), await Names(m.Missing), m.FreeHours,
-            shortlisted.Contains(p.Id), notified.Contains(p.Id), interested.Contains(p.Id));
+            shortlisted.Contains(p.Id), notified.Contains(p.Id), interested.Contains(p.Id), p.ProjectEndDate, p.AvailableSince);
     }
 }

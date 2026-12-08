@@ -9,11 +9,14 @@ export interface Profile {
   location: string | null; currentProject: string | null; projectRole: string | null; hoursBooked: number; freeHours: number;
   openToWork: boolean; notifyInApp: boolean; notifyEmail: boolean; resumeFileName: string | null; resumeUpdatedAt: string | null;
   avatarHue: string; skills: string[]; learning: string[]; updatedAt: string;
+  projectEndDate: string | null; availableSince: string | null;
 }
 
 export interface UpdateProfile {
   fullName?: string; title?: string; yearsExperience?: number; location?: string; currentProject?: string; projectRole?: string;
   hoursBooked?: number; openToWork?: boolean; notifyInApp?: boolean; notifyEmail?: boolean; skills?: string[]; learning?: string[];
+  /** 'yyyy-mm-dd' to set, '' to clear, omit to leave as is. */
+  projectEndDate?: string;
 }
 
 export interface ResumeParseResult { fileName: string; skillsFound: string[]; skillsAdded: string[]; yearsDetected: number | null; profile: Profile; }
@@ -23,7 +26,10 @@ export interface Requirement {
   startDate: string | null; status: 'open' | 'on_hold' | 'closed'; autoNotify: boolean; learningCredit: boolean;
   must: string[]; nice: string[]; fromJd: string[]; postedBy: string | null; createdAt: string; topScore: number | null;
   notified: boolean; interviewsScheduled: boolean; shortlistCount: number;
+  closedReason: ClosedReason | null; closedAt: string | null;
 }
+
+export type ClosedReason = 'filled' | 'cancelled' | 'no_candidates';
 
 export interface CreateRequirement {
   title: string; shortTitle?: string; clientName?: string; description?: string; mustSkills: string[]; niceSkills?: string[];
@@ -38,6 +44,7 @@ export interface Match {
   rank: number; profileId: string; name: string; title: string | null; yearsExperience: number; currentProject: string | null;
   avatarHue: string; total: number; params: Param[]; mustHit: string[]; niceHit: string[]; learning: string[]; missing: string[];
   freeHours: number; shortlisted: boolean; notified: boolean; interested: boolean;
+  projectEndDate: string | null; availableSince: string | null;
 }
 
 export interface Opportunity {
@@ -48,18 +55,43 @@ export interface Opportunity {
 
 export interface Opportunities { matched: Opportunity[]; others: Opportunity[]; }
 
-export interface Participant { profileId: string; name: string; avatarHue: string; attendance: 'pending' | 'appeared' | 'no_show'; outcome: 'pending' | 'selected' | 'rejected'; }
+export type Attendance = 'pending' | 'appeared' | 'no_show';
+export type Outcome = 'pending' | 'selected' | 'rejected' | 'on_hold' | 'next_round';
+export type OutcomeReason = 'technical' | 'communication' | 'experience' | 'availability' | 'role_closed';
+export type Rsvp = 'pending' | 'accepted' | 'declined' | 'reschedule_requested';
+export type RsvpReason = 'on_leave' | 'time_clash' | 'project_deadline' | 'not_interested';
+
+/** Ratings and outcomeReason are internal: always null on the candidate's own pages. */
+export interface Participant {
+  profileId: string; name: string; avatarHue: string; attendance: Attendance; outcome: Outcome;
+  rsvp: Rsvp; rsvpReason: RsvpReason | null; techRating: number | null; commRating: number | null;
+  outcomeReason: OutcomeReason | null; feedbackAt: string | null;
+}
 
 export interface Interview {
   id: string; requirementId: string; title: string; requirementTitle: string; client: string | null; mode: 'group' | 'individual';
   startsAt: string; durationMinutes: number; status: 'scheduled' | 'rescheduled' | 'cancelled' | 'completed';
-  previousStartsAt: string | null; meetingUrl: string | null; participants: Participant[];
+  previousStartsAt: string | null; meetingUrl: string | null; participants: Participant[]; round: number;
 }
 
-export interface ScheduleInterview { mode: 'group' | 'individual'; startsAt: string; durationMinutes: number; meetingUrl?: string; profileIds?: string[]; title?: string; }
+export interface ScheduleInterview {
+  mode: 'group' | 'individual'; startsAt: string; durationMinutes: number; meetingUrl?: string; profileIds?: string[]; title?: string;
+  allowClash?: boolean;
+}
+export interface Clash { profileId: string; name: string; interviewId: string; title: string; startsAt: string; durationMinutes: number; }
+export interface Feedback { attendance?: Attendance; outcome?: Outcome; outcomeReason?: OutcomeReason | null; techRating?: number | null; commRating?: number | null; }
+export interface FeedbackDue { interviewId: string; requirementId: string; requirementTitle: string; startsAt: string; round: number; pending: Participant[]; }
+
+export type Stage = 'shortlisted' | 'interview' | 'selected' | 'joined' | 'released';
+export interface PipelineEntry {
+  profileId: string; name: string; title: string | null; avatarHue: string; stage: Stage; stageChangedAt: string; score: number | null;
+  freeHours: number; rsvp: Rsvp | null; lastOutcome: Outcome | null; round: number | null; techRating: number | null; commRating: number | null;
+}
+export interface Allocation { id: string; project: string; hoursPerWeek: number; startDate: string; endDate: string | null; createdAt: string; }
 
 export interface AppNotification {
-  id: string; type: 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system'; title: string; body: string;
+  id: string; type: 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system' | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
+  title: string; body: string;
   requirementId: string | null; interviewId: string | null; from: string | null; read: boolean; createdAt: string;
 }
 
@@ -68,6 +100,7 @@ export interface Activity { message: string; at: string; }
 export interface PoolEntry {
   profileId: string; name: string; title: string | null; yearsExperience: number; currentProject: string | null; avatarHue: string;
   hoursBooked: number; freeHours: number; openToWork: boolean; skills: string[]; learning: string[]; updatedAt: string; hasResume: boolean;
+  projectEndDate: string | null; availableSince: string | null; noShows: number;
 }
 
 export interface Kpis {
@@ -89,3 +122,36 @@ export interface CandidateOverview {
 }
 
 export interface DemoAccount { email: string; fullName: string; role: Role; title: string | null; }
+
+// ---------------------------------------------------------------- portfolio
+export interface PortfolioInterview {
+  date: string; role: string; client: string | null; round: number; attendance: Attendance; outcome: Outcome;
+  techRating: number | null; commRating: number | null; outcomeReason: OutcomeReason | null;
+}
+export interface Portfolio { profile: Profile; allocations: Allocation[]; interviews: PortfolioInterview[]; noShows: number; generatedAt: string; }
+
+// ---------------------------------------------------------------- reports
+export interface CountRow { label: string; count: number; }
+export interface Report {
+  period: string; appeared: number; selected: number; noShows: number; noShowRate: number; avgDaysToSelect: number;
+  rejectionReasons: CountRow[]; closedReasons: CountRow[]; declineReasons: CountRow[];
+  longestAvailable: { profileId: string; name: string; title: string | null; days: number; freeHours: number }[];
+  availableSoon: { profileId: string; name: string; title: string | null; endDate: string; daysLeft: number; currentProject: string | null }[];
+  repeatNoShows: CountRow[];
+}
+
+// ---------------------------------------------------------------- admin
+export interface AdminUser { id: string; name: string; email: string; role: Role; active: boolean; title: string | null; updatedAt: string; linked: boolean; }
+export interface AdminClient { id: string; name: string; location: string | null; requirements: number; }
+export interface AdminSkill { id: number; slug: string; name: string; category: string; aliases: string[]; people: number; requirements: number; }
+
+/** Labels for fixed values, so every page words them the same way. */
+export const LABELS: Record<string, string> = {
+  technical: 'Technical skills', communication: 'Communication', experience: 'Experience', availability: 'Availability', role_closed: 'Role closed',
+  on_leave: 'On leave', time_clash: 'Time clash', project_deadline: 'Project deadline', not_interested: 'Not interested', 'not given': 'Not given',
+  filled: 'Filled', cancelled: 'Cancelled', no_candidates: 'No suitable people',
+  shortlisted: 'Shortlisted', interview: 'Interview', selected: 'Selected', joined: 'Joined', released: 'Released',
+  pending: 'Pending', accepted: 'Accepted', declined: 'Declined', reschedule_requested: 'New time requested',
+  rejected: 'Not selected', on_hold: 'On hold', next_round: 'Next round', appeared: 'Attended', no_show: 'No-show',
+};
+export const label = (key: string | null | undefined) => (key ? LABELS[key] ?? key.replace(/_/g, ' ') : '');

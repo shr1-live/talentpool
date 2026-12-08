@@ -7,10 +7,14 @@
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import {
-  Activity, AppNotification, CandidateOverview, Dashboard, Interview, Match, Opportunities, Opportunity, PoolEntry, Profile, Requirement,
+  Activity, AppNotification, CandidateOverview, Dashboard, Interview, Match, Opportunities, Opportunity, Participant, PoolEntry, Profile, Requirement,
 } from '../models';
+import { buildCsv, buildIcs, overlaps } from './formats';
+import { NO_MATCH, adminRoutes, isFail, portfolio, report, sinceFor } from './local-extra';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
-import { DB_VERSION, Db, DbInterview, DbNotification, DbProfile, DbRequirement, NotificationType, createSeed, ensureTestAccounts, newId } from './seed';
+import {
+  DB_VERSION, Db, DbInterview, DbNotification, DbParticipant, DbProfile, DbRequirement, NotificationType, Stage, createSeed, ensureTestAccounts, migrateDb, newId,
+} from './seed';
 
 const DB_KEY = 'tp.local.db';
 const RESUME_KEY = (profileId: string) => `tp.local.resume.${profileId}`;
@@ -46,9 +50,11 @@ function load(): Db {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
-      const db = JSON.parse(raw) as Db;
-      if (db.version === DB_VERSION) {
-        if (ensureTestAccounts(db)) save(db);
+      const stored = JSON.parse(raw) as Db;
+      if (stored.version >= 1 && stored.version <= DB_VERSION) {
+        const db = migrateDb(stored);
+        if (ensureTestAccounts(db) || stored.version !== DB_VERSION) save(db);
+        runJobs(db);
         return db;
       }
     }
@@ -114,7 +120,11 @@ function me(db: Db, req: HttpRequest<unknown>): DbProfile {
   const email = req.headers.get('X-Demo-Email');
   const p = email ? db.profiles.find(x => x.email.toLowerCase() === email.toLowerCase()) : undefined;
   if (!p) throw new HttpFail(401, { error: 'Sign in again.' });
+  if (!p.active) throw new HttpFail(401, { error: 'This account is turned off.' });
   return p;
+}
+function requireAdmin(p: DbProfile) {
+  if (p.role !== 'admin') throw new HttpFail(403, { error: 'Admins only.' });
 }
 function requireSales(p: DbProfile) {
   if (p.role !== 'sales' && p.role !== 'admin') throw new HttpFail(403, { error: 'Sales only.' });
@@ -126,13 +136,22 @@ function profileDto(db: Db, p: DbProfile): Profile {
     currentProject: p.currentProject, projectRole: p.projectRole, hoursBooked: p.hoursBooked, freeHours: freeHours(p), openToWork: p.openToWork,
     notifyInApp: p.notifyInApp, notifyEmail: p.notifyEmail, resumeFileName: p.resumeFileName, resumeUpdatedAt: p.resumeUpdatedAt,
     avatarHue: p.avatarHue, skills: names(db, p.has), learning: names(db, p.learning), updatedAt: p.updatedAt,
+    projectEndDate: p.projectEndDate, availableSince: p.availableSince,
   };
+}
+const noShowsOf = (db: Db, profileId: string) =>
+  db.interviews.reduce((n, i) => n + i.participants.filter(x => x.profileId === profileId && x.attendance === 'no_show').length, 0);
+/** Keeps availableSince in step with booked hours. */
+function trackAvailability(p: DbProfile) {
+  if (freeHours(p) === 0) p.availableSince = null;
+  else p.availableSince ??= nowIso();
 }
 function poolDto(db: Db, p: DbProfile): PoolEntry {
   return {
     profileId: p.id, name: p.fullName, title: p.title, yearsExperience: p.yearsExperience, currentProject: p.currentProject, avatarHue: p.avatarHue,
     hoursBooked: p.hoursBooked, freeHours: freeHours(p), openToWork: p.openToWork, skills: names(db, p.has), learning: names(db, p.learning),
-    updatedAt: p.updatedAt, hasResume: !!p.resumeFileName,
+    updatedAt: p.updatedAt, hasResume: !!p.resumeFileName, projectEndDate: p.projectEndDate, availableSince: p.availableSince,
+    noShows: noShowsOf(db, p.id),
   };
 }
 function notificationDto(db: Db, n: DbNotification): AppNotification {
@@ -146,10 +165,26 @@ function interviewDto(db: Db, i: DbInterview): Interview {
   return {
     id: i.id, requirementId: i.requirementId, title: i.title, requirementTitle: r?.title ?? '', client: clientName(db, r?.clientId ?? null),
     mode: i.mode, startsAt: i.startsAt, durationMinutes: i.durationMinutes, status: i.status, previousStartsAt: i.previousStartsAt, meetingUrl: i.meetingUrl,
-    participants: i.participants.map(pt => {
-      const p = db.profiles.find(x => x.id === pt.profileId);
-      return { profileId: pt.profileId, name: p?.fullName ?? '', avatarHue: p?.avatarHue ?? '#D4DBFF', attendance: pt.attendance, outcome: pt.outcome };
-    }),
+    participants: i.participants.map(pt => participantDto(db, pt)), round: i.round,
+  };
+}
+function participantDto(db: Db, pt: DbParticipant): Participant {
+  const p = db.profiles.find(x => x.id === pt.profileId);
+  return {
+    profileId: pt.profileId, name: p?.fullName ?? '', avatarHue: p?.avatarHue ?? '#D4DBFF', attendance: pt.attendance, outcome: pt.outcome,
+    rsvp: pt.rsvp, rsvpReason: pt.rsvpReason, techRating: pt.techRating, commRating: pt.commRating, outcomeReason: pt.outcomeReason, feedbackAt: pt.feedbackAt,
+  };
+}
+/** What a candidate may see: their own result, never ratings or reasons; one-to-one interviews list only them. */
+function forCandidate(dto: Interview, myId: string): Interview {
+  return {
+    ...dto,
+    participants: dto.participants
+      .filter(p => dto.mode !== 'individual' || p.profileId === myId)
+      .map(p => ({
+        ...p, techRating: null, commRating: null, outcomeReason: null,
+        outcome: p.profileId === myId ? p.outcome : 'pending', rsvpReason: p.profileId === myId ? p.rsvpReason : null,
+      })),
   };
 }
 const clientName = (db: Db, id: string | null) => (id ? db.clients.find(c => c.id === id)?.name ?? null : null);
@@ -162,7 +197,8 @@ function requirementDto(db: Db, r: DbRequirement, topScore: number | null): Requ
     postedBy: db.profiles.find(p => p.id === r.createdBy)?.fullName ?? null, createdAt: r.createdAt, topScore,
     notified: db.notifications.some(n => n.requirementId === r.id && n.type === 'match'),
     interviewsScheduled: db.interviews.some(i => i.requirementId === r.id && i.status !== 'cancelled'),
-    shortlistCount: db.shortlists.filter(s => s.requirementId === r.id).length,
+    shortlistCount: db.shortlists.filter(s => s.requirementId === r.id && (s.stage === 'shortlisted' || s.stage === 'interview')).length,
+    closedReason: r.closedReason, closedAt: r.closedAt,
   };
 }
 
@@ -173,7 +209,7 @@ const candidateInput = (p: DbProfile): CandidateInput => ({
 const requirementInput = (r: DbRequirement, learningCredit?: boolean): RequirementInput => ({
   must: r.must, nice: r.nice, minExperience: r.minExperience, hoursNeeded: r.hoursNeeded, learningCredit: learningCredit ?? r.learningCredit,
 });
-const candidatesOf = (db: Db) => db.profiles.filter(p => p.role === 'candidate');
+const candidatesOf = (db: Db) => db.profiles.filter(p => p.role === 'candidate' && p.active);
 const rankFor = (db: Db, r: DbRequirement, learningCredit?: boolean) => rank(candidatesOf(db).map(candidateInput), requirementInput(r, learningCredit));
 
 function send(db: Db, to: string[], type: NotificationType, title: string, body: string, requirementId: string | null, interviewId: string | null,
@@ -181,7 +217,7 @@ function send(db: Db, to: string[], type: NotificationType, title: string, body:
   let sent = 0;
   for (const profileId of [...new Set(to)]) {
     const target = db.profiles.find(p => p.id === profileId);
-    if (!target) continue;
+    if (!target || !target.active) continue;
     const n: DbNotification = { id: newId(), profileId, type, title, body, requirementId, interviewId, senderId: sender?.id ?? null, readAt: null, createdAt: nowIso() };
     db.notifications.push(n);
     sent++;
@@ -218,10 +254,301 @@ function matchDto(db: Db, m: MatchResult, r: DbRequirement): Match {
     ],
     mustHit: names(db, m.mustHit), niceHit: names(db, m.niceHit), learning: names(db, m.learningHit), missing: names(db, m.missing),
     freeHours: m.freeHours,
-    shortlisted: db.shortlists.some(s => s.requirementId === r.id && s.profileId === p.id),
+    shortlisted: db.shortlists.some(s => s.requirementId === r.id && s.profileId === p.id && s.stage !== 'released'),
     notified: db.notifications.some(n => n.requirementId === r.id && n.profileId === p.id && (n.type === 'match' || n.type === 'note')),
     interested: db.interests.some(i => i.requirementId === r.id && i.profileId === p.id),
+    projectEndDate: p.projectEndDate, availableSince: p.availableSince,
   };
+}
+
+// ------------------------------------------------------------------ phase 2: lifecycle, pipeline, allocation, reports, exports
+
+function validateRequirement(b: Body) {
+  const title = String(b['title'] ?? '').trim();
+  const must = ((b['mustSkills'] as string[] | undefined) ?? []).filter(s => s?.trim());
+  const hours = Number(b['hoursNeeded']);
+  if (!title) throw invalid('title', 'Add a role title.');
+  if (must.length === 0) throw invalid('mustSkills', 'Add at least one must-have skill.');
+  if (!(hours >= 1 && hours <= 40)) throw invalid('hoursNeeded', 'Hours per week must be between 1 and 40.');
+  return { title, must, hours };
+}
+
+function findOrCreateClient(db: Db, raw: unknown): string | null {
+  const name = String(raw ?? '').trim();
+  if (!name) return null;
+  let c = db.clients.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!c) { c = { id: newId(), name, location: null }; db.clients.push(c); }
+  return c.id;
+}
+
+/** Moves people to a pipeline stage, adding them to the shortlist if needed. Joined people stay joined. */
+function moveStage(db: Db, requirementId: string, profileIds: string[], stage: Stage, actorId: string) {
+  const now = nowIso();
+  for (const id of new Set(profileIds)) {
+    const row = db.shortlists.find(s => s.requirementId === requirementId && s.profileId === id);
+    if (!row) db.shortlists.push({ requirementId, profileId: id, addedBy: actorId, createdAt: now, stage, stageChangedAt: now });
+    else if (row.stage !== stage && row.stage !== 'joined') { row.stage = stage; row.stageChangedAt = now; }
+  }
+}
+
+function findClashes(db: Db, profileIds: string[], startsAt: string, minutes: number, ignore: string | null) {
+  const start = new Date(startsAt).getTime(), end = start + minutes * 60_000;
+  return db.interviews
+    .filter(i => i.status !== 'cancelled' && i.id !== ignore)
+    .flatMap(i => i.participants.filter(p => profileIds.includes(p.profileId) && p.rsvp !== 'declined').map(p => ({ i, p })))
+    .filter(({ i }) => overlaps(start, end, new Date(i.startsAt).getTime(), new Date(i.startsAt).getTime() + i.durationMinutes * 60_000))
+    .map(({ i, p }) => ({
+      profileId: p.profileId, name: db.profiles.find(x => x.id === p.profileId)?.fullName ?? '', interviewId: i.id, title: i.title,
+      startsAt: i.startsAt, durationMinutes: i.durationMinutes,
+    }));
+}
+
+/**
+ * "Now available": after a candidate frees up hours, switches on "open to new projects" or adds skills, tell the owner
+ * of each open requirement where they now rank in the top 3 (score 60+). Once a week per person per role; skips people
+ * already in that pipeline. Mirrors AvailabilityService.
+ */
+function availabilityCheck(db: Db, person: DbProfile) {
+  if (!person.openToWork || freeHours(person) === 0) return;
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  for (const r of db.requirements.filter(x => x.status === 'open' && x.createdBy)) {
+    if (db.shortlists.some(s => s.requirementId === r.id && s.profileId === person.id)) continue;
+    const alert = db.availabilityAlerts.find(a => a.requirementId === r.id && a.profileId === person.id);
+    if (alert && new Date(alert.alertedAt).getTime() > weekAgo) continue;
+    const mine = rankFor(db, r).find(x => x.profileId === person.id);
+    if (!mine || mine.rank > MATCHING.autoNotifyTopN || mine.total < MATCHING.autoNotifyMinScore) continue;
+    if (alert) alert.alertedAt = nowIso();
+    else db.availabilityAlerts.push({ requirementId: r.id, profileId: person.id, alertedAt: nowIso() });
+    send(db, [r.createdBy!], 'available', `${person.fullName} is now a ${mine.total}% match`,
+      `${r.title}: ${person.fullName} has ${mine.freeHours} h free and ranks #${mine.rank}.`, r.id, null, null);
+  }
+}
+
+let lastJobsRun = 0;
+/**
+ * The ReminderWorker jobs, run at most once a minute whenever local data is read: interview reminders 24 h and 1 h
+ * before, "feedback due" for Sales, and the 60-day profile nudge. (Email and the Monday summary need the API.)
+ */
+function runJobs(db: Db) {
+  const now = Date.now();
+  if (now - lastJobsRun < 60_000) return;
+  lastJobsRun = now;
+  let changed = false;
+  for (const iv of db.interviews.filter(i => i.status === 'scheduled' || i.status === 'rescheduled')) {
+    const start = new Date(iv.startsAt).getTime();
+    const r = db.requirements.find(x => x.id === iv.requirementId);
+    if (start > now && start <= now + 24 * 3_600_000 && (!iv.reminded24hAt || (!iv.reminded1hAt && start <= now + 3_600_000))) {
+      const oneHour = start <= now + 3_600_000;
+      const people = iv.participants.filter(p => p.rsvp !== 'declined').map(p => p.profileId);
+      if (iv.createdBy) people.push(iv.createdBy);
+      send(db, people, 'reminder', `${oneHour ? 'Interview in 1 hour' : 'Interview tomorrow'}: ${r?.title ?? iv.title}`,
+        `${when(iv.startsAt)}, ${iv.durationMinutes} min, round ${iv.round}.`, iv.requirementId, iv.id, null);
+      if (oneHour) { iv.reminded1hAt = nowIso(); iv.reminded24hAt ??= nowIso(); } else iv.reminded24hAt = nowIso();
+      changed = true;
+    }
+    const pending = iv.participants.filter(p => p.outcome === 'pending' && p.attendance !== 'no_show' && p.rsvp !== 'declined');
+    if (iv.createdBy && pending.length && start + (iv.durationMinutes + 30) * 60_000 < now
+        && !db.notifications.some(n => n.interviewId === iv.id && n.type === 'reminder' && n.title.startsWith('Feedback due'))) {
+      send(db, [iv.createdBy], 'reminder', `Feedback due: ${r?.title ?? iv.title}`,
+        `Record attendance and the result for ${pending.length} ${pending.length === 1 ? 'person' : 'people'} (round ${iv.round}).`, iv.requirementId, iv.id, null);
+      changed = true;
+    }
+  }
+  for (const p of db.profiles.filter(x => x.role === 'candidate' && x.active && new Date(x.updatedAt).getTime() < now - 60 * 86_400_000
+    && (!x.lastNudgedAt || new Date(x.lastNudgedAt).getTime() < now - 30 * 86_400_000))) {
+    send(db, [p.id], 'nudge', 'Is your profile up to date?',
+      "Your profile hasn't changed in 2 months. Check your skills, booked hours and project end date so Sales sees the right picture.", null, null, null);
+    p.lastNudgedAt = nowIso();
+    changed = true;
+  }
+  if (changed) save(db);
+}
+
+function salesRoutes(db: Db, req: HttpRequest<unknown>, path: string, self: DbProfile): unknown {
+  const m = req.method;
+  const b = (req.body ?? {}) as Body;
+  const q = (k: string) => req.params.get(k);
+  let seg: RegExpMatchArray | null;
+
+  // Edit: same fields as posting. Re-ranks and notifies anyone newly in the top 3 (once per person).
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)$/)) && m === 'PUT') {
+    const r = db.requirements.find(x => x.id === seg![1]);
+    if (!r) throw notFound();
+    if (r.status === 'closed') throw bad('Reopen the requirement before editing it.');
+    const { title, must, hours } = validateRequirement(b);
+    r.title = title;
+    r.shortTitle = String(b['shortTitle'] ?? '').trim() || (title.length <= 28 ? title : `${title.slice(0, 28).trimEnd()}…`);
+    r.clientId = findOrCreateClient(db, b['clientName']);
+    r.description = String(b['description'] ?? '').trim();
+    r.minExperience = Number(b['minExperience'] ?? 0) || 0;
+    r.hoursNeeded = Math.round(hours);
+    r.startDate = (b['startDate'] as string | null) || null;
+    r.autoNotify = b['autoNotify'] !== false;
+    r.learningCredit = b['learningCredit'] !== false;
+    const mustIds = resolveOrCreate(db, must);
+    const niceIds = resolveOrCreate(db, (b['niceSkills'] as string[] | undefined) ?? []).filter(id => !mustIds.includes(id));
+    const fromJd = catalogOf(db).extract(r.description).map(s => s.id).filter(id => !mustIds.includes(id) && !niceIds.includes(id));
+    r.must = mustIds;
+    r.nice = [...niceIds, ...fromJd];
+    r.fromJd = fromJd;
+    log(db, self.id, r.id, `Requirement edited: ${r.title}`);
+    const ranked = rankFor(db, r);
+    const notified = r.autoNotify && r.status === 'open' ? autoNotify(db, r, ranked, self) : 0;
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'requirements' });
+    return { requirement: requirementDto(db, r, ranked[0]?.total ?? null), ranked: ranked.length, notified };
+  }
+
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/close$/)) && m === 'POST') {
+    const reason = b['reason'];
+    if (reason !== 'filled' && reason !== 'cancelled' && reason !== 'no_candidates') throw bad('Reason must be filled, cancelled or no_candidates.');
+    const r = db.requirements.find(x => x.id === seg![1]);
+    if (!r) throw notFound();
+    const now = nowIso();
+    r.status = 'closed';
+    r.closedReason = reason;
+    r.closedAt = now;
+    const release = db.shortlists.filter(s => s.requirementId === r.id && (s.stage === 'shortlisted' || s.stage === 'interview'));
+    for (const s of release) { s.stage = 'released'; s.stageChangedAt = now; }
+    for (const iv of db.interviews.filter(i => i.requirementId === r.id)) {
+      for (const p of iv.participants.filter(x => x.outcome === 'pending')) { p.outcome = 'rejected'; p.outcomeReason = 'role_closed'; p.feedbackAt = now; }
+      if (new Date(iv.startsAt).getTime() > Date.now() && iv.status !== 'cancelled') { iv.status = 'cancelled'; iv.icalSequence++; }
+    }
+    log(db, self.id, r.id, `Requirement closed (${reason.replace(/_/g, ' ')}): ${r.title}`);
+    if (release.length) send(db, release.map(s => s.profileId), 'closed', `${r.title} is now closed`,
+      "Thanks for your time on this one. You're back in the pool for new roles.", r.id, null, self);
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'requirements' });
+    return { released: release.length };
+  }
+
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/reopen$/)) && m === 'POST') {
+    const r = db.requirements.find(x => x.id === seg![1]);
+    if (!r) throw notFound();
+    if (r.status !== 'closed') return undefined;
+    r.status = 'open';
+    r.closedReason = null;
+    r.closedAt = null;
+    log(db, self.id, r.id, `Requirement reopened: ${r.title}`);
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'requirements' });
+    return undefined;
+  }
+
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/pipeline$/)) && m === 'GET') {
+    const r = db.requirements.find(x => x.id === seg![1]);
+    if (!r) throw notFound();
+    const scores = new Map(rankFor(db, r).map(x => [x.profileId, x.total]));
+    return db.shortlists.filter(s => s.requirementId === r.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(s => {
+      const p = db.profiles.find(x => x.id === s.profileId)!;
+      const last = db.interviews.filter(i => i.requirementId === r.id && i.status !== 'cancelled')
+        .flatMap(i => i.participants.filter(x => x.profileId === s.profileId).map(x => ({ i, x })))
+        .sort((a, b) => b.i.round - a.i.round || b.i.startsAt.localeCompare(a.i.startsAt))[0];
+      return {
+        profileId: p.id, name: p.fullName, title: p.title, avatarHue: p.avatarHue, stage: s.stage, stageChangedAt: s.stageChangedAt,
+        score: scores.get(p.id) ?? null, freeHours: freeHours(p), rsvp: last?.x.rsvp ?? null, lastOutcome: last?.x.outcome ?? null,
+        round: last?.i.round ?? null, techRating: last?.x.techRating ?? null, commRating: last?.x.commRating ?? null,
+      };
+    });
+  }
+
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/pipeline\/([^/]+)$/)) && m === 'PUT') {
+    const stage = b['stage'] as Stage;
+    if (!['shortlisted', 'interview', 'selected', 'released'].includes(stage)) throw bad('Move to shortlisted, interview, selected or released. Use Allocate to mark someone as joined.');
+    const s = db.shortlists.find(x => x.requirementId === seg![1] && x.profileId === seg![2]);
+    if (!s) throw notFound();
+    if (s.stage === stage) return undefined;
+    s.stage = stage;
+    s.stageChangedAt = nowIso();
+    log(db, self.id, s.requirementId, `${db.profiles.find(p => p.id === s.profileId)?.fullName} moved to ${stage}`);
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'shortlist' });
+    return undefined;
+  }
+
+  // Selected → joined: records the allocation, books the hours, sets the current project.
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/allocate$/)) && m === 'POST') {
+    const r = db.requirements.find(x => x.id === seg![1]);
+    const person = db.profiles.find(x => x.id === b['profileId']);
+    if (!r || !person) throw notFound();
+    const hours = Number(b['hoursPerWeek']), start = String(b['startDate'] ?? ''), end = (b['endDate'] as string | null) || null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw invalid('startDate', 'Pick a start date.');
+    if (!(hours >= 1 && hours <= 40)) throw invalid('hoursPerWeek', 'Hours per week must be between 1 and 40.');
+    if (end && end < start) throw invalid('endDate', 'End date must be after the start date.');
+    if (person.hoursBooked + hours > 40) throw invalid('hoursPerWeek', `${person.fullName} only has ${freeHours(person)} h free.`);
+    const row = db.shortlists.find(s => s.requirementId === r.id && s.profileId === person.id);
+    if (!row || row.stage !== 'selected') throw bad('Only selected people can be allocated.');
+    const client = clientName(db, r.clientId);
+    const project = client ? `${r.title} (${client})` : r.title;
+    const now = nowIso();
+    db.allocations.push({ id: newId(), profileId: person.id, requirementId: r.id, project, hoursPerWeek: hours, startDate: start, endDate: end, createdBy: self.id, createdAt: now });
+    person.hoursBooked += hours;
+    person.currentProject = project;
+    person.projectRole = r.shortTitle;
+    if (end) person.projectEndDate = end;
+    trackAvailability(person);
+    person.updatedAt = now;
+    row.stage = 'joined';
+    row.stageChangedAt = now;
+    const fmt = (d: string) => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d));
+    send(db, [person.id], 'result', `You're allocated to ${r.title}`,
+      `Starts ${fmt(start)}, ${hours} h/week${end ? `, until ${fmt(end)}` : ''}. Your booked hours are updated.`, r.id, null, self);
+    log(db, self.id, r.id, `${person.fullName} joined from ${fmt(start)} (${hours} h/week)`);
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
+    return { id: newId(), project, hoursPerWeek: hours, startDate: start, endDate: end, createdAt: now };
+  }
+
+  if (path === '/api/interviews/clashes' && m === 'GET') {
+    const ids = (q('profileIds') ?? '').split(',').filter(Boolean);
+    return findClashes(db, ids, q('startsAt') ?? '', Number(q('durationMinutes') ?? 45), q('ignoreInterviewId'));
+  }
+
+  if (path === '/api/interviews/feedback-due' && m === 'GET') {
+    const now = Date.now();
+    return db.interviews
+      .filter(i => i.status !== 'cancelled' && new Date(i.startsAt).getTime() + i.durationMinutes * 60_000 < now
+        && i.participants.some(p => p.outcome === 'pending' && p.rsvp !== 'declined'))
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 50)
+      .map(i => ({
+        interviewId: i.id, requirementId: i.requirementId, requirementTitle: db.requirements.find(r => r.id === i.requirementId)?.title ?? '',
+        startsAt: i.startsAt, round: i.round,
+        pending: i.participants.filter(p => p.outcome === 'pending' && p.rsvp !== 'declined').map(p => participantDto(db, p)),
+      }));
+  }
+
+  if ((seg = path.match(/^\/api\/profiles\/([^/]+)\/portfolio$/)) && m === 'GET') return portfolio(db, seg[1], true, { profileDto, noShowsOf });
+  if (path === '/api/reports' && m === 'GET') return report(db, q('period') ?? '90d');
+
+  if (path === '/api/exports/pool.csv' && m === 'GET') {
+    const now = Date.now();
+    const rows = candidatesOf(db).sort((a, b) => a.fullName.localeCompare(b.fullName)).map(p => [
+      p.fullName, p.email, p.title, p.yearsExperience, p.location, names(db, p.has).sort().join('; '), names(db, p.learning).sort().join('; '),
+      p.hoursBooked, freeHours(p), p.currentProject, p.projectEndDate,
+      p.availableSince ? Math.floor((now - new Date(p.availableSince).getTime()) / 86_400_000) : null,
+      p.openToWork ? 'Yes' : 'No', noShowsOf(db, p.id), p.resumeFileName ? 'Yes' : 'No', p.updatedAt,
+    ]);
+    return new Blob([buildCsv(['Name', 'Email', 'Title', 'Years', 'Location', 'Skills', 'Learning', 'Booked h/week', 'Free h/week', 'Current project',
+      'Project ends', 'Available for (days)', 'Open to new projects', 'No-shows', 'Resume', 'Profile updated'], rows)], { type: 'text/csv' });
+  }
+  if (path === '/api/exports/pipeline.csv' && m === 'GET') {
+    const rows = db.shortlists.map(s => {
+      const r = db.requirements.find(x => x.id === s.requirementId), p = db.profiles.find(x => x.id === s.profileId);
+      return [r?.title, clientName(db, r?.clientId ?? null), r?.status, p?.fullName, s.stage, s.stageChangedAt, s.createdAt];
+    }).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[3]).localeCompare(String(b[3])));
+    return new Blob([buildCsv(['Requirement', 'Client', 'Requirement status', 'Person', 'Stage', 'Stage since', 'Shortlisted on'], rows)], { type: 'text/csv' });
+  }
+  if (path === '/api/exports/interviews.csv' && m === 'GET') {
+    const since = sinceFor(q('period') ?? '90d');
+    const rows = db.interviews.filter(i => new Date(i.startsAt).getTime() >= since).sort((a, b) => b.startsAt.localeCompare(a.startsAt)).flatMap(i => {
+      const r = db.requirements.find(x => x.id === i.requirementId);
+      return i.participants.map(p => [i.startsAt, r?.title, clientName(db, r?.clientId ?? null), i.round, i.mode, i.status,
+        db.profiles.find(x => x.id === p.profileId)?.fullName, p.rsvp, p.attendance, p.outcome, p.outcomeReason, p.techRating, p.commRating]);
+    });
+    return new Blob([buildCsv(['Date', 'Requirement', 'Client', 'Round', 'Mode', 'Interview status', 'Person', 'Response', 'Attendance', 'Outcome', 'Reason',
+      'Technical (1-5)', 'Communication (1-5)'], rows)], { type: 'text/csv' });
+  }
+  return NO_MATCH;
 }
 
 // ------------------------------------------------------------------ resume text
@@ -290,6 +617,7 @@ export async function localRegister(input: { fullName: string; email: string; pa
     resumeFileName: null, resumeUpdatedAt: null, avatarHue: HUES[db.profiles.length % HUES.length],
     has: input.role === 'candidate' ? resolveOrCreate(db, input.skills) : [], learning: [], createdAt: at, updatedAt: at,
     passwordHash: await hashPassword(input.password),
+    projectEndDate: null, availableSince: input.role === 'candidate' ? at : null, active: true, lastNudgedAt: null,
   });
   save(db);
   emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
@@ -312,7 +640,7 @@ export async function handleLocal(req: HttpRequest<unknown>, path: string): Prom
     const body = await route(req, path);
     return new HttpResponse({ status: body === undefined ? 204 : 200, body: body ?? null, url: req.urlWithParams });
   } catch (e) {
-    if (e instanceof HttpFail) throw new HttpErrorResponse({ status: e.status, error: e.body, url: req.urlWithParams, statusText: 'Local' });
+    if (e instanceof HttpFail || isFail(e)) throw new HttpErrorResponse({ status: e.status, error: e.body, url: req.urlWithParams, statusText: 'Local' });
     throw new HttpErrorResponse({ status: 500, error: { error: (e as Error)?.message ?? 'Local data error.' }, url: req.urlWithParams });
   }
 }
@@ -340,6 +668,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if (path === '/api/me' && m === 'GET') return profileDto(db, self);
 
   if (path === '/api/me/profile' && m === 'PUT') {
+    const freeBefore = freeHours(self), openBefore = self.openToWork, skillsBefore = new Set(self.has);
     const hours = b['hoursBooked'];
     if (typeof hours === 'number' && (hours < 0 || hours > 40)) throw invalid('hoursBooked', 'Must be between 0 and 40.');
     const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string).trim() : undefined);
@@ -353,10 +682,20 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     if (typeof b['openToWork'] === 'boolean') self.openToWork = b['openToWork'] as boolean;
     if (typeof b['notifyInApp'] === 'boolean') self.notifyInApp = b['notifyInApp'] as boolean;
     if (typeof b['notifyEmail'] === 'boolean') self.notifyEmail = b['notifyEmail'] as boolean;
+    const end = b['projectEndDate'];
+    if (typeof end === 'string') {
+      if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw invalid('projectEndDate', 'Use a valid date.');
+      self.projectEndDate = end || null;
+    }
     if (Array.isArray(b['skills'])) self.has = resolveOrCreate(db, b['skills'] as string[]);
     if (Array.isArray(b['learning'])) self.learning = resolveOrCreate(db, b['learning'] as string[]);
     if (Array.isArray(b['skills']) || Array.isArray(b['learning'])) self.learning = self.learning.filter(id => !self.has.includes(id));
     self.updatedAt = nowIso();
+    trackAvailability(self);
+    // More free hours, back open to work, or new skills: tell Sales if this person now fits an open role.
+    if (self.role === 'candidate' && (freeHours(self) > freeBefore || (self.openToWork && !openBefore) || self.has.some(id => !skillsBefore.has(id)))) {
+      availabilityCheck(db, self);
+    }
     save(db);
     emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
     return profileDto(db, self);
@@ -402,11 +741,44 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     return db.interviews
       .filter(i => i.status !== 'cancelled' && i.participants.some(p => p.profileId === self.id) && new Date(i.startsAt).getTime() >= since)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      .map(i => {
-        const dto = interviewDto(db, i);
-        return i.mode === 'individual' ? { ...dto, participants: dto.participants.filter(p => p.profileId === self.id) } : dto;
-      });
+      .map(i => forCandidate(interviewDto(db, i), self.id));
   }
+
+  // Accept, decline (with a reason) or ask for another time. Sales is told.
+  if ((seg = path.match(/^\/api\/me\/interviews\/([^/]+)\/response$/)) && m === 'PUT') {
+    const response = b['response'], reason = (b['reason'] ?? null) as DbParticipant['rsvpReason'];
+    if (response !== 'accepted' && response !== 'declined' && response !== 'reschedule_requested') throw bad('Answer accepted, declined or reschedule_requested.');
+    if (response !== 'accepted' && !['on_leave', 'time_clash', 'project_deadline', 'not_interested'].includes(reason ?? '')) throw bad('Pick a reason.');
+    const iv = db.interviews.find(i => i.id === seg![1]);
+    const pt = iv?.participants.find(p => p.profileId === self.id);
+    if (!iv || !pt) throw notFound();
+    if (iv.status === 'cancelled') throw bad('This interview was cancelled.');
+    if (new Date(iv.startsAt).getTime() < Date.now()) throw bad('This interview has already started.');
+    pt.rsvp = response;
+    pt.rsvpReason = response === 'accepted' ? null : reason;
+    pt.rsvpAt = nowIso();
+    const r = db.requirements.find(x => x.id === iv.requirementId);
+    const why = (reason ?? '').replace(/_/g, ' ');
+    const [title, text] = response === 'accepted' ? [`Accepted: ${self.fullName}`, `${r?.title}, ${when(iv.startsAt)}.`]
+      : response === 'declined' ? [`Declined: ${self.fullName}`, `${r?.title}, ${when(iv.startsAt)}. Reason: ${why}.`]
+      : [`New time requested: ${self.fullName}`, `${r?.title}, ${when(iv.startsAt)}. Reason: ${why}.`];
+    if (iv.createdBy) send(db, [iv.createdBy], 'rsvp', title, text, iv.requirementId, iv.id, self);
+    log(db, self.id, iv.requirementId, `${title} (${r?.title})`);
+    save(db);
+    emit({ kind: 'changed', profileIds: 'all', topic: 'interviews' });
+    return undefined;
+  }
+
+  if ((seg = path.match(/^\/api\/me\/interviews\/([^/]+)\/calendar$/)) && m === 'GET') {
+    const iv = db.interviews.find(i => i.id === seg![1] && i.participants.some(p => p.profileId === self.id));
+    if (!iv) throw notFound();
+    const organiser = db.profiles.find(p => p.id === iv.createdBy)?.email ?? 'no-reply@talentpool.local';
+    const r = db.requirements.find(x => x.id === iv.requirementId);
+    return new Blob([buildIcs(iv, `Interview: ${r?.title ?? iv.title}`, organiser, [self.email], iv.status === 'cancelled')], { type: 'text/calendar' });
+  }
+
+  if (path === '/api/me/portfolio' && m === 'GET') return portfolio(db, self.id, false, { profileDto, noShowsOf });
+
   if (path === '/api/me/notifications' && m === 'GET') return db.notifications.filter(n => n.profileId === self.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map(n => notificationDto(db, n));
   if (path === '/api/me/notifications/read-all' && m === 'POST') {
@@ -449,6 +821,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
       id: newId(), title, shortTitle, clientId, description, minExperience: Number(b['minExperience'] ?? 0) || 0, hoursNeeded: Math.round(hours),
       startDate: (b['startDate'] as string | null) || null, status: 'open', autoNotify: b['autoNotify'] !== false, learningCredit: b['learningCredit'] !== false,
       must: mustIds, nice: [...niceIds, ...fromJd], fromJd, createdBy: self.id, createdAt: nowIso(),
+      closedReason: null, closedAt: null,
     };
     db.requirements.push(r);
     log(db, self.id, r.id, `Requirement posted: ${r.title}`);
@@ -463,7 +836,8 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     const r = db.requirements.find(x => x.id === seg![1]);
     if (!r) throw notFound();
     const status = b['status'];
-    if (status !== 'open' && status !== 'on_hold' && status !== 'closed') throw bad('Status must be open, on_hold or closed.');
+    if (status !== 'open' && status !== 'on_hold') throw bad('Use open or on_hold here; close a requirement with POST /close.');
+    if (r.status === 'closed') throw notFound();
     r.status = status;
     save(db);
     emit({ kind: 'changed', profileIds: 'all', topic: 'requirements' });
@@ -493,7 +867,8 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   }
 
   if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/shortlist$/)) && m === 'GET') {
-    return db.shortlists.filter(s => s.requirementId === seg![1]).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    return db.shortlists.filter(s => s.requirementId === seg![1] && (s.stage === 'shortlisted' || s.stage === 'interview'))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map(s => db.profiles.find(p => p.id === s.profileId)).filter((p): p is DbProfile => !!p).map(p => poolDto(db, p));
   }
   if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/shortlist\/([^/]+)$/))) {
@@ -501,16 +876,21 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     if (m === 'PUT') {
       const p = db.profiles.find(x => x.id === pid);
       if (!db.requirements.some(r => r.id === rid) || !p) throw notFound();
-      if (!db.shortlists.some(s => s.requirementId === rid && s.profileId === pid)) {
-        db.shortlists.push({ requirementId: rid, profileId: pid, addedBy: self.id, createdAt: nowIso() });
+      const existing = db.shortlists.find(s => s.requirementId === rid && s.profileId === pid);
+      if (existing?.stage === 'released') { existing.stage = 'shortlisted'; existing.stageChangedAt = nowIso(); }
+      else if (!existing) {
+        db.shortlists.push({ requirementId: rid, profileId: pid, addedBy: self.id, createdAt: nowIso(), stage: 'shortlisted', stageChangedAt: nowIso() });
         log(db, self.id, rid, `${p.fullName} shortlisted`);
-        save(db);
-        emit({ kind: 'changed', profileIds: 'all', topic: 'shortlist' });
       }
+      save(db);
+      emit({ kind: 'changed', profileIds: 'all', topic: 'shortlist' });
       return undefined;
     }
     if (m === 'DELETE') {
-      db.shortlists = db.shortlists.filter(s => !(s.requirementId === rid && s.profileId === pid));
+      // Someone who has been interviewed stays in the history as "released".
+      const interviewed = db.interviews.some(i => i.requirementId === rid && i.participants.some(x => x.profileId === pid));
+      if (interviewed) db.shortlists.filter(s => s.requirementId === rid && s.profileId === pid).forEach(s => { s.stage = 'released'; s.stageChangedAt = nowIso(); });
+      else db.shortlists = db.shortlists.filter(s => !(s.requirementId === rid && s.profileId === pid));
       save(db);
       emit({ kind: 'changed', profileIds: 'all', topic: 'shortlist' });
       return undefined;
@@ -526,21 +906,43 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
       if (mode !== 'group' && mode !== 'individual') throw bad('Mode must be group or individual.');
       const startsAt = new Date(String(b['startsAt']));
       if (isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now() - 5 * 60_000) throw bad('Pick a time in the future.');
+      if (r.status === 'closed') throw bad('This requirement is closed.');
       const listed = (b['profileIds'] as string[] | undefined) ?? [];
-      const people = listed.length ? listed : db.shortlists.filter(s => s.requirementId === r.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(s => s.profileId);
+      const people = listed.length ? [...new Set(listed)]
+        : db.shortlists.filter(s => s.requirementId === r.id && (s.stage === 'shortlisted' || s.stage === 'interview'))
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(s => s.profileId);
       if (people.length === 0) throw bad('Shortlist at least one person first.');
       const duration = Math.min(Math.max(Number(b['durationMinutes']) || 60, 15), 240);
+      const span = mode === 'group' ? duration : duration * people.length;
+      if (b['allowClash'] !== true) {
+        const found = findClashes(db, people, startsAt.toISOString(), span, null);
+        if (found.length) {
+          const who = [...new Set(found.map(c => c.name))];
+          throw new HttpFail(409, { error: `${who.join(', ')} already ${found.length === 1 ? 'has an interview' : 'have interviews'} at that time.`, clashes: found });
+        }
+      }
+      // Round = one more than the latest round these people had for this role.
+      const round = 1 + Math.max(0, ...db.interviews
+        .filter(i => i.requirementId === r.id && i.status !== 'cancelled' && i.participants.some(p => people.includes(p.profileId)))
+        .map(i => i.round));
       const make = (start: Date, who: string[]): DbInterview => ({
-        id: newId(), requirementId: r.id, mode, title: (b['title'] as string) || `${r.title}: technical round`, startsAt: start.toISOString(),
+        id: newId(), requirementId: r.id, mode, round,
+        title: (b['title'] as string) || `${r.title}: ${round === 1 ? 'technical round' : `round ${round}`}`, startsAt: start.toISOString(),
         durationMinutes: duration, status: 'scheduled', previousStartsAt: null, meetingUrl: (b['meetingUrl'] as string) || null,
-        createdBy: self.id, createdAt: nowIso(), participants: [...new Set(who)].map(profileId => ({ profileId, attendance: 'pending', outcome: 'pending' })),
+        createdBy: self.id, createdAt: nowIso(), reminded24hAt: null, reminded1hAt: null, icalSequence: 0,
+        participants: [...new Set(who)].map(profileId => ({
+          profileId, attendance: 'pending', outcome: 'pending', rsvp: 'pending', rsvpReason: null, rsvpAt: null,
+          techRating: null, commRating: null, outcomeReason: null, feedbackAt: null,
+        })),
       });
       const created = mode === 'group' ? [make(startsAt, people)]
         : people.map((p, i) => make(new Date(startsAt.getTime() + i * duration * 60_000), [p]));
       db.interviews.push(...created);
+      moveStage(db, r.id, people, 'interview', self.id);
       for (const iv of created) {
-        send(db, iv.participants.map(p => p.profileId), 'invite', `Interview invite: ${r.title}`,
-          `${when(iv.startsAt)}, ${iv.durationMinutes} min, ${iv.mode === 'group' ? 'group interview' : 'one-to-one'}.`, r.id, iv.id, self);
+        send(db, iv.participants.map(p => p.profileId), 'invite', `Interview invite: ${r.title}${round > 1 ? ` (round ${round})` : ''}`,
+          `${when(iv.startsAt)}, ${iv.durationMinutes} min, ${iv.mode === 'group' ? 'group interview' : 'one-to-one'}. Please accept or decline in TalentPool.`,
+          r.id, iv.id, self);
       }
       log(db, self.id, r.id, `${mode === 'group' ? 'Group invite' : 'Individual invites'} sent to ${people.length} for ${r.title}`);
       save(db);
@@ -559,10 +961,14 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     iv.previousStartsAt = was;
     iv.startsAt = next.toISOString();
     iv.status = 'rescheduled';
+    iv.icalSequence++;
+    iv.reminded24hAt = null;
+    iv.reminded1hAt = null;
+    // A new time needs a new answer, except from people who already declined.
+    for (const p of iv.participants) if (p.rsvp !== 'declined') { p.rsvp = 'pending'; p.rsvpReason = null; p.rsvpAt = null; }
     const r = db.requirements.find(x => x.id === iv.requirementId);
     const reason = String(b['reason'] ?? '').trim();
-    const ids = iv.participants.map(p => p.profileId);
-    send(db, ids, 'reschedule', `Interview rescheduled: ${r?.title ?? iv.title}`,
+    send(db, iv.participants.map(p => p.profileId), 'reschedule', `Interview rescheduled: ${r?.title ?? iv.title}`,
       `Now ${when(iv.startsAt)} (was ${when(was)}).${reason ? ` Reason: ${reason}` : ''}`, iv.requirementId, iv.id, self);
     log(db, self.id, iv.requirementId, `Interview rescheduled for ${r?.title ?? iv.title}: now ${when(iv.startsAt)} (was ${when(was)})`);
     save(db);
@@ -570,21 +976,46 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     return interviewDto(db, iv);
   }
 
+  // Feedback: attendance, ratings and the outcome. The candidate is told the result, never the ratings or reason.
   if ((seg = path.match(/^\/api\/interviews\/([^/]+)\/participants\/([^/]+)$/)) && m === 'PUT') {
     const iv = db.interviews.find(x => x.id === seg![1]);
     const p = iv?.participants.find(x => x.profileId === seg![2]);
     if (!iv || !p) throw notFound();
-    const att = b['attendance'], out = b['outcome'];
-    if (att !== undefined && att !== null) {
-      if (att !== 'pending' && att !== 'appeared' && att !== 'no_show') throw bad('Unknown attendance value.');
-      p.attendance = att;
-    }
-    if (out !== undefined && out !== null) {
-      if (out !== 'pending' && out !== 'selected' && out !== 'rejected') throw bad('Unknown outcome value.');
+    const att = b['attendance'] as DbParticipant['attendance'] | undefined | null;
+    const out = b['outcome'] as DbParticipant['outcome'] | undefined | null;
+    const reason = b['outcomeReason'] as DbParticipant['outcomeReason'] | undefined;
+    const tech = b['techRating'] as number | null | undefined, comm = b['commRating'] as number | null | undefined;
+    if (att != null && !['pending', 'appeared', 'no_show'].includes(att)) throw bad('Unknown attendance value.');
+    if (out != null && !['pending', 'selected', 'rejected', 'on_hold', 'next_round'].includes(out)) throw bad('Unknown outcome.');
+    if (out === 'rejected' && !reason && !p.outcomeReason) throw invalid('outcomeReason', 'Pick a reason.');
+    if (tech != null && (tech < 1 || tech > 5)) throw invalid('techRating', 'Rate from 1 to 5.');
+    if (comm != null && (comm < 1 || comm > 5)) throw invalid('commRating', 'Rate from 1 to 5.');
+    if (att === 'no_show' && out != null && out !== 'pending' && out !== 'rejected') throw invalid('outcome', "A no-show can't be selected.");
+
+    const before = p.outcome;
+    if (att != null) p.attendance = att;
+    if (tech != null) p.techRating = tech;
+    if (comm != null) p.commRating = comm;
+    if (out != null) {
       p.outcome = out;
-      if (out !== 'pending') p.attendance = 'appeared';
+      p.outcomeReason = out === 'rejected' ? reason ?? p.outcomeReason : null;
+      if (out !== 'pending' && p.attendance === 'pending') p.attendance = 'appeared';
     }
-    if (iv.participants.every(x => x.outcome !== 'pending') && new Date(iv.startsAt).getTime() <= Date.now()) iv.status = 'completed';
+    p.feedbackAt = nowIso();
+    if (new Date(iv.startsAt).getTime() <= Date.now() && iv.participants.every(x => x.outcome !== 'pending' || x.rsvp === 'declined')) iv.status = 'completed';
+    const stage: Stage | null = p.outcome === 'selected' ? 'selected' : p.outcome === 'rejected' ? 'released'
+      : p.outcome === 'next_round' || p.outcome === 'on_hold' ? 'interview' : null;
+    if (stage) moveStage(db, iv.requirementId, [p.profileId], stage, self.id);
+
+    if (p.outcome !== before) {
+      const role = db.requirements.find(x => x.id === iv.requirementId)?.title ?? iv.title;
+      const msg = p.outcome === 'selected' ? [`Selected: ${role}`, "Congratulations! You've been selected. Sales will confirm your start date and hours."]
+        : p.outcome === 'rejected' && p.outcomeReason !== 'role_closed' ? [`Update on ${role}`, "You weren't selected this time. Thanks for your time; you're back in the pool for new roles."]
+        : p.outcome === 'next_round' ? [`Next round: ${role}`, "You're through to the next round. Sales will send the invite."] : null;
+      if (msg) send(db, [p.profileId], 'result', msg[0], msg[1], iv.requirementId, iv.id, self);
+      const name = db.profiles.find(x => x.id === p.profileId)?.fullName ?? '';
+      log(db, self.id, iv.requirementId, `${name}: ${p.outcome.replace(/_/g, ' ')} (round ${iv.round})${p.outcomeReason ? `, ${p.outcomeReason.replace(/_/g, ' ')}` : ''}`);
+    }
     save(db);
     emit({ kind: 'changed', profileIds: 'all', topic: 'interviews' });
     return undefined;
@@ -594,6 +1025,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     const iv = db.interviews.find(x => x.id === seg![1]);
     if (!iv) throw notFound();
     iv.status = 'cancelled';
+    iv.icalSequence++;
     const r = db.requirements.find(x => x.id === iv.requirementId);
     send(db, iv.participants.map(p => p.profileId), 'system', `Interview cancelled: ${r?.title ?? iv.title}`,
       `The interview on ${when(iv.startsAt)} is cancelled.`, iv.requirementId, iv.id, self);
@@ -609,8 +1041,10 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     const minFree = Number(q('minFreeHours') ?? 0);
     const skill = q('skill') ? catalogOf(db).resolve(q('skill')!) : undefined;
     const term = (q('q') ?? '').trim().toLowerCase();
+    const soonLimit = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     return candidatesOf(db)
       .filter(p => !minFree || freeHours(p) >= minFree)
+      .filter(p => q('availableSoon') !== 'true' || (!!p.projectEndDate && p.projectEndDate <= soonLimit))
       .filter(p => !q('skill') || (skill !== undefined && p.has.includes(skill.id)))
       .filter(p => !term || p.fullName.toLowerCase().includes(term) || (p.title ?? '').toLowerCase().includes(term)
         || names(db, p.has).some(n => n.toLowerCase().includes(term)))
@@ -620,6 +1054,14 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if ((seg = path.match(/^\/api\/profiles\/([^/]+)\/resume-url$/)) && m === 'GET') return resumeUrl(seg[1]);
   if (path === '/api/clients' && m === 'GET') return [...db.clients].sort((a, b) => a.name.localeCompare(b.name));
   if (path === '/api/dashboard' && m === 'GET') return dashboard(db, q('period') ?? '30d');
+
+  const extra = salesRoutes(db, req, path, self);
+  if (extra !== NO_MATCH) return extra;
+  if (path.startsWith('/api/admin/')) {
+    requireAdmin(self);
+    const result = adminRoutes(db, req, path, self, { save, emit, log });
+    if (result !== NO_MATCH) return result;
+  }
 
   throw notFound();
 }

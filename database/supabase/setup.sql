@@ -396,6 +396,126 @@ insert into skills (slug, name, category_id, aliases) select 'ui-ux', 'UI/UX Des
 
 set search_path = talentpool, public;
 
+-- =============================================================== migrations/0004_phase2.sql
+-- Phase 2: requirement lifecycle, pipeline stages, interview responses, feedback and outcomes,
+-- allocations, availability tracking, reminders, email and admin.
+-- Safe to run more than once.
+
+set search_path = talentpool, public;
+
+-- ---------------------------------------------------------------- requirements: close with a reason
+alter table requirements add column if not exists closed_reason text;
+alter table requirements add column if not exists closed_at timestamptz;
+alter table requirements drop constraint if exists requirements_closed_reason_check;
+alter table requirements add constraint requirements_closed_reason_check
+  check (closed_reason is null or closed_reason in ('filled', 'cancelled', 'no_candidates'));
+
+-- ---------------------------------------------------------------- pipeline: where each shortlisted person is
+alter table shortlists add column if not exists stage text not null default 'shortlisted';
+alter table shortlists add column if not exists stage_changed_at timestamptz not null default now();
+alter table shortlists drop constraint if exists shortlists_stage_check;
+alter table shortlists add constraint shortlists_stage_check
+  check (stage in ('shortlisted', 'interview', 'selected', 'joined', 'released'));
+
+-- ---------------------------------------------------------------- interviews: rounds and reminders
+alter table interviews add column if not exists round smallint not null default 1;
+alter table interviews add column if not exists reminded_24h_at timestamptz;
+alter table interviews add column if not exists reminded_1h_at timestamptz;
+alter table interviews add column if not exists ical_sequence int not null default 0;
+
+-- ---------------------------------------------------------------- participants: response, feedback, outcome
+alter table interview_participants add column if not exists rsvp text not null default 'pending';
+alter table interview_participants add column if not exists rsvp_reason text;
+alter table interview_participants add column if not exists rsvp_at timestamptz;
+alter table interview_participants add column if not exists tech_rating smallint;
+alter table interview_participants add column if not exists comm_rating smallint;
+alter table interview_participants add column if not exists outcome_reason text;
+alter table interview_participants add column if not exists feedback_by uuid references profiles(id);
+alter table interview_participants add column if not exists feedback_at timestamptz;
+
+alter table interview_participants drop constraint if exists interview_participants_rsvp_check;
+alter table interview_participants add constraint interview_participants_rsvp_check
+  check (rsvp in ('pending', 'accepted', 'declined', 'reschedule_requested'));
+alter table interview_participants drop constraint if exists interview_participants_rsvp_reason_check;
+alter table interview_participants add constraint interview_participants_rsvp_reason_check
+  check (rsvp_reason is null or rsvp_reason in ('on_leave', 'time_clash', 'project_deadline', 'not_interested'));
+alter table interview_participants drop constraint if exists interview_participants_tech_rating_check;
+alter table interview_participants add constraint interview_participants_tech_rating_check
+  check (tech_rating is null or tech_rating between 1 and 5);
+alter table interview_participants drop constraint if exists interview_participants_comm_rating_check;
+alter table interview_participants add constraint interview_participants_comm_rating_check
+  check (comm_rating is null or comm_rating between 1 and 5);
+alter table interview_participants drop constraint if exists interview_participants_outcome_check;
+alter table interview_participants add constraint interview_participants_outcome_check
+  check (outcome in ('pending', 'selected', 'rejected', 'on_hold', 'next_round'));
+alter table interview_participants drop constraint if exists interview_participants_outcome_reason_check;
+alter table interview_participants add constraint interview_participants_outcome_reason_check
+  check (outcome_reason is null or outcome_reason in ('technical', 'communication', 'experience', 'availability', 'role_closed'));
+
+-- ---------------------------------------------------------------- people: availability and account state
+alter table profiles add column if not exists project_end_date date;
+alter table profiles add column if not exists available_since timestamptz;   -- set when the person has free hours; null when fully booked
+alter table profiles add column if not exists active boolean not null default true;
+alter table profiles add column if not exists last_nudged_at timestamptz;
+
+-- Start the availability clock for people who already have free hours.
+update profiles set available_since = coalesce(available_since, updated_at)
+ where role = 'candidate' and hours_booked < 40 and available_since is null;
+
+-- ---------------------------------------------------------------- allocations: who joined which project
+create table if not exists allocations (
+  id              uuid primary key default gen_random_uuid(),
+  profile_id      uuid not null references profiles(id) on delete cascade,
+  requirement_id  uuid references requirements(id) on delete set null,
+  project         text not null,
+  hours_per_week  smallint not null check (hours_per_week between 1 and 40),
+  start_date      date not null,
+  end_date        date,
+  created_by      uuid references profiles(id),
+  created_at      timestamptz not null default now()
+);
+create index if not exists allocations_profile_idx on allocations(profile_id, start_date desc);
+
+-- ---------------------------------------------------------------- "now available" alerts: one per person per role per week
+create table if not exists availability_alerts (
+  requirement_id  uuid not null references requirements(id) on delete cascade,
+  profile_id      uuid not null references profiles(id) on delete cascade,
+  alerted_at      timestamptz not null default now(),
+  primary key (requirement_id, profile_id)
+);
+
+-- ---------------------------------------------------------------- notifications: new kinds
+alter table notifications drop constraint if exists notifications_type_check;
+alter table notifications add constraint notifications_type_check
+  check (type in ('match', 'note', 'invite', 'reschedule', 'interest', 'system',
+                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed'));
+
+-- ---------------------------------------------------------------- email queue (sent by the API's background worker)
+create table if not exists email_outbox (
+  id           uuid primary key default gen_random_uuid(),
+  to_email     text not null,
+  subject      text not null,
+  html         text not null,
+  ics          text,                                   -- calendar attachment for invites
+  status       text not null default 'queued' check (status in ('queued', 'sent', 'failed')),
+  attempts     smallint not null default 0,
+  last_error   text,
+  created_at   timestamptz not null default now(),
+  sent_at      timestamptz
+);
+create index if not exists email_outbox_status_idx on email_outbox(status, created_at);
+
+-- ---------------------------------------------------------------- RLS on the new tables (deny by default; the API bypasses it)
+do $$
+declare t text;
+begin
+  foreach t in array array['allocations', 'availability_alerts', 'email_outbox'] loop
+    execute format('alter table talentpool.%I enable row level security', t);
+  end loop;
+end $$;
+
+set search_path = talentpool, public;
+
 -- =============================================================== seed/demo_seed.sql
 -- Demo data for 55 TalentPool. Safe to re-run: it clears demo rows first.
 -- Run after the migrations. Real sign-ups are kept (they have user_id set).
@@ -405,6 +525,8 @@ begin;
 set local search_path = talentpool, public;
 
 delete from activity_log;
+delete from availability_alerts;
+delete from allocations where profile_id in (select id from profiles where user_id is null);
 delete from notifications;
 delete from interview_participants;
 delete from interviews;
@@ -434,6 +556,7 @@ insert into clients (name, location) values
 insert into profiles (email, full_name, role, title, years_experience, location, current_project, project_role, hours_booked, avatar_hue) values
   ('sagar.j@demo.55',     'Sagar J.',      'sales',     'Sales Lead',            9,  'Gurugram', null, null, 0, '#FFEDA9'),
   ('neha.r@demo.55',      'Neha R.',       'sales',     'Account Manager',       6,  'Stockholm', null, null, 0, '#E3FFF0'),
+  ('ritu.m@demo.55',      'Ritu Malhotra', 'admin',     'Resource Manager',      11, 'Gurugram', null, null, 0, '#F1EBFF'),
   ('ankit.sharma@demo.55','Ankit Sharma',  'candidate', '.NET Lead',             8,  'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF'),
   ('karan.singh@demo.55', 'Karan Singh',   'candidate', 'Full-Stack Developer',  4,  'Gurugram', 'HR portal revamp', 'Developer', 16, '#E3FFF0'),
   ('sneha.kapoor@demo.55','Sneha Kapoor',  'candidate', 'Angular Developer',     5,  'Pune', null, null, 0, '#FFEDA9'),
@@ -470,7 +593,7 @@ insert into requirements (id, title, short_title, client_id, description, min_ex
   ('11111111-0000-0000-0000-000000000001', 'Senior Full-Stack Engineer (.NET + Angular)', '.NET + Angular lead',
    (select id from c where name = 'Retail client'), 'Lead a squad modernising POS APIs on .NET 8 and an Angular back-office. Azure hosting.', 5, 24, current_date + 28, (select id from s), now() - interval '2 hours'),
   ('11111111-0000-0000-0000-000000000002', 'React Front-End Developer', 'React front end',
-   (select id from c where name = 'Martech client'), 'Build dashboards in React and TypeScript with a Node.js BFF.', 3, 20, current_date + 35, (select id from profiles where email = 'neha.r@demo.55'), now() - interval '1 day'),
+   (select id from c where name = 'Martech client'), 'Build dashboards in React and TypeScript with a Node.js BFF.', 3, 20, current_date + 35, (select id from profiles where email = 'neha.r@demo.55'), now() - interval '6 days'),
   ('11111111-0000-0000-0000-000000000003', 'Data Engineer, agentic AI pipeline', 'Data engineer, AI',
    (select id from c where name = 'Logistics client'), 'Python and Spark pipelines feeding LLM agents. Azure preferred.', 5, 40, current_date + 42, (select id from s), now() - interval '5 days');
 
@@ -487,7 +610,7 @@ declare
   v_clients uuid[] := array(select id from clients order by name);
   v_cands   uuid[] := array(select id from profiles where role = 'candidate' and user_id is null order by email);
   v_stacks  text[][] := array[['angular','dotnet-core'],['react','typescript'],['python','spark'],['java','spring-boot'],['azure','kubernetes'],['dotnet-core','azure'],['angular','typescript'],['nodejs','mongodb']];
-  v_req uuid; v_iv uuid; v_when timestamptz; v_stack int; v_n int; v_p uuid; r double precision;
+  v_req uuid; v_iv uuid; v_when timestamptz; v_stack int; v_n int; v_p uuid; v_added uuid; r double precision;
 begin
   perform setseed(0.55);
   for m in 0..11 loop
@@ -509,27 +632,76 @@ begin
       for j in 1..v_n loop
         v_p := v_cands[1 + floor(random() * array_length(v_cands, 1))::int];
         r := random();
-        insert into interview_participants (interview_id, profile_id, attendance, outcome)
+        -- 80% appeared (30% selected, 50% rejected with a reason), 20% no-show (no ratings, no reason)
+        v_added := null;
+        insert into interview_participants (interview_id, profile_id, attendance, outcome, rsvp, rsvp_at,
+                                            tech_rating, comm_rating, outcome_reason, feedback_at)
         values (v_iv, v_p,
                 case when r < 0.8 then 'appeared' else 'no_show' end,
-                case when r < 0.3 then 'selected' when r < 0.8 then 'rejected' else 'pending' end)
+                case when r < 0.3 then 'selected' when r < 0.8 then 'rejected' else 'rejected' end,
+                'accepted', v_when - interval '2 days',
+                case when r < 0.3 then 4 + floor(random() * 2)::int when r < 0.8 then 2 + floor(random() * 2)::int end,
+                case when r < 0.3 then 4 + floor(random() * 2)::int when r < 0.8 then 2 + floor(random() * 3)::int end,
+                case when r >= 0.3 and r < 0.8 then (array['technical','technical','communication','experience','availability'])[1 + floor(random() * 5)::int] end,
+                v_when + interval '1 day')
+        on conflict do nothing
+        returning profile_id into v_added;
+        continue when v_added is null;   -- same person picked twice for this interview
+        insert into shortlists (requirement_id, profile_id, stage, created_at, stage_changed_at)
+        values (v_req, v_p, case when r < 0.3 then 'joined' else 'released' end, v_when - interval '7 days', v_when + interval '3 days')
         on conflict do nothing;
+        if r < 0.3 then
+          insert into allocations (profile_id, requirement_id, project, hours_per_week, start_date, end_date)
+          values (v_p, v_req, initcap(replace(v_stacks[v_stack][1], '-', ' ')) || ' engineer', 40,
+                  (v_when + interval '14 days')::date, (v_when + interval '14 days' + interval '6 months')::date);
+        end if;
       end loop;
+      update requirements
+         set closed_reason = case when exists (select 1 from interview_participants where interview_id = v_iv and outcome = 'selected')
+                                  then 'filled' else (array['no_candidates','cancelled'])[1 + floor(random() * 2)::int] end,
+             closed_at = v_when + interval '5 days'
+       where id = v_req;
     end loop;
   end loop;
 end $$;
 
 -- current pipeline on the .NET + Angular requirement
-insert into shortlists (requirement_id, profile_id, added_by)
-select '11111111-0000-0000-0000-000000000001', id, (select id from profiles where email = 'sagar.j@demo.55')
+insert into shortlists (requirement_id, profile_id, added_by, stage)
+select '11111111-0000-0000-0000-000000000001', id, (select id from profiles where email = 'sagar.j@demo.55'), 'interview'
 from profiles where email in ('ankit.sharma@demo.55', 'karan.singh@demo.55');
 
 insert into interviews (id, requirement_id, mode, title, starts_at, created_by)
 values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'group',
         'Senior Full-Stack Engineer (.NET + Angular): technical round', date_trunc('day', now()) + interval '3 days 5 hours 30 minutes',
         (select id from profiles where email = 'sagar.j@demo.55'));
-insert into interview_participants (interview_id, profile_id)
-select '22222222-0000-0000-0000-000000000001', id from profiles where email in ('ankit.sharma@demo.55', 'karan.singh@demo.55');
+insert into interview_participants (interview_id, profile_id, rsvp, rsvp_at)
+select '22222222-0000-0000-0000-000000000001', id,
+       case when email = 'ankit.sharma@demo.55' then 'accepted' else 'pending' end,
+       case when email = 'ankit.sharma@demo.55' then now() - interval '40 minutes' end
+from profiles where email in ('ankit.sharma@demo.55', 'karan.singh@demo.55');
+
+-- React role: a one-to-one round held 2 days ago, still waiting for feedback
+insert into shortlists (requirement_id, profile_id, added_by, stage, created_at, stage_changed_at)
+select '11111111-0000-0000-0000-000000000002', id, (select id from profiles where email = 'neha.r@demo.55'), 'interview', now() - interval '4 days', now() - interval '3 days'
+from profiles where email in ('priya.nair@demo.55', 'aisha.khan@demo.55');
+insert into interviews (id, requirement_id, mode, title, starts_at, duration_minutes, status, created_by, created_at, reminded_24h_at, reminded_1h_at)
+values ('22222222-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000002', 'group', 'React Front-End Developer: technical round',
+        date_trunc('day', now()) - interval '2 days' + interval '5 hours', 60, 'scheduled',
+        (select id from profiles where email = 'neha.r@demo.55'), now() - interval '3 days', now() - interval '3 days', now() - interval '2 days 1 hour');
+insert into interview_participants (interview_id, profile_id, rsvp, rsvp_at)
+select '22222222-0000-0000-0000-000000000002', id, 'accepted', now() - interval '3 days'
+from profiles where email in ('priya.nair@demo.55', 'aisha.khan@demo.55');
+
+-- availability: project end dates and how long people have had free hours
+update profiles set project_end_date = (now() + interval '12 days')::date where email = 'rahul.verma@demo.55';
+update profiles set project_end_date = (now() + interval '45 days')::date where email = 'meera.iyer@demo.55';
+update profiles set project_end_date = (now() + interval '9 days')::date  where email = 'dev.patel@demo.55';
+update profiles set project_end_date = (now() + interval '75 days')::date where email = 'ankit.sharma@demo.55';
+update profiles p set available_since = now() - make_interval(days => d.days)
+from (values ('sneha.kapoor@demo.55', 23), ('aisha.khan@demo.55', 41), ('rohan.das@demo.55', 17), ('priya.nair@demo.55', 6),
+             ('karan.singh@demo.55', 11), ('ankit.sharma@demo.55', 4), ('nikhil.jain@demo.55', 9), ('lakshmi.r@demo.55', 14),
+             ('arjun.mehta@demo.55', 8), ('vikram.rao@demo.55', 3), ('fatima.ali@demo.55', 12), ('dev.patel@demo.55', 2)) as d(email, days)
+where p.email = d.email;
 
 insert into activity_log (actor_id, requirement_id, message)
 select id, '11111111-0000-0000-0000-000000000001', 'Top 3 profiles auto-notified for Senior Full-Stack Engineer (.NET + Angular)' from profiles where email = 'sagar.j@demo.55';

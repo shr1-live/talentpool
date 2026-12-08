@@ -26,7 +26,17 @@ export const routes: Routes = [
       { path: 'ranked', loadComponent: () => import('./features/sales/ranked.component').then(m => m.RankedComponent), title: 'Ranked profiles · 55 TalentPool' },
       { path: 'pool', loadComponent: () => import('./features/sales/pool.component').then(m => m.PoolComponent), title: 'Talent pool · 55 TalentPool' },
       { path: 'invites', loadComponent: () => import('./features/sales/invites.component').then(m => m.InvitesComponent), title: 'Shortlist and invites · 55 TalentPool' },
+      { path: 'reports', loadComponent: () => import('./features/sales/reports.component').then(m => m.ReportsComponent), title: 'Reports · 55 TalentPool' },
+      { path: 'admin', canActivate: [roleGuard('admin')], loadComponent: () => import('./features/admin/admin.component').then(m => m.AdminComponent), title: 'Admin · 55 TalentPool' },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+    ],
+  },
+  {
+    path: 'print',
+    canActivate: [roleGuard()],
+    children: [
+      { path: 'portfolio/:id', loadComponent: () => import('./features/print/portfolio-print.component').then(m => m.PortfolioPrintComponent), title: 'Portfolio · 55 TalentPool' },
+      { path: 'pool', canActivate: [roleGuard('sales')], loadComponent: () => import('./features/print/pool-print.component').then(m => m.PoolPrintComponent), title: 'Talent pool · 55 TalentPool' },
     ],
   },
   { path: '', pathMatch: 'full', redirectTo: 'candidate' },

@@ -9,32 +9,37 @@ public sealed record ProfileDto(
     Guid Id, string Email, string FullName, string Role, string? Title, decimal YearsExperience, string? Location,
     string? CurrentProject, string? ProjectRole, int HoursBooked, int FreeHours, bool OpenToWork,
     bool NotifyInApp, bool NotifyEmail, string? ResumeFileName, DateTimeOffset? ResumeUpdatedAt,
-    string AvatarHue, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt);
+    string AvatarHue, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt,
+    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince);
 
 public sealed record UpdateProfileRequest(
     string? FullName, string? Title, decimal? YearsExperience, string? Location, string? CurrentProject,
     string? ProjectRole, int? HoursBooked, bool? OpenToWork, bool? NotifyInApp, bool? NotifyEmail,
-    string[]? Skills, string[]? Learning);
+    string[]? Skills, string[]? Learning,
+    string? ProjectEndDate = null); // "yyyy-MM-dd" to set, "" to clear, null to leave as is
 
 public sealed record ResumeParseResult(string FileName, string[] SkillsFound, string[] SkillsAdded, decimal? YearsDetected, ProfileDto Profile);
 
 public sealed record RequirementDto(
     Guid Id, string Title, string ShortTitle, string? Client, string Description, decimal MinExperience, int HoursNeeded,
     DateOnly? StartDate, string Status, bool AutoNotify, bool LearningCredit, string[] Must, string[] Nice, string[] FromJd,
-    string? PostedBy, DateTimeOffset CreatedAt, int? TopScore, bool Notified, bool InterviewsScheduled, int ShortlistCount);
+    string? PostedBy, DateTimeOffset CreatedAt, int? TopScore, bool Notified, bool InterviewsScheduled, int ShortlistCount,
+    string? ClosedReason, DateTimeOffset? ClosedAt);
 
 public sealed record CreateRequirementRequest(
     string Title, string? ShortTitle, string? ClientName, string? Description, string[] MustSkills, string[]? NiceSkills,
     decimal MinExperience, int HoursNeeded, DateOnly? StartDate, bool AutoNotify = true, bool LearningCredit = true);
 
 public sealed record CreateRequirementResult(RequirementDto Requirement, int Ranked, int Notified);
+public sealed record CloseRequirementRequest(string Reason);
+public sealed record CloseRequirementResult(int Released);
 
 public sealed record ParamDto(string Label, string Value, double Ratio, double Points, double Max);
 
 public sealed record MatchDto(
     int Rank, Guid ProfileId, string Name, string? Title, decimal YearsExperience, string? CurrentProject, string AvatarHue,
     int Total, ParamDto[] Params, string[] MustHit, string[] NiceHit, string[] Learning, string[] Missing, int FreeHours,
-    bool Shortlisted, bool Notified, bool Interested);
+    bool Shortlisted, bool Notified, bool Interested, DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince);
 
 public sealed record NotifyRequest(Guid[] ProfileIds, string? Message);
 
@@ -45,18 +50,34 @@ public sealed record OpportunityDto(
 
 public sealed record OpportunitiesDto(OpportunityDto[] Matched, OpportunityDto[] Others);
 
-public sealed record ParticipantDto(Guid ProfileId, string Name, string AvatarHue, string Attendance, string Outcome);
+// Ratings and the outcome reason are internal: candidates get them as null (Mapper.ForCandidate).
+public sealed record ParticipantDto(
+    Guid ProfileId, string Name, string AvatarHue, string Attendance, string Outcome,
+    string Rsvp, string? RsvpReason, int? TechRating, int? CommRating, string? OutcomeReason, DateTimeOffset? FeedbackAt);
 
 public sealed record InterviewDto(
     Guid Id, Guid RequirementId, string Title, string RequirementTitle, string? Client, string Mode, DateTimeOffset StartsAt,
-    int DurationMinutes, string Status, DateTimeOffset? PreviousStartsAt, string? MeetingUrl, ParticipantDto[] Participants);
+    int DurationMinutes, string Status, DateTimeOffset? PreviousStartsAt, string? MeetingUrl, ParticipantDto[] Participants, int Round);
 
 public sealed record ScheduleInterviewRequest(
-    string Mode, DateTimeOffset StartsAt, int DurationMinutes = 45, string? MeetingUrl = null, Guid[]? ProfileIds = null, string? Title = null);
+    string Mode, DateTimeOffset StartsAt, int DurationMinutes = 45, string? MeetingUrl = null, Guid[]? ProfileIds = null, string? Title = null,
+    bool AllowClash = false);
+public sealed record ClashDto(Guid ProfileId, string Name, Guid InterviewId, string Title, DateTimeOffset StartsAt, int DurationMinutes);
 
 public sealed record RescheduleRequest(DateTimeOffset StartsAt, string? Reason);
 
-public sealed record ParticipantUpdateRequest(string? Attendance, string? Outcome);
+// Interview feedback. A rejection needs a reason; ratings are 1 to 5.
+public sealed record ParticipantUpdateRequest(string? Attendance, string? Outcome, string? OutcomeReason = null, int? TechRating = null, int? CommRating = null);
+public sealed record RsvpRequest(string Response, string? Reason);
+public sealed record FeedbackDueDto(Guid InterviewId, Guid RequirementId, string RequirementTitle, DateTimeOffset StartsAt, int Round, ParticipantDto[] Pending);
+
+// ---------------------------------------------------------------- pipeline and allocation
+public sealed record PipelineEntryDto(
+    Guid ProfileId, string Name, string? Title, string AvatarHue, string Stage, DateTimeOffset StageChangedAt, int? Score, int FreeHours,
+    string? Rsvp, string? LastOutcome, int? Round, int? TechRating, int? CommRating);
+public sealed record PipelineMoveRequest(string Stage);
+public sealed record AllocateRequest(Guid ProfileId, DateOnly StartDate, int HoursPerWeek, DateOnly? EndDate);
+public sealed record AllocationDto(Guid Id, string Project, int HoursPerWeek, DateOnly StartDate, DateOnly? EndDate, DateTimeOffset CreatedAt);
 
 public sealed record NotificationDto(
     Guid Id, string Type, string Title, string Body, Guid? RequirementId, Guid? InterviewId, string? From, bool Read, DateTimeOffset CreatedAt);
@@ -65,7 +86,8 @@ public sealed record ActivityDto(string Message, DateTimeOffset At);
 
 public sealed record PoolEntryDto(
     Guid ProfileId, string Name, string? Title, decimal YearsExperience, string? CurrentProject, string AvatarHue,
-    int HoursBooked, int FreeHours, bool OpenToWork, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt, bool HasResume);
+    int HoursBooked, int FreeHours, bool OpenToWork, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt, bool HasResume,
+    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, int NoShows);
 
 public sealed record ClientDto(Guid Id, string Name, string? Location);
 
@@ -91,3 +113,27 @@ public sealed record HistoryRowDto(DateTimeOffset Date, string Role, string? Cli
 public sealed record CandidateOverviewDto(
     int ProfileStrength, int MatchesLast30Days, int InterviewsAppeared, int Selected, int FreeHours, bool OpenToWork,
     InterviewDto? NextInterview, SkillDemandDto[] SkillDemand, MonthCountDto[] MatchesPerMonth, HistoryRowDto[] History);
+
+// ---------------------------------------------------------------- reports (Sales)
+public sealed record CountDto(string Label, int Count);
+public sealed record PersonDaysDto(Guid ProfileId, string Name, string? Title, int Days, int FreeHours);
+public sealed record AvailableSoonDto(Guid ProfileId, string Name, string? Title, DateOnly EndDate, int DaysLeft, string? CurrentProject);
+public sealed record ReportDto(
+    string Period, int Appeared, int Selected, int NoShows, double NoShowRate, double AvgDaysToSelect,
+    CountDto[] RejectionReasons, CountDto[] ClosedReasons, CountDto[] DeclineReasons,
+    PersonDaysDto[] LongestAvailable, AvailableSoonDto[] AvailableSoon, CountDto[] RepeatNoShows);
+
+// ---------------------------------------------------------------- admin
+public sealed record AdminUserDto(Guid Id, string Name, string Email, string Role, bool Active, string? Title, DateTimeOffset UpdatedAt, bool Linked);
+public sealed record AdminUserUpdate(string? Role, bool? Active);
+public sealed record AdminClientDto(Guid Id, string Name, string? Location, int Requirements);
+public sealed record RenameRequest(string Name, string? Location = null);
+public sealed record MergeClientRequest(Guid IntoId);
+public sealed record AdminSkillDto(int Id, string Slug, string Name, string Category, string[] Aliases, int People, int Requirements);
+public sealed record SkillUpdateRequest(string? Name, string[]? Aliases, string? Category);
+public sealed record MergeSkillRequest(int IntoId);
+
+// ---------------------------------------------------------------- portfolio (one-page profile to download)
+public sealed record PortfolioInterviewDto(DateTimeOffset Date, string Role, string? Client, int Round, string Attendance, string Outcome,
+    int? TechRating, int? CommRating, string? OutcomeReason);
+public sealed record PortfolioDto(ProfileDto Profile, AllocationDto[] Allocations, PortfolioInterviewDto[] Interviews, int NoShows, DateTimeOffset GeneratedAt);

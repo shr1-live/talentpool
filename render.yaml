@@ -27,3 +27,19 @@ services:
         value: "*.vercel.app,http://localhost:4200"
       - key: Swagger__Enabled
         value: "true"
+      - key: Email__Provider
+        value: log    # set to smtp and fill the Email__Smtp* values to send real email
+      - key: Email__From
+        sync: false
+      - key: Email__AppUrl
+        sync: false   # the Vercel URL, used for links in emails
+      - key: Email__SmtpHost
+        sync: false
+      - key: Email__SmtpUser
+        sync: false
+      - key: Email__SmtpPassword
+        sync: false
+      - key: Teams__WebhookUrl
+        sync: false   # optional Teams channel webhook
+      - key: Jobs__Enabled
+        value: "true"
