@@ -16,7 +16,7 @@ out=supabase/setup.sql
     echo "set search_path = talentpool, public;"
   done
   echo
-  echo "-- Check: should list 14 tables, 94 skills and the demo people."
+  echo "-- Check: should list 18 tables, 94 skills and the demo people."
   echo "select (select count(*) from pg_tables where schemaname = 'talentpool') as tables,"
   echo "       (select count(*) from talentpool.skills) as skills,"
   echo "       (select count(*) from talentpool.profiles) as profiles;"

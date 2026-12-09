@@ -49,7 +49,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
                 </button>
               </div>
               <label class="field">Full name
-                <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [(ngModel)]="fullName" autocomplete="name" placeholder="e.g. Vivaan Sharma"></span>
+                <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [(ngModel)]="fullName" autocomplete="name" placeholder="e.g. John Carter"></span>
               </label>
             }
             <label class="field">Work email
@@ -124,7 +124,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
             <div class="pv">
               <div class="mock__row">
                 <span class="avatar" style="background:#D4DBFF">VS</span>
-                <div class="mock__who"><b>Vivaan Sharma</b><span>.NET Lead · 20 h free</span></div>
+                <div class="mock__who"><b>John Carter</b><span>.NET Lead · 20 h free</span></div>
                 <tp-ring [value]="96" [size]="56" />
               </div>
               <div class="params">
@@ -316,10 +316,10 @@ export class LoginComponent implements OnInit {
     { score: 84, title: 'Azure API Developer', client: 'Fintech client', hours: 16, skills: ['.NET Core', 'Azure'] },
   ];
   readonly pvRanked = [
-    { name: 'Vivaan Sharma', score: 96, hue: '#D4DBFF' },
-    { name: 'Karan Singh', score: 92, hue: '#E3FFF0' },
-    { name: 'Sneha Kapoor', score: 81, hue: '#FFEDA9' },
-    { name: 'Rahul Verma', score: 74, hue: '#F1EBFF' },
+    { name: 'John Carter', score: 96, hue: '#D4DBFF' },
+    { name: 'James Wilson', score: 92, hue: '#E3FFF0' },
+    { name: 'Olivia Brown', score: 81, hue: '#FFEDA9' },
+    { name: 'Michael Turner', score: 74, hue: '#F1EBFF' },
   ];
 
   readonly mode = signal<'signin' | 'register'>('signin');
@@ -344,7 +344,7 @@ export class LoginComponent implements OnInit {
   readonly demoPicks = computed(() => {
     const list = this.demo();
     const pick = (role: string, preferred: string) => list.find(d => d.email === preferred) ?? list.find(d => d.role === role);
-    return [pick('candidate', 'vivaan.sharma@demo.55'), pick('sales', 'sagar.j@demo.55')].filter((d): d is DemoAccount => !!d);
+    return [pick('candidate', 'john.carter@demo.55'), pick('sales', 'paul.bennett@demo.55')].filter((d): d is DemoAccount => !!d);
   });
 
   fullName = '';

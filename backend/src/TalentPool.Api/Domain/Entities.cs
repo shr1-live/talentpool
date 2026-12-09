@@ -320,6 +320,20 @@ public class Allocation
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>Resume builder: a person's master resume (RequirementId null) or a copy tailored to one requirement.</summary>
+public class Resume
+{
+    public Guid Id { get; set; }
+    public Guid ProfileId { get; set; }
+    public Profile? Profile { get; set; }
+    public Guid? RequirementId { get; set; }
+    public Requirement? Requirement { get; set; }
+    /// <summary>The resume as JSON (headline, summary, skills, experience, projects, education, certifications).</summary>
+    public string Data { get; set; } = "{}";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
 public class AvailabilityAlert
 {
     public Guid RequirementId { get; set; }

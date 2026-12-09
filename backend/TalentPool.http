@@ -2,8 +2,8 @@
 # Needs the API running with Auth:DemoMode=true (docker compose up -d).
 
 @api = http://localhost:5080
-@candidate = vivaan.sharma@demo.55
-@sales = sagar.j@demo.55
+@candidate = john.carter@demo.55
+@sales = paul.bennett@demo.55
 
 ### Health
 GET {{api}}/health

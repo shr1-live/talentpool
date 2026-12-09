@@ -11,6 +11,7 @@ import {
 } from '../models';
 import { buildCsv, buildIcs, overlaps } from './formats';
 import { NO_MATCH, adminRoutes, isFail, portfolio, report, sinceFor } from './local-extra';
+import { resumeMeRoutes, resumeSalesRoutes } from './local-resume';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
 import {
   DB_VERSION, Db, DbInterview, DbNotification, DbParticipant, DbProfile, DbRequirement, NotificationType, Stage, createSeed, ensureTestAccounts, migrateDb, newId,
@@ -51,7 +52,8 @@ function load(): Db {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) {
       const stored = JSON.parse(raw) as Db;
-      if (stored.version >= 1 && stored.version <= DB_VERSION) {
+      // Data from before version 3 has the old demo people, so it starts again from the new seed.
+      if (stored.version >= 3 && stored.version <= DB_VERSION) {
         const db = migrateDb(stored);
         if (ensureTestAccounts(db) || stored.version !== DB_VERSION) save(db);
         runJobs(db);
@@ -448,6 +450,7 @@ function salesRoutes(db: Db, req: HttpRequest<unknown>, path: string, self: DbPr
         profileId: p.id, name: p.fullName, title: p.title, avatarHue: p.avatarHue, stage: s.stage, stageChangedAt: s.stageChangedAt,
         score: scores.get(p.id) ?? null, freeHours: freeHours(p), rsvp: last?.x.rsvp ?? null, lastOutcome: last?.x.outcome ?? null,
         round: last?.i.round ?? null, techRating: last?.x.techRating ?? null, commRating: last?.x.commRating ?? null,
+        hasResume: db.resumes.some(x => x.profileId === p.id && x.requirementId === r.id),
       };
     });
   }
@@ -779,6 +782,11 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
 
   if (path === '/api/me/portfolio' && m === 'GET') return portfolio(db, self.id, false, { profileDto, noShowsOf });
 
+  if (path.startsWith('/api/me/resumes')) {
+    const result = resumeMeRoutes(db, req, path, self, { save, emit, send });
+    if (result !== NO_MATCH) return result;
+  }
+
   if (path === '/api/me/notifications' && m === 'GET') return db.notifications.filter(n => n.profileId === self.id)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map(n => notificationDto(db, n));
   if (path === '/api/me/notifications/read-all' && m === 'POST') {
@@ -1057,6 +1065,8 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
 
   const extra = salesRoutes(db, req, path, self);
   if (extra !== NO_MATCH) return extra;
+  const resumes = resumeSalesRoutes(db, req, path, self, { save, emit, send });
+  if (resumes !== NO_MATCH) return resumes;
   if (path.startsWith('/api/admin/')) {
     requireAdmin(self);
     const result = adminRoutes(db, req, path, self, { save, emit, log });

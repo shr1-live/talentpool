@@ -231,7 +231,7 @@ table{border-collapse:collapse;width:100%}
             <div style="{{n.ring}}"><div style="{{n.ringInner}}"><span style="{{n.ringPct}}">{{n.pct}}%</span><span style="{{n.ringLabel}}">match</span></div></div>
             <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
               <span style="{{n.kickerStyle}}">{{n.kicker}}</span>
-              <h2 style="{{n.h2}}">Hey Vivaan, you might want to check this</h2>
+              <h2 style="{{n.h2}}">Hey John, you might want to check this</h2>
               <p style="margin: 0; font: 600 17px/1.45 {{n.font}};">{{n.title}}</p>
               <p style="{{n.sub}}">{{n.client}} · starts {{n.start}} · {{n.need}} h/week · posted by {{n.by}}</p>
             </div>
@@ -462,7 +462,7 @@ table{border-collapse:collapse;width:100%}
     <div style="display: flex; flex-direction: column; gap: 16px;">
       <div style="{{S.cardTight}}">
         <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
-          <div style="flex: 1 1 260px; min-width: 0;"><dc-import name="Field" ff="{{isFF}}" label="Search people or skills" value="{{poolQuery}}" change="{{onPoolQuery}}" placeholder="e.g. Angular, Priya, Azure" hint-size="100%,72px"></dc-import></div>
+          <div style="flex: 1 1 260px; min-width: 0;"><dc-import name="Field" ff="{{isFF}}" label="Search people or skills" value="{{poolQuery}}" change="{{onPoolQuery}}" placeholder="e.g. Angular, Sophie, Azure" hint-size="100%,72px"></dc-import></div>
           <div style="flex: 1 1 280px; min-width: 0;">
             <sc-for list="{{poolSwitches}}" as="w" hint-placeholder-count="1">
               <button type="button" role="switch" aria-checked="{{w.on}}" onClick="{{w.toggle}}" style="{{w.row}}"><span style="display: flex; flex-direction: column; gap: 2px; text-align: left;"><span style="{{w.labelStyle}}">{{w.label}}</span><span style="{{w.helpStyle}}">{{w.help}}</span></span><span aria-hidden="true" style="{{w.track}}"><span style="{{w.knob}}"></span></span></button>
@@ -560,7 +560,7 @@ table{border-collapse:collapse;width:100%}
           <div style="background: {{t.panel}}; color: {{t.ink}}; border-radius: {{t.r}}; padding: 24px; box-shadow: 0 18px 28px -14px rgba(0,0,40,0.45); display: flex; flex-direction: column; gap: 16px; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 12px;">
               <span style="width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #D4DBFF; color: #000090; font: 700 13px {{t.ui}};">VS</span>
-              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><b style="font: 700 16px {{t.font}};">Vivaan Sharma</b><span style="font: 500 13px {{t.ui}}; color: {{t.muted}};">.NET Lead · 20 h free</span></span>
+              <span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><b style="font: 700 16px {{t.font}};">John Carter</b><span style="font: 500 13px {{t.ui}}; color: {{t.muted}};">.NET Lead · 20 h free</span></span>
               <span style="font: 700 20px {{t.font}}; color: {{t.good}};">96%</span>
             </div>
             <div style="display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; font: 500 13px {{t.ui}}; color: {{t.muted}};"><span>Must-have skills</span><b style="color: {{t.ink}};">3/3</b><span style="grid-column: 1 / -1; height: 6px; background: {{t.barTrack}}; border-radius: 99px; overflow: hidden;"><span style="display: block; height: 100%; width: 100%; background: {{t.good}}; border-radius: 99px;"></span></span></div>
@@ -600,7 +600,7 @@ table{border-collapse:collapse;width:100%}
             <button type="button" role="radio" aria-checked="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}"><span style="{{r.titleStyle}}">{{r.title}}</span><span style="{{r.subStyle}}">{{r.sub}}</span></button>
           </sc-for>
         </div>
-        <sc-if value="{{auth.isRegister}}" hint-placeholder-val="{{false}}"><dc-import name="Field" ff="{{isFF}}" label="Full name" value="{{auth.name}}" change="{{auth.onName}}" placeholder="e.g. Vivaan Sharma" hint-size="100%,72px"></dc-import></sc-if>
+        <sc-if value="{{auth.isRegister}}" hint-placeholder-val="{{false}}"><dc-import name="Field" ff="{{isFF}}" label="Full name" value="{{auth.name}}" change="{{auth.onName}}" placeholder="e.g. John Carter" hint-size="100%,72px"></dc-import></sc-if>
         <dc-import name="Field" ff="{{isFF}}" type="email" label="Work email" value="{{auth.email}}" change="{{auth.onEmail}}" placeholder="name@company.com" hint-size="100%,72px"></dc-import>
         <dc-import name="Field" ff="{{isFF}}" type="password" label="Password" value="{{auth.pass}}" change="{{auth.onPass}}" placeholder="{{auth.passHint}}" hint-size="100%,72px"></dc-import>
         <sc-if value="{{auth.showSkills}}" hint-placeholder-val="{{false}}"><dc-import name="Field" ff="{{isFF}}" label="Your main skills, comma separated" value="{{auth.skills}}" change="{{auth.onSkills}}" placeholder="e.g. Angular, .NET Core, SQL Server" hint-size="100%,72px"></dc-import></sc-if>
@@ -632,19 +632,19 @@ const THEMES = {
   ind: { bg: '#F5F5F7', localBg: 'rgba(255,255,255,0.72)', panel: '#FFFFFF', panel2: '#F5F5F7', ink: '#1D1D1F', muted: '#6E6E73', head: '#1D1D1F', primary: '#0071E3', onPrimary: '#FFFFFF', link: '#0066CC', hair: '#E8E8ED', cardBorder: 'transparent', tint: '#F0F6FF', navBg: 'rgba(251,251,253,0.8)', r: '18px', rs: '12px', pill: '980px', pillS: '999px', markR: '9px', toastR: '14px', segR: '980px', hw: 600, h1w: 600, track: '-0.025em', font: APPLE_FONT, ui: APPLE_FONT, good: '#1D7A35', goodBg: '#E3F6E8', warn: '#B64400', warnBg: '#FFF1E6', learnBg: '#F1EBFF', learn: '#6E3FC9', alert: '#E30000', c1: '#0071E3', c2: '#7FB2F0', c3: '#1D7A35', c4: '#BF4800', barTrack: '#E8E8ED', offTrack: '#D2D2D7', toastBg: '#1D1D1F', authBg: '#1D1D1F', authInk: '#F5F5F7' }
 };
 const PEOPLE = [
-  { id: 'vivaan', name: 'Vivaan Sharma', role: '.NET Lead', exp: 8, initials: 'VS', hue: '#D4DBFF' },
-  { id: 'karan', name: 'Karan Singh', role: 'Full-Stack Developer', exp: 4, skills: ['Angular', '.NET Core', 'SQL Server'], learning: ['Azure'], hours: 16, project: 'HR portal revamp', initials: 'KS', hue: '#E3FFF0' },
-  { id: 'sneha', name: 'Sneha Kapoor', role: 'Angular Developer', exp: 5, skills: ['Angular', 'TypeScript', 'RxJS', 'NgRx', 'SQL Server'], learning: ['.NET Core'], hours: 0, project: 'bench', initials: 'SK', hue: '#FFEDA9' },
-  { id: 'rahul', name: 'Rahul Verma', role: 'Senior .NET Engineer', exp: 10, skills: ['.NET Core', 'C#', 'SQL Server', 'Azure', 'Azure DevOps'], learning: ['Angular'], hours: 32, project: 'Fintech API platform', initials: 'RV', hue: '#D4DBFF' },
-  { id: 'priya', name: 'Priya Nair', role: 'Front-End Engineer', exp: 6, skills: ['React', 'TypeScript', 'Node.js', 'AWS'], learning: ['Angular'], hours: 10, project: 'Martech dashboard', initials: 'PN', hue: '#E3FFF0' },
-  { id: 'arjun', name: 'Arjun Mehta', role: 'Data Engineer', exp: 7, skills: ['Python', 'Spark', 'SQL', 'Airflow'], learning: ['LLM agents'], hours: 20, project: 'Warehouse migration', initials: 'AM', hue: '#FFEDA9' },
-  { id: 'meera', name: 'Meera Iyer', role: 'Backend Engineer', exp: 9, skills: ['Java', 'Spring Boot', 'Kafka', 'SQL'], learning: ['Go'], hours: 36, project: 'Payments core', initials: 'MI', hue: '#D4DBFF' },
-  { id: 'vikram', name: 'Vikram Rao', role: 'Cloud Engineer', exp: 6, skills: ['Azure', 'Kubernetes', 'Terraform', '.NET Core'], learning: ['Python'], hours: 24, project: 'Infra uplift', initials: 'VR', hue: '#E3FFF0' }
+  { id: 'john', name: 'John Carter', role: '.NET Lead', exp: 8, initials: 'VS', hue: '#D4DBFF' },
+  { id: 'james', name: 'James Wilson', role: 'Full-Stack Developer', exp: 4, skills: ['Angular', '.NET Core', 'SQL Server'], learning: ['Azure'], hours: 16, project: 'HR portal revamp', initials: 'KS', hue: '#E3FFF0' },
+  { id: 'olivia', name: 'Olivia Brown', role: 'Angular Developer', exp: 5, skills: ['Angular', 'TypeScript', 'RxJS', 'NgRx', 'SQL Server'], learning: ['.NET Core'], hours: 0, project: 'bench', initials: 'SK', hue: '#FFEDA9' },
+  { id: 'michael', name: 'Michael Turner', role: 'Senior .NET Engineer', exp: 10, skills: ['.NET Core', 'C#', 'SQL Server', 'Azure', 'Azure DevOps'], learning: ['Angular'], hours: 32, project: 'Fintech API platform', initials: 'RV', hue: '#D4DBFF' },
+  { id: 'sophie', name: 'Sophie Taylor', role: 'Front-End Engineer', exp: 6, skills: ['React', 'TypeScript', 'Node.js', 'AWS'], learning: ['Angular'], hours: 10, project: 'Martech dashboard', initials: 'PN', hue: '#E3FFF0' },
+  { id: 'daniel', name: 'Daniel Harris', role: 'Data Engineer', exp: 7, skills: ['Python', 'Spark', 'SQL', 'Airflow'], learning: ['LLM agents'], hours: 20, project: 'Warehouse migration', initials: 'AM', hue: '#FFEDA9' },
+  { id: 'laura', name: 'Laura Evans', role: 'Backend Engineer', exp: 9, skills: ['Java', 'Spring Boot', 'Kafka', 'SQL'], learning: ['Go'], hours: 36, project: 'Payments core', initials: 'MI', hue: '#D4DBFF' },
+  { id: 'thomas', name: 'Thomas Wright', role: 'Cloud Engineer', exp: 6, skills: ['Azure', 'Kubernetes', 'Terraform', '.NET Core'], learning: ['Python'], hours: 24, project: 'Infra uplift', initials: 'VR', hue: '#E3FFF0' }
 ];
 const REQS = [
-  { id: 'r1', title: 'Senior Full-Stack Engineer (.NET + Angular)', short: '.NET + Angular lead', client: 'Retail client, UK', must: ['Angular', '.NET Core', 'SQL Server'], nice: ['Azure'], minExp: 5, need: 24, start: '4 Jan 2027', posted: 'today, 10:20', by: 'Sagar J.' },
-  { id: 'r2', title: 'React Front-End Developer', short: 'React front end', client: 'Martech client, Sweden', must: ['React', 'TypeScript'], nice: ['Node.js', 'Angular'], minExp: 3, need: 20, start: '11 Jan 2027', posted: 'yesterday', by: 'Neha R.' },
-  { id: 'r3', title: 'Data Engineer, agentic AI pipeline', short: 'Data engineer, AI', client: 'Logistics client, Dubai', must: ['Python', 'Spark', 'SQL'], nice: ['LLM agents', 'Azure'], minExp: 5, need: 40, start: '18 Jan 2027', posted: '2 Dec', by: 'Sagar J.' }
+  { id: 'r1', title: 'Senior Full-Stack Engineer (.NET + Angular)', short: '.NET + Angular lead', client: 'Retail client, UK', must: ['Angular', '.NET Core', 'SQL Server'], nice: ['Azure'], minExp: 5, need: 24, start: '4 Jan 2027', posted: 'today, 10:20', by: 'Paul Bennett' },
+  { id: 'r2', title: 'React Front-End Developer', short: 'React front end', client: 'Martech client, Sweden', must: ['React', 'TypeScript'], nice: ['Node.js', 'Angular'], minExp: 3, need: 20, start: '11 Jan 2027', posted: 'yesterday', by: 'Emma Clarke' },
+  { id: 'r3', title: 'Data Engineer, agentic AI pipeline', short: 'Data engineer, AI', client: 'Logistics client, Dubai', must: ['Python', 'Spark', 'SQL'], nice: ['LLM agents', 'Azure'], minExp: 5, need: 40, start: '18 Jan 2027', posted: '2 Dec', by: 'Paul Bennett' }
 ];
 const PERIODS = {
   '30d': { label: '30 days', long: 'last 30 days', f: 1, kpi: { profiles: 128, bench: 34, iv: 58, app: 46, sel: 17, tts: '1.8 days', score: 84 }, delta: { iv: '+12%', app: '+9%', sel: '+3 vs prior', tts: '-0.4 days' },
@@ -703,14 +703,14 @@ class Component extends DCLogic {
       view: null, theme: null, cTab: 'overview', sTab: 'dash', period: '30d',
       skills: ['Angular', '.NET Core', 'SQL Server', 'Azure', 'C#'], learning: ['React', 'Kubernetes'],
       newSkill: '', newLearn: '', project: 'Retail POS modernisation', projRole: 'Tech lead, API layer',
-      hours: 20, resume: 'Vivaan_Sharma_Resume_2026.pdf', savedAt: '2 days ago',
+      hours: 20, resume: 'John_Carter_Resume_2026.pdf', savedAt: '2 days ago',
       openToWork: true, emailToo: true, inApp: true,
       reqs: REQS, reqId: 'r1', autoNotify: true, learnCredit: true, hideBooked: false,
       poolQuery: '', poolTech: 'All', poolFree: false,
       notified: { r1: true, r2: true },
-      notes: { r1: { by: 'Sagar J.', text: 'Your Azure work on the POS rollout is close to what this client asked for. Worth a look before Thursday.' } },
-      interest: {}, short: { r1: ['vivaan', 'karan'] }, sel: {},
-      iv: { r1: { sent: true, mode: 'group', date: 'Thu, 10 Dec', time: '11:00 AM', prev: '', status: 'Scheduled', by: 'Sagar J.' } },
+      notes: { r1: { by: 'Paul Bennett', text: 'Your Azure work on the POS rollout is close to what this client asked for. Worth a look before Thursday.' } },
+      interest: {}, short: { r1: ['john', 'james'] }, sel: {},
+      iv: { r1: { sent: true, mode: 'group', date: 'Thu, 10 Dec', time: '11:00 AM', prev: '', status: 'Scheduled', by: 'Paul Bennett' } },
       dMode: 'group', dDate: 'Thu, 10 Dec', dTime: '11:00 AM', noteDraft: '',
       f: { title: '', client: '', must: '', nice: '', minExp: '', need: '', jd: '' },
       log: [
@@ -804,7 +804,7 @@ class Component extends DCLogic {
     const notifs = [], otherRoles = [];
     s.reqs.forEach((r) => {
       const ranked = rank(r);
-      const idx = ranked.findIndex((x) => x.p.id === 'vivaan');
+      const idx = ranked.findIndex((x) => x.p.id === 'john');
       const sc = ranked[idx].sc;
       const note = s.notes[r.id];
       if (s.openToWork && ((s.notified[r.id] && idx < 3 && sc.total >= 60) || !!note)) {
@@ -820,7 +820,7 @@ class Component extends DCLogic {
           hasNote: !!note, noteBy: note ? `Note from ${note.by}` : '', noteText: note ? note.text : '',
           noteStyle: `padding:14px 16px;background:${t.tint};border-radius:${t.rs};font:400 15px/1.55 ${t.font};color:${t.ink}`,
           interested, ask: !interested, okStyle: `${chip.good};min-height:36px;font-size:13px`,
-          interest: () => this.say(`Sent. ${r.by} can see you're interested.`, { interest: Object.assign({}, this.state.interest, { [r.id]: true }), log: this.addLog(`Vivaan Sharma is interested in ${r.title}`) })
+          interest: () => this.say(`Sent. ${r.by} can see you're interested.`, { interest: Object.assign({}, this.state.interest, { [r.id]: true }), log: this.addLog(`John Carter is interested in ${r.title}`) })
         }));
       } else {
         otherRoles.push({ title: r.title, client: r.client, mustText: r.must.join(', '), pct: sc.total, font: t.font, sub: small,
@@ -828,11 +828,11 @@ class Component extends DCLogic {
           pctStyle: `${chip.neutral};color:${pctColor(sc.total)}` });
       }
     });
-    const interviews = s.reqs.filter((r) => s.iv[r.id] && s.iv[r.id].sent && (s.short[r.id] || []).includes('vivaan')).map((r) => {
+    const interviews = s.reqs.filter((r) => s.iv[r.id] && s.iv[r.id].sent && (s.short[r.id] || []).includes('john')).map((r) => {
       const v = s.iv[r.id];
       const others = (s.short[r.id] || []).length - 1;
       const isRe = v.status === 'Rescheduled';
-      return { title: r.title, date: v.date, time: v.time, status: v.status, isRe, prev: v.prev, by: v.by || 'Sagar J.', font: t.font,
+      return { title: r.title, date: v.date, time: v.time, status: v.status, isRe, prev: v.prev, by: v.by || 'Paul Bennett', font: t.font,
         modeText: v.mode === 'group' ? `Group interview with ${others} other candidate${others === 1 ? '' : 's'}` : 'One-to-one interview',
         card, badgeStyle: isRe ? chip.warn : chip.good, sub: small, small,
         h2: `margin:0;font:${t.hw} 24px/1.25 ${t.font};color:${t.head};letter-spacing:${t.track}`,
@@ -1032,9 +1032,9 @@ class Component extends DCLogic {
         pick: () => this.setState(isCand ? { cTab: x[0] } : { sTab: x[0] }) };
     });
     const go = (patch) => () => this.setState(patch);
-    const saveProfile = () => this.say('Profile saved. Sales sees your skills and hours now.', { savedAt: 'just now', log: this.addLog(`Vivaan Sharma updated profile: ${this.state.hours} h booked, ${Math.max(40 - this.state.hours, 0)} h free`) });
+    const saveProfile = () => this.say('Profile saved. Sales sees your skills and hours now.', { savedAt: 'just now', log: this.addLog(`John Carter updated profile: ${this.state.hours} h booked, ${Math.max(40 - this.state.hours, 0)} h free`) });
     const HERO = {
-      overview: { kicker: '', title: 'Hi, Vivaan', sub: 'Matches, interviews and how in-demand your skills are, all in one place.', action: 'Update profile', press: go({ cTab: 'profile' }) },
+      overview: { kicker: '', title: 'Hi, John', sub: 'Matches, interviews and how in-demand your skills are, all in one place.', action: 'Update profile', press: go({ cTab: 'profile' }) },
       profile: { kicker: '', title: 'My profile', sub: `Everything here is visible to Sales. Updated ${s.savedAt}.`, action: 'Save and update Sales', press: saveProfile },
       opps: { kicker: '', title: 'Opportunities', sub: 'When a new requirement fits your resume and free hours, you hear about it here first.' },
       interviews: { kicker: '', title: 'Interviews', sub: 'Invites, reschedules and panel changes appear the moment Sales makes them.' },
@@ -1054,7 +1054,7 @@ class Component extends DCLogic {
       goCand: go({ view: 'candidate' }), goSales: go({ view: 'sales' }), setFF: go({ theme: 'ff' }), setInd: go({ theme: 'ind' }),
       openBell: go({ view: 'candidate', cTab: interviews.some((v) => v.isRe) && !notifs.some((n) => !n.interested) ? 'interviews' : 'opps' }),
       bellCount, hasBell: bellCount > 0,
-      who: isCand ? { initials: 'VS', name: 'Vivaan Sharma', role: 'Candidate · .NET Lead' } : { initials: 'SJ', name: 'Sagar J.', role: 'Sales Lead' },
+      who: isCand ? { initials: 'VS', name: 'John Carter', role: 'Candidate · .NET Lead' } : { initials: 'SJ', name: 'Paul Bennett', role: 'Sales Lead' },
       roleTitle: isCand ? 'Candidate' : 'Sales', tabs,
       hero: { kicker: h.kicker, title: h.title, sub: h.sub, hasAction: !!h.action, action: h.action || '', press: h.press || (() => {}), hasPeriod: !!h.period },
       periods: Object.keys(PERIODS).map((key) => ({ label: PERIODS[key].label, on: key === s.period, style: segStyle(key === s.period), pick: go({ period: key }) })),
@@ -1065,7 +1065,7 @@ class Component extends DCLogic {
         reqPicker: !isCand && (s.sTab === 'ranked' || s.sTab === 'invites') },
       nextIv: interviews.slice(0, 1), goInterviews: go({ cTab: 'interviews' }),
       candSwitches: [sw('openToWork', 'Open to new projects', 'Turn off to stop matching for now')],
-      notifySwitches: [sw('inApp', 'In-app notifications', 'Matches, invites and reschedules'), sw('emailToo', 'Email me as well', 'vivaan.sharma@company.com')],
+      notifySwitches: [sw('inApp', 'In-app notifications', 'Matches, invites and reschedules'), sw('emailToo', 'Email me as well', 'john.carter@company.com')],
       skillDemand, myTrend, history, histHead: [th('Date'), th('Role'), th('Client'), th('Outcome')],
       hours: s.hours, bw, project: s.project || 'current project', projRole: s.projRole, resume: s.resume, savedAt: s.savedAt, skillCount: s.skills.length,
       skillChips: mkChips(s.skills, 'skills'), learnChips: mkChips(s.learning, 'learning'),
@@ -1097,7 +1097,7 @@ class Component extends DCLogic {
         const fromJd = Object.keys(known).filter((kk) => low(f.jd).includes(kk)).map((kk) => known[kk]).filter((kk) => !must.some((m) => low(m) === low(kk)));
         const nice = f.nice.split(',').map((x) => x.trim()).filter(Boolean).concat(fromJd.slice(0, 3));
         const id = 'r' + Date.now();
-        const r = { id, title: f.title.trim(), short: f.title.trim().slice(0, 24), client: f.client.trim() || 'New client', must, nice, minExp: Number(f.minExp) || 0, need: Number(f.need) || 40, start: 'TBC', posted: 'just now', by: 'Sagar J.' };
+        const r = { id, title: f.title.trim(), short: f.title.trim().slice(0, 24), client: f.client.trim() || 'New client', must, nice, minExp: Number(f.minExp) || 0, need: Number(f.need) || 40, start: 'TBC', posted: 'just now', by: 'Paul Bennett' };
         const auto = this.state.autoNotify;
         this.say(auto ? `Posted. ${PEOPLE.length} profiles ranked and the top 3 notified.` : `Posted. ${PEOPLE.length} profiles ranked.`, {
           reqs: [r].concat(this.state.reqs), reqId: id, sTab: 'ranked',
@@ -1111,7 +1111,7 @@ class Component extends DCLogic {
         const ids = this.state.sel[req.id] || [];
         if (!ids.length) return this.say('Tick "Send a tailored note" on at least one profile.');
         const text = this.state.noteDraft.trim() || `You're a strong match for ${req.title}. Have a look and tell us if you're interested.`;
-        const notes = ids.includes('vivaan') ? Object.assign({}, this.state.notes, { [req.id]: { by: 'Sagar J.', text } }) : this.state.notes;
+        const notes = ids.includes('john') ? Object.assign({}, this.state.notes, { [req.id]: { by: 'Paul Bennett', text } }) : this.state.notes;
         this.say(`Note sent to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.`, { notes, noteDraft: '', sel: Object.assign({}, this.state.sel, { [req.id]: [] }), log: this.addLog(`Tailored note sent to ${ids.length} for ${req.title}`) });
       },
       shortList, shortCount: shortIds.length, noShort: shortIds.length === 0,
@@ -1129,7 +1129,7 @@ class Component extends DCLogic {
         const old = st.iv[req.id];
         if (old && old.sent && old.date === st.dDate && old.time === st.dTime && old.mode === st.dMode) return this.say('Pick a new date or time to reschedule.');
         const resched = !!(old && old.sent);
-        const next = { sent: true, mode: st.dMode, date: st.dDate, time: st.dTime, by: 'Sagar J.', status: resched ? 'Rescheduled' : 'Scheduled', prev: resched ? `${old.date}, ${old.time}` : '' };
+        const next = { sent: true, mode: st.dMode, date: st.dDate, time: st.dTime, by: 'Paul Bennett', status: resched ? 'Rescheduled' : 'Scheduled', prev: resched ? `${old.date}, ${old.time}` : '' };
         const msg = resched ? `Interview rescheduled for ${req.title}: now ${st.dDate} at ${st.dTime} (was ${old.date}, ${old.time})` : `${st.dMode === 'group' ? 'Group invite' : 'Individual invites'} sent for ${req.title}: ${st.dDate} at ${st.dTime}`;
         this.say(resched ? `Rescheduled. ${ids.length} ${ids.length === 1 ? 'person' : 'people'} notified.` : `Invite sent to ${ids.length} ${ids.length === 1 ? 'person' : 'people'}.`, { iv: Object.assign({}, st.iv, { [req.id]: next }), log: this.addLog(msg) });
       },

@@ -208,6 +208,7 @@ public static class SalesEndpoints
         {
             var rows = await db.Shortlists.AsNoTracking().Where(s => s.RequirementId == id).Include(s => s.Profile).OrderBy(s => s.CreatedAt).ToListAsync(ct);
             var scores = await db.MatchScores.AsNoTracking().Where(m => m.RequirementId == id).ToDictionaryAsync(m => m.ProfileId, m => (int)m.Total, ct);
+            var withResume = (await db.Resumes.AsNoTracking().Where(r => r.RequirementId == id).Select(r => r.ProfileId).ToListAsync(ct)).ToHashSet();
             var parts = await db.InterviewParticipants.AsNoTracking()
                 .Where(p => p.Interview!.RequirementId == id && p.Interview.Status != InterviewStatuses.Cancelled)
                 .Select(p => new { p.ProfileId, p.Rsvp, p.Outcome, p.TechRating, p.CommRating, p.Interview!.Round, p.Interview.StartsAt })
@@ -217,7 +218,7 @@ public static class SalesEndpoints
                 var last = parts.Where(p => p.ProfileId == s.ProfileId).OrderByDescending(p => p.Round).ThenByDescending(p => p.StartsAt).FirstOrDefault();
                 return new PipelineEntryDto(s.ProfileId, s.Profile!.FullName, s.Profile.Title, s.Profile.AvatarHue, s.Stage, s.StageChangedAt,
                     scores.TryGetValue(s.ProfileId, out var sc) ? sc : null, s.Profile.FreeHours(),
-                    last?.Rsvp, last?.Outcome, last?.Round, last?.TechRating, last?.CommRating);
+                    last?.Rsvp, last?.Outcome, last?.Round, last?.TechRating, last?.CommRating, withResume.Contains(s.ProfileId));
             }).ToArray();
         });
 

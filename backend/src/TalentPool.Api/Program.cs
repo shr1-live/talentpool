@@ -113,6 +113,7 @@ if (app.Environment.IsDevelopment())
 app.MapMe();
 app.MapSales();
 app.MapAdmin();
+app.MapResumes();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.Run();

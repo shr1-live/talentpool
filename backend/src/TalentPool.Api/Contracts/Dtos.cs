@@ -74,7 +74,7 @@ public sealed record FeedbackDueDto(Guid InterviewId, Guid RequirementId, string
 // ---------------------------------------------------------------- pipeline and allocation
 public sealed record PipelineEntryDto(
     Guid ProfileId, string Name, string? Title, string AvatarHue, string Stage, DateTimeOffset StageChangedAt, int? Score, int FreeHours,
-    string? Rsvp, string? LastOutcome, int? Round, int? TechRating, int? CommRating);
+    string? Rsvp, string? LastOutcome, int? Round, int? TechRating, int? CommRating, bool HasResume);
 public sealed record PipelineMoveRequest(string Stage);
 public sealed record AllocateRequest(Guid ProfileId, DateOnly StartDate, int HoursPerWeek, DateOnly? EndDate);
 public sealed record AllocationDto(Guid Id, string Project, int HoursPerWeek, DateOnly StartDate, DateOnly? EndDate, DateTimeOffset CreatedAt);
@@ -137,3 +137,13 @@ public sealed record MergeSkillRequest(int IntoId);
 public sealed record PortfolioInterviewDto(DateTimeOffset Date, string Role, string? Client, int Round, string Attendance, string Outcome,
     int? TechRating, int? CommRating, string? OutcomeReason);
 public sealed record PortfolioDto(ProfileDto Profile, AllocationDto[] Allocations, PortfolioInterviewDto[] Interviews, int NoShows, DateTimeOffset GeneratedAt);
+
+// ---------------------------------------------------------------- resume builder
+public sealed record ResumeKeywordDto(string Term, string Kind, string[] Aliases);
+public sealed record ResumeTargetDto(Guid RequirementId, string Title, string? Client, string Description, ResumeKeywordDto[] Keywords);
+public sealed record ResumePersonDto(Guid ProfileId, string FullName, string Email, string? Location, string? Title, decimal YearsExperience, string[] Skills);
+/// <summary>Resume is null when nothing is saved yet: the builder drafts one from the master resume or the profile.</summary>
+public sealed record ResumeDocDto(System.Text.Json.JsonElement? Resume, DateTimeOffset? UpdatedAt, ResumeTargetDto? Target, ResumePersonDto Person, System.Text.Json.JsonElement? Master);
+public sealed record ResumeListItemDto(Guid? RequirementId, string Title, string? Client, DateTimeOffset UpdatedAt);
+public sealed record SaveResumeRequest(System.Text.Json.JsonElement Data);
+public sealed record ResumeRequestBody(Guid ProfileId);

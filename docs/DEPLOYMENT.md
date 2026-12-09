@@ -5,7 +5,7 @@ About 20 minutes. All three have free tiers. Order: Supabase, then Render, then 
 ## 1. Supabase (database, auth, storage)
 
 1. Create a project at supabase.com (region near your users, e.g. Mumbai `ap-south-1`), or reuse an existing one: see **Sharing a project with another app** below. Save the database password.
-2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `17 | 94 | 17` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
+2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `18 | 94 | 17` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
 3. **Project Settings → API** (or **API Keys**): copy the **Project URL**, the **anon / publishable key** (goes to the web app) and the **service_role / secret key** (goes to the API only).
 4. **Connect** (top bar) → **Session pooler** → copy the connection details. Render needs IPv4, which the pooler provides; the direct connection is IPv6. Convert it to an Npgsql string:
    ```
@@ -64,10 +64,10 @@ Free Render services sleep after 15 minutes idle; the first request then takes u
 
 ## 5. Check it works
 
-1. Open the Vercel URL → sign in as **Sagar J.** (demo) → Dashboard shows KPIs and charts.
+1. Open the Vercel URL → sign in as **Paul Bennett** (demo) → Dashboard shows KPIs and charts.
 2. Requirements → post one (e.g. must have `Angular, .NET Core`) → you land on Ranked profiles; the top 3 are marked Notified.
-3. Switch the header to **Candidate** (signs in as Vivaan) → the bell shows the new match → Opportunities shows "Hey Vivaan, you might want to check this".
-4. Back to Sales → Shortlist and invites → change the time → **Reschedule and notify** → Vivaan's Interviews page updates with "Rescheduled, was …".
+3. Switch the header to **Candidate** (signs in as John) → the bell shows the new match → Opportunities shows "Hey John, you might want to check this".
+4. Back to Sales → Shortlist and invites → change the time → **Reschedule and notify** → John's Interviews page updates with "Rescheduled, was …".
 5. Create a real account on the sign-in page → it appears in the Talent pool.
 
 ## Going to production

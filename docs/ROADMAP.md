@@ -15,6 +15,7 @@
 - [x] Email over SMTP with `.ics` invites, Teams channel alerts, Monday summary
 - [x] Admin: users, roles, turn off accounts; client and skill rename/merge/aliases
 - [x] Reports page, CSV exports, printable portfolio and pool (Save as PDF)
+- [x] Resume builder: master resume, copies tailored to each requirement with keyword coverage, PDF and Word; Sales can view and request them
 
 ## Next
 - **Teams direct messages and Outlook calendar sync** via Microsoft Graph (needs an Entra app registration): post to people rather than a channel, create Teams meeting links automatically.

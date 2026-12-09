@@ -13,6 +13,8 @@ export const routes: Routes = [
       { path: 'profile', loadComponent: () => import('./features/candidate/profile.component').then(m => m.CandidateProfileComponent), title: 'My profile · 55 TalentPool' },
       { path: 'opportunities', loadComponent: () => import('./features/candidate/opportunities.component').then(m => m.OpportunitiesComponent), title: 'Opportunities · 55 TalentPool' },
       { path: 'interviews', loadComponent: () => import('./features/candidate/interviews.component').then(m => m.MyInterviewsComponent), title: 'Interviews · 55 TalentPool' },
+      { path: 'resume', loadComponent: () => import('./features/candidate/resume-builder.component').then(m => m.ResumeBuilderComponent), title: 'Resume builder · 55 TalentPool' },
+      { path: 'resume/:requirementId', loadComponent: () => import('./features/candidate/resume-builder.component').then(m => m.ResumeBuilderComponent), title: 'Tailored resume · 55 TalentPool' },
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
     ],
   },
@@ -36,6 +38,7 @@ export const routes: Routes = [
     canActivate: [roleGuard()],
     children: [
       { path: 'portfolio/:id', loadComponent: () => import('./features/print/portfolio-print.component').then(m => m.PortfolioPrintComponent), title: 'Portfolio · 55 TalentPool' },
+      { path: 'resume/:key', loadComponent: () => import('./features/print/resume-print.component').then(m => m.ResumePrintComponent), title: 'Resume · 55 TalentPool' },
       { path: 'pool', canActivate: [roleGuard('sales')], loadComponent: () => import('./features/print/pool-print.component').then(m => m.PoolPrintComponent), title: 'Talent pool · 55 TalentPool' },
     ],
   },
