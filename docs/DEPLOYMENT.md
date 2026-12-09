@@ -66,8 +66,8 @@ Free Render services sleep after 15 minutes idle; the first request then takes u
 
 1. Open the Vercel URL → sign in as **Sagar J.** (demo) → Dashboard shows KPIs and charts.
 2. Requirements → post one (e.g. must have `Angular, .NET Core`) → you land on Ranked profiles; the top 3 are marked Notified.
-3. Switch the header to **Candidate** (signs in as Ankit) → the bell shows the new match → Opportunities shows "Hey Ankit, you might want to check this".
-4. Back to Sales → Shortlist and invites → change the time → **Reschedule and notify** → Ankit's Interviews page updates with "Rescheduled, was …".
+3. Switch the header to **Candidate** (signs in as Vivaan) → the bell shows the new match → Opportunities shows "Hey Vivaan, you might want to check this".
+4. Back to Sales → Shortlist and invites → change the time → **Reschedule and notify** → Vivaan's Interviews page updates with "Rescheduled, was …".
 5. Create a real account on the sign-in page → it appears in the Talent pool.
 
 ## Going to production

@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger UI at `/swagger` when `Swagger:Enabled` is true. JSON is camelCase. Errors are `{ "error": "…" }` or a validation problem `{ "errors": { "field": ["…"] } }`.
 
-**Auth.** Send `Authorization: Bearer <Supabase access token>`. In demo mode you can send `X-Demo-Email: ankit.sharma@demo.55` instead. SignalR uses `?access_token=` or `?demo_email=`.
+**Auth.** Send `Authorization: Bearer <Supabase access token>`. In demo mode you can send `X-Demo-Email: vivaan.sharma@demo.55` instead. SignalR uses `?access_token=` or `?demo_email=`.
 
 ## Public
 

@@ -38,7 +38,7 @@ insert into profiles (email, full_name, role, title, years_experience, location,
   ('sagar.j@demo.55',     'Sagar J.',      'sales',     'Sales Lead',            9,  'Gurugram', null, null, 0, '#FFEDA9'),
   ('neha.r@demo.55',      'Neha R.',       'sales',     'Account Manager',       6,  'Stockholm', null, null, 0, '#E3FFF0'),
   ('ritu.m@demo.55',      'Ritu Malhotra', 'admin',     'Resource Manager',      11, 'Gurugram', null, null, 0, '#F1EBFF'),
-  ('ankit.sharma@demo.55','Ankit Sharma',  'candidate', '.NET Lead',             8,  'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF'),
+  ('vivaan.sharma@demo.55','Vivaan Sharma',  'candidate', '.NET Lead',             8,  'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF'),
   ('karan.singh@demo.55', 'Karan Singh',   'candidate', 'Full-Stack Developer',  4,  'Gurugram', 'HR portal revamp', 'Developer', 16, '#E3FFF0'),
   ('sneha.kapoor@demo.55','Sneha Kapoor',  'candidate', 'Angular Developer',     5,  'Pune', null, null, 0, '#FFEDA9'),
   ('rahul.verma@demo.55', 'Rahul Verma',   'candidate', 'Senior .NET Engineer',  10, 'Gurugram', 'Fintech API platform', 'Senior engineer', 32, '#D4DBFF'),
@@ -53,7 +53,7 @@ insert into profiles (email, full_name, role, title, years_experience, location,
   ('fatima.ali@demo.55',  'Fatima Ali',    'candidate', 'Data Analyst',          4,  'Dubai', 'Ops reporting', 'Analyst', 24, '#D4DBFF'),
   ('nikhil.jain@demo.55', 'Nikhil Jain',   'candidate', 'Mobile Developer',      6,  'Gurugram', 'Field app', 'Flutter lead', 12, '#E3FFF0');
 
-select demo_add_skills('ankit.sharma@demo.55', array['angular','dotnet-core','sql-server','azure','csharp','web-api','ef-core'], array['react','kubernetes']);
+select demo_add_skills('vivaan.sharma@demo.55', array['angular','dotnet-core','sql-server','azure','csharp','web-api','ef-core'], array['react','kubernetes']);
 select demo_add_skills('karan.singh@demo.55',  array['angular','dotnet-core','sql-server','typescript'], array['azure']);
 select demo_add_skills('sneha.kapoor@demo.55', array['angular','typescript','rxjs','ngrx','sql-server','html-css'], array['dotnet-core']);
 select demo_add_skills('rahul.verma@demo.55',  array['dotnet-core','csharp','sql-server','azure','azure-devops','microservices'], array['angular']);
@@ -149,7 +149,7 @@ end $$;
 -- current pipeline on the .NET + Angular requirement
 insert into shortlists (requirement_id, profile_id, added_by, stage)
 select '11111111-0000-0000-0000-000000000001', id, (select id from profiles where email = 'sagar.j@demo.55'), 'interview'
-from profiles where email in ('ankit.sharma@demo.55', 'karan.singh@demo.55');
+from profiles where email in ('vivaan.sharma@demo.55', 'karan.singh@demo.55');
 
 insert into interviews (id, requirement_id, mode, title, starts_at, created_by)
 values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'group',
@@ -157,9 +157,9 @@ values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-0000000
         (select id from profiles where email = 'sagar.j@demo.55'));
 insert into interview_participants (interview_id, profile_id, rsvp, rsvp_at)
 select '22222222-0000-0000-0000-000000000001', id,
-       case when email = 'ankit.sharma@demo.55' then 'accepted' else 'pending' end,
-       case when email = 'ankit.sharma@demo.55' then now() - interval '40 minutes' end
-from profiles where email in ('ankit.sharma@demo.55', 'karan.singh@demo.55');
+       case when email = 'vivaan.sharma@demo.55' then 'accepted' else 'pending' end,
+       case when email = 'vivaan.sharma@demo.55' then now() - interval '40 minutes' end
+from profiles where email in ('vivaan.sharma@demo.55', 'karan.singh@demo.55');
 
 -- React role: a one-to-one round held 2 days ago, still waiting for feedback
 insert into shortlists (requirement_id, profile_id, added_by, stage, created_at, stage_changed_at)
@@ -177,10 +177,10 @@ from profiles where email in ('priya.nair@demo.55', 'aisha.khan@demo.55');
 update profiles set project_end_date = (now() + interval '12 days')::date where email = 'rahul.verma@demo.55';
 update profiles set project_end_date = (now() + interval '45 days')::date where email = 'meera.iyer@demo.55';
 update profiles set project_end_date = (now() + interval '9 days')::date  where email = 'dev.patel@demo.55';
-update profiles set project_end_date = (now() + interval '75 days')::date where email = 'ankit.sharma@demo.55';
+update profiles set project_end_date = (now() + interval '75 days')::date where email = 'vivaan.sharma@demo.55';
 update profiles p set available_since = now() - make_interval(days => d.days)
 from (values ('sneha.kapoor@demo.55', 23), ('aisha.khan@demo.55', 41), ('rohan.das@demo.55', 17), ('priya.nair@demo.55', 6),
-             ('karan.singh@demo.55', 11), ('ankit.sharma@demo.55', 4), ('nikhil.jain@demo.55', 9), ('lakshmi.r@demo.55', 14),
+             ('karan.singh@demo.55', 11), ('vivaan.sharma@demo.55', 4), ('nikhil.jain@demo.55', 9), ('lakshmi.r@demo.55', 14),
              ('arjun.mehta@demo.55', 8), ('vikram.rao@demo.55', 3), ('fatima.ali@demo.55', 12), ('dev.patel@demo.55', 2)) as d(email, days)
 where p.email = d.email;
 

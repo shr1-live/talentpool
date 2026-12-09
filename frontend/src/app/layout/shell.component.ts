@@ -237,7 +237,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   async switchView(area: 'candidate' | 'sales') {
     if (this.auth.role() === 'admin') { await this.router.navigateByUrl(this.auth.homeFor(area)); return; }
     if ((area === 'candidate') === this.isCandidateArea()) return;
-    const demo = area === 'candidate' ? 'ankit.sharma@demo.55' : 'sagar.j@demo.55';
+    const demo = area === 'candidate' ? 'vivaan.sharma@demo.55' : 'sagar.j@demo.55';
     try {
       await this.auth.signInDemo(demo);
       await this.rt.start();

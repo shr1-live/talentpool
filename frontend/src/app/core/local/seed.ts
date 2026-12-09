@@ -146,7 +146,7 @@ const PEOPLE: [string, string, DbProfile['role'], string, number, string, string
   ['sagar.j@demo.55', 'Sagar J.', 'sales', 'Sales Lead', 9, 'Gurugram', null, null, 0, '#FFEDA9', [], []],
   ['neha.r@demo.55', 'Neha R.', 'sales', 'Account Manager', 6, 'Stockholm', null, null, 0, '#E3FFF0', [], []],
   ['ritu.m@demo.55', 'Ritu Malhotra', 'admin', 'Resource Manager', 11, 'Gurugram', null, null, 0, '#F1EBFF', [], []],
-  ['ankit.sharma@demo.55', 'Ankit Sharma', 'candidate', '.NET Lead', 8, 'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
+  ['vivaan.sharma@demo.55', 'Vivaan Sharma', 'candidate', '.NET Lead', 8, 'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
     ['angular', 'dotnet-core', 'sql-server', 'azure', 'csharp', 'web-api', 'ef-core'], ['react', 'kubernetes']],
   ['karan.singh@demo.55', 'Karan Singh', 'candidate', 'Full-Stack Developer', 4, 'Gurugram', 'HR portal revamp', 'Developer', 16, '#E3FFF0',
     ['angular', 'dotnet-core', 'sql-server', 'typescript'], ['azure']],
@@ -290,17 +290,17 @@ export function createSeed(now = new Date()): Db {
   }
 
   // Current pipeline on the .NET + Angular requirement: shortlist and an upcoming group interview.
-  const ankit = byEmail('ankit.sharma@demo.55');
+  const vivaan = byEmail('vivaan.sharma@demo.55');
   const karan = byEmail('karan.singh@demo.55');
   const upcoming = new Date(dayStart.getTime() + (3 * 24 + 5.5) * 3_600_000).toISOString();
   const fresh = (profileId: string, rsvp: DbParticipant['rsvp'], rsvpAt: string | null): DbParticipant => ({
     profileId, attendance: 'pending', outcome: 'pending', rsvp, rsvpReason: null, rsvpAt, techRating: null, commRating: null, outcomeReason: null, feedbackAt: null,
   });
-  [ankit, karan].forEach((p, i) => shortlists.push({ requirementId: dotnetLead.id, profileId: p.id, addedBy: sagar.id, createdAt: at(0, -1, i), stage: 'interview', stageChangedAt: at(0, -1) }));
+  [vivaan, karan].forEach((p, i) => shortlists.push({ requirementId: dotnetLead.id, profileId: p.id, addedBy: sagar.id, createdAt: at(0, -1, i), stage: 'interview', stageChangedAt: at(0, -1) }));
   interviews.push({
     id: newId(), requirementId: dotnetLead.id, mode: 'group', title: `${dotnetLead.title}: technical round`, startsAt: upcoming,
     durationMinutes: 60, status: 'scheduled', previousStartsAt: null, meetingUrl: null, createdBy: sagar.id, createdAt: at(0, -1),
-    participants: [fresh(ankit.id, 'accepted', at(0, 0, -40)), fresh(karan.id, 'pending', null)],
+    participants: [fresh(vivaan.id, 'accepted', at(0, 0, -40)), fresh(karan.id, 'pending', null)],
     round: 1, reminded24hAt: null, reminded1hAt: null, icalSequence: 0,
   });
 
@@ -317,10 +317,10 @@ export function createSeed(now = new Date()): Db {
   });
 
   // Availability: project end dates and how long people have had free hours.
-  const ends: [string, number][] = [['rahul.verma@demo.55', 12], ['meera.iyer@demo.55', 45], ['dev.patel@demo.55', 9], ['ankit.sharma@demo.55', 75]];
+  const ends: [string, number][] = [['rahul.verma@demo.55', 12], ['meera.iyer@demo.55', 45], ['dev.patel@demo.55', 9], ['vivaan.sharma@demo.55', 75]];
   for (const [email, days] of ends) byEmail(email).projectEndDate = dateOnly(days);
   const since: [string, number][] = [['sneha.kapoor@demo.55', 23], ['aisha.khan@demo.55', 41], ['rohan.das@demo.55', 17], ['priya.nair@demo.55', 6],
-    ['karan.singh@demo.55', 11], ['ankit.sharma@demo.55', 4], ['nikhil.jain@demo.55', 9], ['lakshmi.r@demo.55', 14], ['arjun.mehta@demo.55', 8],
+    ['karan.singh@demo.55', 11], ['vivaan.sharma@demo.55', 4], ['nikhil.jain@demo.55', 9], ['lakshmi.r@demo.55', 14], ['arjun.mehta@demo.55', 8],
     ['vikram.rao@demo.55', 3], ['fatima.ali@demo.55', 12], ['dev.patel@demo.55', 2]];
   for (const [email, days] of since) byEmail(email).availableSince = at(-days);
 
