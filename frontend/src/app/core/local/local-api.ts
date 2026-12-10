@@ -11,7 +11,8 @@ import {
 } from '../models';
 import { buildCsv, buildIcs, overlaps } from './formats';
 import { NO_MATCH, adminRoutes, isFail, portfolio, report, sinceFor } from './local-extra';
-import { resumeMeRoutes, resumeSalesRoutes } from './local-resume';
+import { findResume, resumeMeRoutes, resumeSalesRoutes, resumeTarget } from './local-resume';
+import { coverage, normaliseResume } from '../../features/candidate/resume-tools';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
 import {
   DB_VERSION, Db, DbInterview, DbNotification, DbParticipant, DbProfile, DbRequirement, NotificationType, Stage, createSeed, ensureTestAccounts, migrateDb, newId,
@@ -451,6 +452,7 @@ function salesRoutes(db: Db, req: HttpRequest<unknown>, path: string, self: DbPr
         score: scores.get(p.id) ?? null, freeHours: freeHours(p), rsvp: last?.x.rsvp ?? null, lastOutcome: last?.x.outcome ?? null,
         round: last?.i.round ?? null, techRating: last?.x.techRating ?? null, commRating: last?.x.commRating ?? null,
         hasResume: db.resumes.some(x => x.profileId === p.id && x.requirementId === r.id),
+        resumeScore: (() => { const x = findResume(db, p.id, r.id); const t = x && resumeTarget(db, r.id); return x && t ? coverage(normaliseResume(x.data), t).score : null; })(),
       };
     });
   }
@@ -782,7 +784,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
 
   if (path === '/api/me/portfolio' && m === 'GET') return portfolio(db, self.id, false, { profileDto, noShowsOf });
 
-  if (path.startsWith('/api/me/resumes')) {
+  if (path.startsWith('/api/me/resumes') || path === '/api/resume-ai/status') {
     const result = resumeMeRoutes(db, req, path, self, { save, emit, send });
     if (result !== NO_MATCH) return result;
   }

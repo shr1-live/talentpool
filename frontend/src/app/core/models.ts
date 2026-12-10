@@ -88,6 +88,8 @@ export interface PipelineEntry {
   freeHours: number; rsvp: Rsvp | null; lastOutcome: Outcome | null; round: number | null; techRating: number | null; commRating: number | null;
   /** The candidate saved a resume tailored to this requirement. */
   hasResume: boolean;
+  /** Keyword coverage of the saved tailored resume, 0–100, or null. */
+  resumeScore?: number | null;
 }
 export interface Allocation { id: string; project: string; hoursPerWeek: number; startDate: string; endDate: string | null; createdAt: string; }
 
@@ -172,5 +174,6 @@ export interface ResumeKeyword { term: string; kind: KeywordKind; aliases: strin
 export interface ResumeTarget { requirementId: string; title: string; client: string | null; description: string; keywords: ResumeKeyword[]; }
 export interface ResumePerson { profileId: string; fullName: string; email: string; location: string | null; title: string | null; yearsExperience: number; skills: string[]; }
 /** A saved resume (master or tailored). `resume` is null when nothing is saved yet: the builder drafts one. */
-export interface ResumeDoc { resume: ResumeData | null; updatedAt: string | null; target: ResumeTarget | null; person: ResumePerson; master: ResumeData | null; }
+export interface ResumeDoc { resume: ResumeData | null; updatedAt: string | null; /** Name of the Sales person who last saved it, when it wasn't the candidate. */ editedBy?: string | null; target: ResumeTarget | null; person: ResumePerson; master: ResumeData | null; }
 export interface ResumeListItem { requirementId: string | null; title: string; client: string | null; updatedAt: string; }
+export interface ResumeAiReview { score: number; strengths: string[]; gaps: string[]; suggestions: string[]; }

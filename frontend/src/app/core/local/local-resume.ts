@@ -43,16 +43,17 @@ function person(db: Db, p: DbProfile): ResumePerson {
   return { profileId: p.id, fullName: p.fullName, email: p.email, location: p.location, title: p.title, yearsExperience: p.yearsExperience, skills: p.has.map(id => catalog.name(id)) };
 }
 
-const find = (db: Db, profileId: string, requirementId: string | null) =>
+export const findResume = (db: Db, profileId: string, requirementId: string | null) =>
   db.resumes.find(x => x.profileId === profileId && x.requirementId === requirementId);
 
 function doc(db: Db, p: DbProfile, requirementId: string | null): ResumeDoc {
-  const row = find(db, p.id, requirementId);
+  const row = findResume(db, p.id, requirementId);
   return {
     resume: row?.data ?? null, updatedAt: row?.updatedAt ?? null,
+    editedBy: row?.updatedBy ? db.profiles.find(x => x.id === row.updatedBy)?.fullName ?? null : null,
     target: requirementId ? resumeTarget(db, requirementId) : null,
     person: person(db, p),
-    master: requirementId ? find(db, p.id, null)?.data ?? null : null,
+    master: requirementId ? findResume(db, p.id, null)?.data ?? null : null,
   };
 }
 
@@ -71,6 +72,9 @@ export function resumeMeRoutes(db: Db, req: HttpRequest<unknown>, path: string, 
   const m = req.method;
   let seg: RegExpMatchArray | null;
 
+  // Browser-only mode has no AI key, so AI help is off and the rule-based check is used.
+  if (path === '/api/resume-ai/status' && m === 'GET') return { enabled: false };
+
   if (path === '/api/me/resumes' && m === 'GET') {
     return db.resumes.filter(x => x.profileId === self.id)
       .sort((a, b) => (a.requirementId === null ? -1 : b.requirementId === null ? 1 : b.updatedAt.localeCompare(a.updatedAt)))
@@ -87,9 +91,9 @@ export function resumeMeRoutes(db: Db, req: HttpRequest<unknown>, path: string, 
     if (m === 'PUT') {
       const data = validate(((req.body ?? {}) as { data?: unknown }).data);
       const at = new Date().toISOString();
-      const row = find(db, self.id, requirementId);
-      if (row) { row.data = data; row.updatedAt = at; }
-      else db.resumes.push({ profileId: self.id, requirementId, data, createdAt: at, updatedAt: at } satisfies DbResume);
+      const row = findResume(db, self.id, requirementId);
+      if (row) { row.data = data; row.updatedAt = at; row.updatedBy = null; }
+      else db.resumes.push({ profileId: self.id, requirementId, data, createdAt: at, updatedAt: at, updatedBy: null } satisfies DbResume);
       deps.save(db);
       deps.emit({ kind: 'changed', profileIds: 'all', topic: 'resumes' });
       return { updatedAt: at };
@@ -109,12 +113,24 @@ export function resumeSalesRoutes(db: Db, req: HttpRequest<unknown>, path: strin
   const m = req.method;
   let seg: RegExpMatchArray | null;
 
-  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/resumes\/([^/]+)$/)) && m === 'GET') {
+  if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/resumes\/([^/]+)$/))) {
     const p = db.profiles.find(x => x.id === seg![2]);
-    if (!p || !db.requirements.some(r => r.id === seg![1])) throw failWith(404, 'Not found.');
-    const d = doc(db, p, seg[1]);
-    if (!d.resume) throw failWith(404, `${p.fullName} hasn't saved a resume for this role yet.`);
-    return d;
+    const r = db.requirements.find(x => x.id === seg![1]);
+    if (!p || !r) throw failWith(404, 'Not found.');
+    // GET returns resume null when nothing is saved: the builder drafts one from their master resume or profile.
+    if (m === 'GET') return doc(db, p, r.id);
+    if (m === 'PUT') {
+      const data = validate(((req.body ?? {}) as { data?: unknown }).data);
+      const at = new Date().toISOString();
+      const row = findResume(db, p.id, r.id);
+      if (row) { row.data = data; row.updatedAt = at; row.updatedBy = self.id; }
+      else db.resumes.push({ profileId: p.id, requirementId: r.id, data, createdAt: at, updatedAt: at, updatedBy: self.id });
+      deps.send(db, [p.id], 'system', `Resume prepared for ${r.title}`,
+        `${self.fullName} prepared a resume for this role from your profile. Open Resume to check it and change anything that isn't right.`, r.id, null, self);
+      deps.save(db);
+      deps.emit({ kind: 'changed', profileIds: 'all', topic: 'resumes' });
+      return { updatedAt: at };
+    }
   }
 
   if ((seg = path.match(/^\/api\/requirements\/([^/]+)\/resume-request$/)) && m === 'POST') {

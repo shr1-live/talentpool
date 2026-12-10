@@ -101,10 +101,11 @@ import { SalesState } from './sales-state.service';
                     <div class="strong">{{ p.name }}</div>
                     <div class="tiny">{{ label(p.stage) }}@if (p.stage === 'interview' && p.rsvp) { · {{ label(p.rsvp) }}}@if (p.round) { · round {{ p.round }}} · {{ p.freeHours }} h free</div>
                   </div>
-                  @if (p.hasResume) {
-                    <a class="btn btn--ghost btn--sm" [routerLink]="['/print/resume', state.selected()!.id]" [queryParams]="{ profile: p.profileId }" [attr.aria-label]="'Tailored resume for ' + p.name"><tp-icon name="file" [size]="14" />Resume</a>
-                  } @else if (p.stage === 'shortlisted' || p.stage === 'interview') {
-                    <button type="button" class="btn btn--plain btn--sm" (click)="askResume(p)" [title]="'Ask ' + p.name + ' for a resume tailored to this role'">Ask for resume</button>
+                  <a class="btn btn--ghost btn--sm" [routerLink]="['/sales/resume', state.selected()!.id, p.profileId]" [attr.aria-label]="(p.hasResume ? 'Resume for ' : 'Build resume for ') + p.name"
+                    [title]="p.hasResume ? 'Open and edit the tailored resume' : 'Build a resume for this role from their profile'">
+                    <tp-icon name="file" [size]="14" />{{ p.hasResume ? 'Resume' : 'Build resume' }}@if (p.resumeScore != null) {<span class="num tiny"> {{ p.resumeScore }}%</span>}</a>
+                  @if (!p.hasResume && (p.stage === 'shortlisted' || p.stage === 'interview')) {
+                    <button type="button" class="btn btn--plain btn--sm" (click)="askResume(p)" [title]="'Ask ' + p.name + ' for a resume tailored to this role'">Ask</button>
                   }
                   @if (p.stage === 'selected') {
                     <button type="button" class="btn btn--primary btn--sm" (click)="openAllocate(p)">Allocate</button>

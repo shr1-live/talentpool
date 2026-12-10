@@ -540,6 +540,13 @@ alter table resumes enable row level security;
 
 set search_path = talentpool, public;
 
+-- =============================================================== migrations/0006_resume_updated_by.sql
+-- Sales can build a candidate's tailored resume; remember who last saved it. Safe to run more than once.
+set search_path = talentpool, public;
+alter table resumes add column if not exists updated_by uuid references profiles(id) on delete set null;
+
+set search_path = talentpool, public;
+
 -- =============================================================== seed/demo_seed.sql
 -- Demo data for 55 TalentPool. Safe to re-run: it clears demo rows first.
 -- Run after the migrations. Real sign-ups are kept (they have user_id set).

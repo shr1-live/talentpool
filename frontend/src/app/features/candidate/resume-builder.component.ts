@@ -5,7 +5,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ApiService } from '../../core/api.service';
 import { ago } from '../../core/format';
-import { Opportunity, ResumeData, ResumeDoc, ResumeKeyword, ResumeListItem, ResumeRole } from '../../core/models';
+import { Opportunity, ResumeAiReview, ResumeData, ResumeDoc, ResumeKeyword, ResumeListItem, ResumeRole } from '../../core/models';
 import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, saveBlob } from '../../shared/ui';
 import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile } from './resume-tools';
@@ -22,14 +22,15 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
   template: `
     <div class="page">
       @if (doc(); as doc) {
-        <tp-page-header [title]="doc.target ? 'Resume for ' + doc.target.title : 'Resume builder'"
-          [subtitle]="doc.target ? (doc.target.client ?? 'Client') + ' · tailored from your master resume' : 'Your master resume. Tailor a copy for each role you go for.'">
-          @if (doc.target) {<a class="btn btn--ghost" routerLink="/candidate/resume"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Master resume</a>}
+        <tp-page-header [title]="sales() ? doc.person.fullName + ' · resume' : doc.target ? 'Resume for ' + doc.target.title : 'Resume builder'"
+          [subtitle]="sales() ? 'For ' + doc.target?.title + ' · ' + (doc.target?.client ?? 'Client') + (doc.editedBy ? ' · last edited by ' + doc.editedBy : '') : doc.target ? (doc.target.client ?? 'Client') + ' · tailored from your master resume' + (doc.editedBy ? ' · edited by ' + doc.editedBy : '') : 'Your master resume. Tailor a copy for each role you go for.'">
+          @if (sales()) {<a class="btn btn--ghost" routerLink="/sales/invites"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Interviews</a>}
+          @else if (doc.target) {<a class="btn btn--ghost" routerLink="/candidate/resume"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Master resume</a>}
         </tp-page-header>
 
         @if (!doc.resume) {
           <p class="notice"><tp-icon name="sparkle" [size]="16" />
-            <span>{{ doc.target ? 'This is a first draft built from your master resume for this role. Check it, then save.' : 'This draft comes from your profile. Add your roles and achievements, then save. Every tailored copy starts from here.' }}</span></p>
+            <span>{{ sales() ? 'First draft built from ' + doc.person.fullName + "'s " + (doc.master ? 'master resume' : 'profile') + ' for this role. Edit it, then save: they are told and can see it.' : doc.target ? 'This is a first draft built from your master resume for this role. Check it, then save.' : 'This draft comes from your profile. Add your roles and achievements, then save. Every tailored copy starts from here.' }}</span></p>
         }
 
         <div class="rb">
@@ -42,11 +43,15 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
               </div>
               <label class="field">Links <span class="field__hint">(LinkedIn, GitHub, portfolio; comma separated)</span>
                 <input class="input" [ngModel]="d.links.join(', ')" (ngModelChange)="d.links = split($event); touch()" name="links"></label>
-              <p class="tiny" style="margin:0">Name, email and location come from your profile: {{ doc.person.fullName }} · {{ doc.person.email }}@if (doc.person.location) { · {{ doc.person.location }}}</p>
+              <p class="tiny" style="margin:0">Name, email and location come from {{ sales() ? 'their' : 'your' }} profile: {{ doc.person.fullName }} · {{ doc.person.email }}@if (doc.person.location) { · {{ doc.person.location }}}</p>
             </section>
 
             <section class="card">
-              <div class="card__head"><h2 class="h2">Summary</h2><span class="tiny num">{{ words(d.summary) }} words</span></div>
+              <div class="card__head"><h2 class="h2">Summary</h2>
+                <div class="row" style="gap: 8px">
+                  @if (ai() && doc.target) {<button type="button" class="btn btn--plain btn--sm" [disabled]="aiBusy() !== null" (click)="aiSummary()"><tp-icon name="sparkle" [size]="14" />{{ aiBusy() === 'summary' ? 'Writing…' : 'Write with AI' }}</button>}
+                  <span class="tiny num">{{ words(d.summary) }} words</span>
+                </div></div>
               <textarea class="textarea" rows="4" [(ngModel)]="d.summary" (ngModelChange)="touch()" name="summary"
                 placeholder="Two or three sentences: what you do, for how long, and what you're best at."></textarea>
               <p class="tiny" style="margin:0">40 to 80 words reads best. Lead with the skills the role asks for.</p>
@@ -90,6 +95,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                         <span class="bul" aria-hidden="true">•</span>
                         <textarea class="textarea textarea--line" rows="2" [ngModel]="b" (ngModelChange)="r.bullets[j] = $event; touch()" [name]="'rb' + i + '_' + j"
                           [attr.aria-label]="'Bullet ' + (j + 1) + ' for ' + (r.title || 'this role')"></textarea>
+                        @if (ai() && doc.target) {<button type="button" class="icon-btn icon-btn--sm" [disabled]="aiBusy() !== null || !b.trim()" (click)="aiBullet(r.bullets, j)" title="Improve with AI" aria-label="Improve this bullet with AI"><tp-icon [name]="aiBusy() === 'b' + i + '_' + j ? 'clock' : 'sparkle'" [size]="14" /></button>}
                         <button type="button" class="icon-btn icon-btn--sm" (click)="r.bullets.splice(j, 1); touch()" aria-label="Remove bullet"><tp-icon name="x" [size]="14" /></button>
                       </div>
                     }
@@ -164,7 +170,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
               <section class="card">
                 <div class="row" style="gap: 16px; align-items: center">
                   <tp-ring [value]="cov().score" [size]="84" caption="keywords" />
-                  <div class="small">{{ cov().covered.length }} of {{ t.keywords.length }} keywords from the requirement and job description are on your resume.</div>
+                  <div class="small">{{ cov().covered.length }} of {{ t.keywords.length }} keywords from the requirement and job description are on {{ sales() ? 'this' : 'your' }} resume.</div>
                 </div>
                 @if (missingSkills().length) {
                   <h3 class="h3">Missing skills</h3>
@@ -175,8 +181,9 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                         @if (onProfile(k); as own) {
                           <button type="button" class="btn btn--plain btn--sm" (click)="addSkill(own)">Add</button>
                         } @else {
-                          <span class="tiny">Not on your profile. Add only if you've used it.</span>
-                          <button type="button" class="btn btn--plain btn--sm" (click)="addSkill(k.term)">I've used it</button>
+                          @if (sales()) {<span class="tiny">Not on their profile. Check with them before adding.</span>}
+                          @else {<span class="tiny">Not on your profile. Add only if you've used it.</span>
+                          <button type="button" class="btn btn--plain btn--sm" (click)="addSkill(k.term)">I've used it</button>}
                         }
                       </li>
                     }
@@ -189,6 +196,18 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                 @if (cov().covered.length) {
                   <h3 class="h3">Covered</h3>
                   <div class="chips">@for (k of cov().covered; track k.term) {<span class="chip chip--good"><tp-icon name="check" [size]="12" />{{ k.term }}</span>}</div>
+                }
+                @if (ai()) {
+                  <div class="aibox">
+                    <div class="row row--between"><h3 class="h3" style="margin:0">AI review</h3>
+                      <button type="button" class="btn btn--secondary btn--sm" [disabled]="aiBusy() !== null" (click)="aiReview()"><tp-icon name="sparkle" [size]="14" />{{ aiBusy() === 'review' ? 'Reading…' : review() ? 'Run again' : 'Review fit' }}</button></div>
+                    @if (review(); as rv) {
+                      <p class="small" style="margin:0"><b class="num">{{ rv.score }}%</b> fit, counting related experience worded differently.</p>
+                      @if (rv.strengths.length) {<div class="tiny strong">Strengths</div><ul class="ai">@for (x of rv.strengths; track $index) {<li>{{ x }}</li>}</ul>}
+                      @if (rv.gaps.length) {<div class="tiny strong">Gaps</div><ul class="ai">@for (x of rv.gaps; track $index) {<li>{{ x }}</li>}</ul>}
+                      @if (rv.suggestions.length) {<div class="tiny strong">Suggested edits, if true</div><ul class="ai">@for (x of rv.suggestions; track $index) {<li>{{ x }}</li>}</ul>}
+                    } @else {<p class="tiny" style="margin:0">Reads the resume and job description together, including experience described in other words.</p>}
+                  </div>
                 }
                 <details class="jd"><summary>Job description</summary><p>{{ t.description }}</p></details>
               </section>
@@ -246,6 +265,9 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
     .jd summary { cursor: pointer; font: 500 13px var(--font-ui); color: var(--link); }
     .jd p { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
     .btn--block { width: 100%; }
+    .aibox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-control); background: var(--tint); }
+    .ai { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink); }
+    .ai li { margin: 2px 0; }
     @media (max-width: 980px) { .rb { grid-template-columns: 1fr; } .side { position: static; order: -1; } }
   `],
 })
@@ -266,6 +288,13 @@ export class ResumeBuilderComponent implements OnInit {
   d: ResumeData = normaliseResume(null);
   newSkill = '';
   private requirementId: string | null = null;
+  /** Set when Sales builds the resume for a candidate (/sales/resume/:requirementId/:profileId). */
+  private profileId: string | null = null;
+  readonly sales = signal(false);
+  /** AI help shows only when the backend has an AI key; otherwise the rule-based check is all there is. */
+  readonly ai = signal(false);
+  readonly aiBusy = signal<string | null>(null);
+  readonly review = signal<ResumeAiReview | null>(null);
 
   readonly key = computed(() => this.doc()?.target?.requirementId ?? 'master');
   readonly cov = computed(() => { this.rev(); return coverage(this.d, this.doc()?.target ?? null); });
@@ -274,8 +303,11 @@ export class ResumeBuilderComponent implements OnInit {
   readonly others = computed(() => this.saved().filter(r => r.requirementId && !this.roles().some(o => o.requirementId === r.requirementId)));
 
   ngOnInit() {
+    this.api.aiStatus().subscribe({ next: s => this.ai.set(s.enabled), error: () => this.ai.set(false) });
     this.route.paramMap.subscribe(pm => {
       this.requirementId = pm.get('requirementId');
+      this.profileId = pm.get('profileId');
+      this.sales.set(!!this.profileId);
       this.load();
     });
   }
@@ -283,7 +315,8 @@ export class ResumeBuilderComponent implements OnInit {
   load() {
     this.doc.set(null); this.failed.set(false); this.dirty.set(false);
     const id = this.requirementId;
-    this.api.myResume(id).subscribe({
+    const call = this.profileId && id ? this.api.candidateResume(id, this.profileId) : this.api.myResume(id);
+    call.subscribe({
       next: doc => {
         const master = normaliseResume(doc.master ?? null);
         if (doc.resume) this.d = normaliseResume(doc.resume);
@@ -295,18 +328,44 @@ export class ResumeBuilderComponent implements OnInit {
       },
       error: e => { this.failed.set(true); this.ui.fail(this.ui.errorText(e)); },
     });
-    if (!id) {
+    if (!id && !this.profileId) {
       forkJoin({ o: this.api.opportunities().pipe(catchError(() => of({ matched: [], others: [] }))), r: this.api.myResumes().pipe(catchError(() => of([]))) })
         .subscribe(({ o, r }) => { this.roles.set(o.matched.slice(0, 6)); this.saved.set(r); });
     }
+  }
+
+  aiBullet(list: string[], j: number) {
+    const t = this.doc()!.target!;
+    const i = this.d.experience.findIndex(r => r.bullets === list);
+    this.aiBusy.set(`b${i}_${j}`);
+    this.api.aiText('bullet', t.requirementId, this.d, list[j]).subscribe({
+      next: r => { this.aiBusy.set(null); list[j] = r.text; this.touch(); this.ui.say('Bullet rewritten. Check the facts are still right.'); },
+      error: e => { this.aiBusy.set(null); this.ui.fail(this.ui.errorText(e)); },
+    });
+  }
+
+  aiSummary() {
+    this.aiBusy.set('summary');
+    this.api.aiText('summary', this.doc()!.target!.requirementId, this.d).subscribe({
+      next: r => { this.aiBusy.set(null); this.d.summary = r.text; this.touch(); this.ui.say('Summary written from the resume. Check it before saving.'); },
+      error: e => { this.aiBusy.set(null); this.ui.fail(this.ui.errorText(e)); },
+    });
+  }
+
+  aiReview() {
+    this.aiBusy.set('review');
+    this.api.aiReview(this.doc()!.target!.requirementId, this.d).subscribe({
+      next: r => { this.aiBusy.set(null); this.review.set(r); },
+      error: e => { this.aiBusy.set(null); this.ui.fail(this.ui.errorText(e)); },
+    });
   }
 
   touch() { this.dirty.set(true); this.rev.update(v => v + 1); }
 
   /** The PDF page reads the saved copy, so unsaved edits are saved first. */
   pdf() {
-    if (this.dirty() || !this.savedAt()) this.save(() => this.router.navigate(['/print/resume', this.key()]));
-    else this.router.navigate(['/print/resume', this.key()]);
+    const go = () => this.router.navigate(['/print/resume', this.key()], this.profileId ? { queryParams: { profile: this.profileId } } : {});
+    if (this.dirty() || !this.savedAt()) this.save(go); else go();
   }
 
   save(then?: () => void) {
@@ -319,11 +378,14 @@ export class ResumeBuilderComponent implements OnInit {
       projects: this.d.projects.filter(p => p.name.trim()).map(p => ({ ...p, bullets: p.bullets.map(b => b.trim()).filter(Boolean) })),
       education: this.d.education.filter(e => e.school.trim() || e.degree.trim()),
     };
-    this.api.saveResume(this.requirementId, clean).subscribe({
+    const call = this.profileId && this.requirementId
+      ? this.api.saveCandidateResume(this.requirementId, this.profileId, clean)
+      : this.api.saveResume(this.requirementId, clean);
+    call.subscribe({
       next: r => {
         this.busy.set(false); this.dirty.set(false); this.savedAt.set(r.updatedAt);
         if (then) then();
-        else this.ui.say(this.requirementId ? 'Saved. Sales can now see this version for the role.' : 'Master resume saved.');
+        else this.ui.say(this.sales() ? `Saved. ${this.doc()!.person.fullName} has been told.` : this.requirementId ? 'Saved. Sales can now see this version for the role.' : 'Master resume saved.');
       },
       error: e => { this.busy.set(false); this.ui.fail(this.ui.errorText(e)); },
     });

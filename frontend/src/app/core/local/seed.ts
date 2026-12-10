@@ -50,7 +50,7 @@ export interface DbNotification {
   id: string; profileId: string; type: NotificationType; title: string; body: string; requirementId: string | null;
   interviewId: string | null; senderId: string | null; readAt: string | null; createdAt: string;
 }
-export interface DbResume { profileId: string; requirementId: string | null; data: ResumeData; createdAt: string; updatedAt: string; }
+export interface DbResume { profileId: string; requirementId: string | null; data: ResumeData; createdAt: string; updatedAt: string; /** Sales person who last saved it; null when the candidate did. */ updatedBy?: string | null; }
 export interface Db {
   version: number;
   skills: CatalogSkill[];

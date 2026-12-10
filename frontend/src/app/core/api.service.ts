@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Activity, AdminClient, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
-  Profile, Report, Requirement, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
+  Profile, Report, Requirement, ResumeAiReview, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
 /** Typed wrapper over the .NET API. One method per endpoint; see docs/API.md. */
@@ -106,6 +106,16 @@ export class ApiService {
   deleteResume(requirementId: string): Observable<void> { return this.http.delete<void>(this.url(`/api/me/resumes/${requirementId}`)); }
   candidateResume(requirementId: string, profileId: string): Observable<ResumeDoc> {
     return this.http.get<ResumeDoc>(this.url(`/api/requirements/${requirementId}/resumes/${profileId}`));
+  }
+  saveCandidateResume(requirementId: string, profileId: string, data: ResumeData): Observable<{ updatedAt: string }> {
+    return this.http.put<{ updatedAt: string }>(this.url(`/api/requirements/${requirementId}/resumes/${profileId}`), { data });
+  }
+  aiStatus(): Observable<{ enabled: boolean }> { return this.http.get<{ enabled: boolean }>(this.url('/api/resume-ai/status')); }
+  aiText(kind: 'bullet' | 'summary', requirementId: string, resume: ResumeData, text?: string): Observable<{ text: string }> {
+    return this.http.post<{ text: string }>(this.url(`/api/resume-ai/${kind}`), { requirementId, resume, text });
+  }
+  aiReview(requirementId: string, resume: ResumeData): Observable<ResumeAiReview> {
+    return this.http.post<ResumeAiReview>(this.url('/api/resume-ai/review'), { requirementId, resume });
   }
   requestResume(requirementId: string, profileId: string): Observable<void> {
     return this.http.post<void>(this.url(`/api/requirements/${requirementId}/resume-request`), { profileId });

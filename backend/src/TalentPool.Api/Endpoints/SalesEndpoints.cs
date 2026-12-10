@@ -204,11 +204,18 @@ public static class SalesEndpoints
                 .Include(s => s.Profile!).ThenInclude(p => p.Skills).ThenInclude(s => s.Skill)
                 .OrderBy(s => s.CreatedAt).ToListAsync(ct)).Select(s => s.Profile!.ToPoolDto()).ToArray());
 
-        g.MapGet("/requirements/{id:guid}/pipeline", async (Guid id, AppDbContext db, CancellationToken ct) =>
+        g.MapGet("/requirements/{id:guid}/pipeline", async (Guid id, AppDbContext db, SkillCatalog catalog, CancellationToken ct) =>
         {
             var rows = await db.Shortlists.AsNoTracking().Where(s => s.RequirementId == id).Include(s => s.Profile).OrderBy(s => s.CreatedAt).ToListAsync(ct);
             var scores = await db.MatchScores.AsNoTracking().Where(m => m.RequirementId == id).ToDictionaryAsync(m => m.ProfileId, m => (int)m.Total, ct);
-            var withResume = (await db.Resumes.AsNoTracking().Where(r => r.RequirementId == id).Select(r => r.ProfileId).ToListAsync(ct)).ToHashSet();
+            var resumeRows = await db.Resumes.AsNoTracking().Where(r => r.RequirementId == id).Select(r => new { r.ProfileId, r.Data }).ToListAsync(ct);
+            var withResume = resumeRows.Select(r => r.ProfileId).ToHashSet();
+            var target = resumeRows.Count > 0 ? await ResumeEndpoints.TargetAsync(db, catalog, id, ct) : null;
+            var resumeScore = resumeRows.ToDictionary(r => r.ProfileId, r =>
+            {
+                using var j = System.Text.Json.JsonDocument.Parse(r.Data);
+                return target is null ? (int?)null : ResumeKeywords.Score(j.RootElement, target.Keywords);
+            });
             var parts = await db.InterviewParticipants.AsNoTracking()
                 .Where(p => p.Interview!.RequirementId == id && p.Interview.Status != InterviewStatuses.Cancelled)
                 .Select(p => new { p.ProfileId, p.Rsvp, p.Outcome, p.TechRating, p.CommRating, p.Interview!.Round, p.Interview.StartsAt })
@@ -218,7 +225,7 @@ public static class SalesEndpoints
                 var last = parts.Where(p => p.ProfileId == s.ProfileId).OrderByDescending(p => p.Round).ThenByDescending(p => p.StartsAt).FirstOrDefault();
                 return new PipelineEntryDto(s.ProfileId, s.Profile!.FullName, s.Profile.Title, s.Profile.AvatarHue, s.Stage, s.StageChangedAt,
                     scores.TryGetValue(s.ProfileId, out var sc) ? sc : null, s.Profile.FreeHours(),
-                    last?.Rsvp, last?.Outcome, last?.Round, last?.TechRating, last?.CommRating, withResume.Contains(s.ProfileId));
+                    last?.Rsvp, last?.Outcome, last?.Round, last?.TechRating, last?.CommRating, withResume.Contains(s.ProfileId), resumeScore.GetValueOrDefault(s.ProfileId));
             }).ToArray();
         });
 

@@ -54,7 +54,10 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | PUT | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | DELETE | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | GET | `/api/requirements/{id}/interviews` | | `InterviewDto[]` |
-| GET | `/api/requirements/{id}/resumes/{profileId}` | | `ResumeDocDto`; 404 until the candidate saves a copy for this role |
+| GET | `/api/requirements/{id}/resumes/{profileId}` | | `ResumeDocDto`; `resume` is null until someone saves a copy, so Sales can draft one |
+| PUT | `/api/requirements/{id}/resumes/{profileId}` | `{ data: ResumeData }` | `{ updatedAt }`; Sales builds or edits the tailored copy, the candidate is notified |
+| GET | `/api/resume-ai/status` | | `{ enabled }` (false unless `Ai:Provider` is set) |
+| POST | `/api/resume-ai/bullet` \| `/summary` \| `/review` | `{ requirementId, resume, text? }` | `{ text }` or `{ score, strengths, gaps, suggestions }`; 503 when AI is off |
 | POST | `/api/requirements/{id}/resume-request` | `{ profileId }` | 204; asks the candidate to tailor their resume |
 | GET | `/api/interviews/clashes` | `?profileIds=a,b&startsAt=&durationMinutes=&ignoreInterviewId=` | `ClashDto[]` |
 | GET | `/api/interviews/feedback-due` | | `FeedbackDueDto[]` past interviews without results |

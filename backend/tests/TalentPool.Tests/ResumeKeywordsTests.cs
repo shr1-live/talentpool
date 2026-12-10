@@ -23,3 +23,27 @@ public class ResumeKeywordsTests
         Assert.Empty(ResumeKeywords.PracticeTermsIn(""));
     }
 }
+
+public class ResumeScoreTests
+{
+    private static readonly TalentPool.Api.Contracts.ResumeKeywordDto[] Keys =
+    {
+        new("Java", "must", new[] { "java" }),
+        new("SQL Server", "nice", new[] { "sql server", "mssql" }),
+        new("Agile", "term", new[] { "agile", "scrum" }),
+    };
+
+    [Fact]
+    public void Javascript_does_not_count_as_java()
+    {
+        using var d = System.Text.Json.JsonDocument.Parse("""{"skills":["JavaScript"],"summary":"Worked in scrum teams."}""");
+        Assert.Equal(17, ResumeKeywords.Score(d.RootElement, Keys)); // only Agile (1 of 6)
+    }
+
+    [Fact]
+    public void Bullets_and_skills_count()
+    {
+        using var d = System.Text.Json.JsonDocument.Parse("""{"skills":["Java"],"experience":[{"bullets":["Tuned SQL Server queries"]}]}""");
+        Assert.Equal(83, ResumeKeywords.Score(d.RootElement, Keys));
+    }
+}

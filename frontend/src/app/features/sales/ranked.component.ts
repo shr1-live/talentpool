@@ -55,7 +55,8 @@ import { SalesState } from './sales-state.service';
                     </div>
                     <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}
                       @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
-                      <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a></div>
+                      <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a>
+                      <a class="link-sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]">Build resume</a></div>
                   </div>
                   <tp-ring [value]="m.total" [size]="60" />
                 </div>

@@ -45,6 +45,8 @@ JWT signing: new Supabase projects sign tokens with asymmetric keys, which the A
    - **SendGrid**: `Email__SmtpHost=smtp.sendgrid.net`, port 587, user `apikey`, password = your API key, `Email__From` a verified sender.
    Invites and reschedules carry an `.ics` file, so they land in Outlook calendars. For Teams alerts, add an **Incoming Webhook** (or a Workflows "post to channel when a webhook request is received") to the Sales channel and paste its URL into `Teams__WebhookUrl`.
 
+6. Optional, AI help in the resume builder. Set `Ai__Provider=anthropic` with `Ai__ApiKey` (Claude), or `Ai__Provider=azure` with `Ai__Endpoint`, `Ai__Deployment` and `Ai__ApiKey` (Azure OpenAI). Resume text and the job description are sent to that provider when someone presses an AI button. Without it the builder uses the rule-based keyword check only.
+
 Free Render services sleep after 15 minutes idle; the first request then takes up to about a minute. Upgrade to a paid instance for real use.
 
 ## 3. Vercel (the Angular app)

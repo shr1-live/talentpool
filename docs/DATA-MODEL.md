@@ -32,7 +32,7 @@ requirements 1─* activity_log
 | `interview_participants` | interview_id, profile_id, attendance (pending, appeared, no_show), outcome (pending, selected, rejected, on_hold, next_round), outcome_reason, tech_rating, comm_rating (1–5), feedback_by, feedback_at, rsvp (pending, accepted, declined, reschedule_requested), rsvp_reason, rsvp_at | Feeds every interview KPI. Ratings and reasons are internal |
 | `allocations` | profile_id, requirement_id, project, hours_per_week, start_date, end_date, created_by | Written when a selected person is allocated |
 | `availability_alerts` | requirement_id, profile_id, sent_at | At most one "now available" alert per person per requirement per week |
-| `resumes` | profile_id, requirement_id (null = master), data (jsonb: headline, summary, skills, experience, projects, education, certifications), updated_at | Resume builder. One master and one tailored copy per requirement per person |
+| `resumes` | profile_id, requirement_id (null = master), data (jsonb: headline, summary, skills, experience, projects, education, certifications), updated_by (Sales person, null when the candidate saved), updated_at | Resume builder. One master and one tailored copy per requirement per person |
 | `email_outbox` | to_email, subject, html, ics, status, attempts, last_error, sent_at | Queued email; the API's email worker sends it |
 | `notifications` | profile_id, type (match, note, invite, reschedule, interest, system, available, reminder, result, rsvp, nudge, closed), title, body, requirement_id, interview_id, sender_id, read_at | |
 | `activity_log` | actor_id, requirement_id, message | Shown on the invites page |

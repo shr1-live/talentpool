@@ -330,6 +330,8 @@ public class Resume
     public Requirement? Requirement { get; set; }
     /// <summary>The resume as JSON (headline, summary, skills, experience, projects, education, certifications).</summary>
     public string Data { get; set; } = "{}";
+    /// <summary>The Sales person who last saved it; null when the candidate did.</summary>
+    public Guid? UpdatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
