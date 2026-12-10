@@ -59,13 +59,15 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                 </div>
                 <ul class="notes">
                   @for (n of rt.notifications().slice(0, 12); track n.id) {
-                    <li class="note" [class.note--unread]="!n.read">
-                      <span class="note__icon"><tp-icon [name]="noteIcon(n)" [size]="16" /></span>
-                      <div class="note__body">
-                        <div class="note__title">{{ n.title }}</div>
-                        @if (n.body) {<div class="note__text">{{ n.body }}</div>}
-                        <div class="tiny">{{ ago(n.createdAt) }}@if (n.from) { · {{ n.from }}}</div>
-                      </div>
+                    <li>
+                      <button type="button" class="note" [class.note--unread]="!n.read" (click)="openNote(n)">
+                        <span class="note__icon"><tp-icon [name]="noteIcon(n)" [size]="16" /></span>
+                        <span class="note__body">
+                          <span class="note__title">{{ n.title }}</span>
+                          @if (n.body) {<span class="note__text">{{ n.body }}</span>}
+                          <span class="tiny">{{ ago(n.createdAt) }}@if (n.from) { · {{ n.from }}}</span>
+                        </span>
+                      </button>
                     </li>
                   } @empty {
                     <li class="pop__empty"><tp-icon name="bell" [size]="22" /><span>You're all caught up.</span></li>
@@ -147,7 +149,10 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .pop__head { position: sticky; top: 0; background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; border-bottom: 1px solid var(--hair); }
     .pop__empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; color: var(--faint); font: 500 14px var(--font-ui); }
     .notes { list-style: none; margin: 0; padding: 4px 0; }
-    .note { display: flex; gap: 12px; padding: 12px 16px; }
+    .note { display: flex; gap: 12px; padding: 12px 16px; width: 100%; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+    .note:hover { background: var(--surface-2); }
+    .note:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .note__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .note--unread { background: color-mix(in srgb, var(--tint) 60%, transparent); }
     .note__icon { flex: 0 0 auto; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--tint); color: var(--link); }
     :host-context([data-theme='ff55']) .note__icon { border-radius: 0; }
@@ -234,6 +239,23 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   noteIcon(n: AppNotification) { return NOTE_ICON[n.type] ?? 'info'; }
+
+  /** Where a notification leads. Mirrors NotificationService.LinkFor on the API (used in emails). */
+  noteLink(n: AppNotification): string {
+    if (this.auth.role() === 'candidate') {
+      switch (n.type) {
+        case 'invite': case 'reschedule': case 'reminder': case 'result': return '/candidate/interviews';
+        case 'nudge': return '/candidate/profile';
+        default: return '/candidate/opportunities';
+      }
+    }
+    return n.type === 'rsvp' || n.type === 'reminder' ? '/sales/invites' : '/sales/ranked';
+  }
+
+  openNote(n: AppNotification) {
+    this.open.set(null);
+    void this.router.navigateByUrl(this.noteLink(n));
+  }
 
   async switchView(area: 'candidate' | 'sales') {
     if (this.auth.role() === 'admin') { await this.router.navigateByUrl(this.auth.homeFor(area)); return; }
