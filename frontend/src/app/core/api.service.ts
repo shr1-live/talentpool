@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Activity, AdminClient, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
-  Profile, Report, Requirement, ResumeAiReview, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
+  Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
 /** Typed wrapper over the .NET API. One method per endpoint; see docs/API.md. */
@@ -28,7 +28,7 @@ export class ApiService {
     form.append('file', file, file.name);
     return this.http.post<ResumeParseResult>(this.url('/api/me/resume'), form);
   }
-  myResumeUrl(): Observable<{ url: string }> { return this.http.get<{ url: string }>(this.url('/api/me/resume-url')); }
+  myResumeUrl(): Observable<ResumeLink> { return this.http.get<ResumeLink>(this.url('/api/me/resume-url')); }
   /** Signed URLs are absolute; local development files come back as /api/files/... */
   absolute(url: string): string { return url.startsWith('/') ? this.url(url) : url; }
   overview(): Observable<CandidateOverview> { return this.http.get<CandidateOverview>(this.url('/api/me/overview')); }
@@ -72,7 +72,7 @@ export class ApiService {
     if (filter.availableSoon) params = params.set('availableSoon', 'true');
     return this.http.get<PoolEntry[]>(this.url('/api/profiles'), { params });
   }
-  profileResumeUrl(profileId: string): Observable<{ url: string }> { return this.http.get<{ url: string }>(this.url(`/api/profiles/${profileId}/resume-url`)); }
+  profileResumeUrl(profileId: string): Observable<ResumeLink> { return this.http.get<ResumeLink>(this.url(`/api/profiles/${profileId}/resume-url`)); }
   clients(): Observable<{ id: string; name: string; location: string | null }[]> { return this.http.get<{ id: string; name: string; location: string | null }[]>(this.url('/api/clients')); }
   dashboard(period: '30d' | '90d' | '12m'): Observable<Dashboard> { return this.http.get<Dashboard>(this.url('/api/dashboard'), { params: { period } }); }
 

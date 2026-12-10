@@ -5,13 +5,15 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ago, availability, initials } from '../../core/format';
+import { ResumeLink } from '../../core/models';
 import { UiService } from '../../core/ui.service';
+import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
 import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchComponent, busyFlag } from '../../shared/ui';
 
 @Component({
   selector: 'tp-candidate-profile',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent, ResumeViewerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -100,6 +102,7 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
         </div>
       </div>
     }
+    <tp-resume-viewer [link]="resumeLink()" [name]="profile()?.fullName ?? 'me'" (closed)="resumeLink.set(null)" />
   `,
   styles: [`
     .who { display: flex; align-items: center; gap: 14px; padding-bottom: 4px; }
@@ -138,6 +141,7 @@ export class CandidateProfileComponent implements OnInit {
   form = { fullName: '', title: '', yearsExperience: 0, location: '', currentProject: '', projectRole: '', hoursBooked: 0, openToWork: true, notifyInApp: true, notifyEmail: true, projectEndDate: '' };
   skills: string[] = [];
   learning: string[] = [];
+  readonly resumeLink = signal<ResumeLink | null>(null);
 
   ngOnInit() {
     this.api.skills().subscribe({ next: s => this.catalog.set(s.map(x => x.name)), error: () => {} });
@@ -193,6 +197,6 @@ export class CandidateProfileComponent implements OnInit {
   }
 
   openResume() {
-    this.api.myResumeUrl().subscribe({ next: r => window.open(this.api.absolute(r.url), '_blank', 'noopener'), error: e => this.ui.fail(this.ui.errorText(e, 'Resume not found.')) });
+    this.api.myResumeUrl().subscribe({ next: r => this.resumeLink.set({ ...r, url: this.api.absolute(r.url) }), error: e => this.ui.fail(this.ui.errorText(e, 'Resume not found.')) });
   }
 }

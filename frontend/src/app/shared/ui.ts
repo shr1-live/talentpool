@@ -260,7 +260,7 @@ export function busyFlag() {
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog #dlg class="dlg" [attr.aria-labelledby]="id" (close)="closed.emit()" (click)="backdrop($event)">
+    <dialog #dlg class="dlg" [class.dlg--wide]="wide()" [attr.aria-labelledby]="id" (close)="closed.emit()" (click)="backdrop($event)">
       <div class="dlg__box">
         <div class="dlg__head">
           <h2 class="h2" [id]="id">{{ heading() }}</h2>
@@ -272,6 +272,7 @@ export function busyFlag() {
   `,
   styles: [`
     .dlg { border: none; padding: 0; background: transparent; max-width: min(480px, calc(100vw - 24px)); width: 100%; color: var(--ink); }
+    .dlg--wide { max-width: min(960px, calc(100vw - 24px)); }
     .dlg::backdrop { background: rgba(10, 12, 40, 0.42); }
     .dlg__box { background: var(--surface); border-radius: var(--r-card, 16px); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); }
     .dlg__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -282,6 +283,8 @@ export class DialogComponent {
   readonly id = `tp-dlg-${++DialogComponent.seq}`;
   readonly heading = input.required<string>();
   readonly open = input(false);
+  /** Wider box for previews such as a PDF. */
+  readonly wide = input(false);
   readonly closed = output<void>();
   private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
 

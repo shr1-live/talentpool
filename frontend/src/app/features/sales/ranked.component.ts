@@ -3,9 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { availabilityBadge, initials } from '../../core/format';
-import { Match } from '../../core/models';
+import { Match, ResumeLink } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
+import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, SwitchComponent } from '../../shared/ui';
 import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
@@ -13,7 +14,7 @@ import { SalesState } from './sales-state.service';
 @Component({
   selector: 'tp-ranked',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -107,6 +108,7 @@ import { SalesState } from './sales-state.service';
         </div>
       </div>
     }
+    <tp-resume-viewer [link]="resumeLink()" [name]="resumeName()" (closed)="resumeLink.set(null)" />
   `,
   styles: [`
     .chip--sm { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
@@ -138,6 +140,8 @@ export class RankedComponent {
   readonly matches = signal<Match[] | null>(null);
   readonly selected = signal(new Set<string>());
   readonly showHow = signal(false);
+  readonly resumeLink = signal<ResumeLink | null>(null);
+  readonly resumeName = signal('');
   readonly reqId = computed(() => this.state.selected()?.id ?? null);
   readonly initials = initials;
   readonly badge = availabilityBadge;
@@ -198,7 +202,7 @@ export class RankedComponent {
 
   viewResume(m: Match) {
     this.api.profileResumeUrl(m.profileId).subscribe({
-      next: r => window.open(this.api.absolute(r.url), '_blank', 'noopener'),
+      next: r => { this.resumeName.set(m.name); this.resumeLink.set({ ...r, url: this.api.absolute(r.url) }); },
       error: () => this.ui.fail(`${m.name} hasn't uploaded a resume yet.`),
     });
   }

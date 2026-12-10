@@ -109,7 +109,7 @@ public static class MeEndpoints
         {
             var me = await cu.GetAsync(ct);
             var url = await resumes.SignedUrlAsync(me.ResumePath, ct);
-            return url is null ? Results.NotFound() : Results.Ok(new { url });
+            return url is null ? Results.NotFound() : Results.Ok(new { url, fileName = me.ResumeFileName });
         });
 
         g.MapGet("/overview", async (CurrentUser cu, AppDbContext db, DashboardService dash, CancellationToken ct) =>
