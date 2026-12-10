@@ -132,6 +132,8 @@ export interface PortfolioInterview {
   date: string; role: string; client: string | null; round: number; attendance: Attendance; outcome: Outcome;
   techRating: number | null; commRating: number | null; outcomeReason: OutcomeReason | null;
 }
+/** Short-lived link to a stored resume. fileName comes from the API; contentType only from local data. */
+export interface ResumeLink { url: string; fileName?: string | null; contentType?: string | null; }
 export interface Portfolio { profile: Profile; allocations: Allocation[]; interviews: PortfolioInterview[]; noShows: number; generatedAt: string; }
 
 // ---------------------------------------------------------------- reports

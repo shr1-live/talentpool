@@ -523,9 +523,9 @@ public static class SalesEndpoints
 
         g.MapGet("/profiles/{id:guid}/resume-url", async (Guid id, AppDbContext db, ResumeService resumes, CancellationToken ct) =>
         {
-            var path = await db.Profiles.Where(p => p.Id == id).Select(p => p.ResumePath).FirstOrDefaultAsync(ct);
-            var url = await resumes.SignedUrlAsync(path, ct);
-            return url is null ? Results.NotFound() : Results.Ok(new { url });
+            var file = await db.Profiles.Where(p => p.Id == id).Select(p => new { p.ResumePath, p.ResumeFileName }).FirstOrDefaultAsync(ct);
+            var url = await resumes.SignedUrlAsync(file?.ResumePath, ct);
+            return url is null ? Results.NotFound() : Results.Ok(new { url, fileName = file!.ResumeFileName });
         });
 
         g.MapGet("/profiles/{id:guid}/portfolio", async (Guid id, AppDbContext db, CancellationToken ct) =>
