@@ -14,6 +14,7 @@ class Fail extends Error {
 /** local-api.ts turns these into HTTP errors. */
 export const isFail = (e: unknown): e is Fail => e instanceof Fail;
 const bad = (error: string) => new Fail(400, { error });
+export const failWith = (status: number, error: string) => new Fail(status, { error });
 const conflict = (error: string) => new Fail(409, { error });
 const notFound = () => new Fail(404, { error: 'Not found.' });
 

@@ -86,6 +86,10 @@ export type Stage = 'shortlisted' | 'interview' | 'selected' | 'joined' | 'relea
 export interface PipelineEntry {
   profileId: string; name: string; title: string | null; avatarHue: string; stage: Stage; stageChangedAt: string; score: number | null;
   freeHours: number; rsvp: Rsvp | null; lastOutcome: Outcome | null; round: number | null; techRating: number | null; commRating: number | null;
+  /** The candidate saved a resume tailored to this requirement. */
+  hasResume: boolean;
+  /** Keyword coverage of the saved tailored resume, 0–100, or null. */
+  resumeScore?: number | null;
 }
 export interface Allocation { id: string; project: string; hoursPerWeek: number; startDate: string; endDate: string | null; createdAt: string; }
 
@@ -155,3 +159,21 @@ export const LABELS: Record<string, string> = {
   rejected: 'Not selected', on_hold: 'On hold', next_round: 'Next round', appeared: 'Attended', no_show: 'No-show',
 };
 export const label = (key: string | null | undefined) => (key ? LABELS[key] ?? key.replace(/_/g, ' ') : '');
+
+// ---------------------------------------------------------------- resume builder
+
+export interface ResumeRole { company: string; title: string; location: string; start: string; end: string | null; bullets: string[]; }
+export interface ResumeProject { name: string; tech: string[]; bullets: string[]; }
+export interface ResumeEducation { school: string; degree: string; year: string; }
+export interface ResumeData {
+  headline: string; summary: string; phone: string; links: string[]; skills: string[];
+  experience: ResumeRole[]; projects: ResumeProject[]; education: ResumeEducation[]; certifications: string[];
+}
+export type KeywordKind = 'must' | 'nice' | 'jd' | 'term';
+export interface ResumeKeyword { term: string; kind: KeywordKind; aliases: string[]; }
+export interface ResumeTarget { requirementId: string; title: string; client: string | null; description: string; keywords: ResumeKeyword[]; }
+export interface ResumePerson { profileId: string; fullName: string; email: string; location: string | null; title: string | null; yearsExperience: number; skills: string[]; }
+/** A saved resume (master or tailored). `resume` is null when nothing is saved yet: the builder drafts one. */
+export interface ResumeDoc { resume: ResumeData | null; updatedAt: string | null; /** Name of the Sales person who last saved it, when it wasn't the candidate. */ editedBy?: string | null; target: ResumeTarget | null; person: ResumePerson; master: ResumeData | null; }
+export interface ResumeListItem { requirementId: string | null; title: string; client: string | null; updatedAt: string; }
+export interface ResumeAiReview { score: number; strengths: string[]; gaps: string[]; suggestions: string[]; }

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ago, dateOnly } from '../../core/format';
@@ -10,7 +11,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
 @Component({
   selector: 'tp-opportunities',
   standalone: true,
-  imports: [PageHeaderComponent, RingComponent, LoadingComponent, IconComponent, EmptyComponent],
+  imports: [RouterLink, PageHeaderComponent, RingComponent, LoadingComponent, IconComponent, EmptyComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -41,6 +42,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
                   } @else {
                     <span class="chip chip--good" role="status"><tp-icon name="check" [size]="13" />Interest sent</span>
                   }
+                  <a class="btn btn--ghost btn--sm" [routerLink]="['/candidate/resume', o.requirementId]"><tp-icon name="file" [size]="15" />Tailor resume</a>
                 </div>
               </div>
               <ul class="chips" aria-label="How you match">
@@ -77,7 +79,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
   `,
   styles: [`
     .opp__main { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-    .opp__cta { flex: 0 0 auto; }
+    .opp__cta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
     .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
     .meta span { display: inline-flex; align-items: center; gap: 6px; }
     .note { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r-control); background: var(--surface-2); font: 400 14px/1.55 var(--font); }

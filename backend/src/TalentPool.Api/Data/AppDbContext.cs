@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ActivityLog> ActivityLog => Set<ActivityLog>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<AvailabilityAlert> AvailabilityAlerts => Set<AvailabilityAlert>();
+    public DbSet<Resume> Resumes => Set<Resume>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -144,6 +145,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("availability_alerts");
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
+        });
+
+        b.Entity<Resume>(e =>
+        {
+            e.ToTable("resumes");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.Property(x => x.Data).HasColumnType("jsonb");
+            e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
+            e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
         });
 
         b.Entity<EmailOutbox>(e =>

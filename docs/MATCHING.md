@@ -41,7 +41,7 @@ An empty skill list counts as fully met. A requirement with no minimum experienc
 
 Requirement: **Senior Full-Stack Engineer (.NET + Angular)**. Must have Angular, .NET Core and SQL Server; nice to have Azure; 5+ years; 24 hours a week.
 
-| | Ankit | Karan | Sneha | Rahul |
+| | John | James | Olivia | Michael |
 |---|---|---|---|---|
 | Must-haves | 3 of 3 → **50** | 3 of 3 → **50** | Angular, SQL Server, learning .NET → (1 + 0.25 + 1) ÷ 3 → **37.5** | .NET, SQL Server, learning Angular → **37.5** |
 | Azure (nice) | has → **10** | learning → **5** | – → **0** | has → **10** |
@@ -49,7 +49,7 @@ Requirement: **Senior Full-Stack Engineer (.NET + Angular)**. Must have Angular,
 | Bandwidth | 20 free ÷ 24 → **20.8** | 24 ÷ 24 → **25** | 40 ÷ 24 → **25** | 8 ÷ 24 → **8.3** |
 | **Total** | **96** | **92** | **78** | **71** |
 
-So the ranking is Ankit, Karan, Sneha, Rahul. The tests in `MatchingEngineTests.cs` check Ankit's 96.
+So the ranking is John, James, Olivia, Michael. The tests in `MatchingEngineTests.cs` check John's 96.
 
 ## 4. Ranking order
 
@@ -69,7 +69,7 @@ When Sales posts a requirement with **Notify the top 3 automatically** on:
 - with a score of at least **60** (`AutoNotifyMinScore`)
 - who haven't already been notified for this requirement
 
-each get an in-app notification ("You might want to check this"), pushed live over SignalR, plus an email if they opted in. Sales can also tick any number of people and send a **tailored note**. That note appears on the candidate's Opportunities card ("Note from Sagar J.: …").
+each get an in-app notification ("You might want to check this"), pushed live over SignalR, plus an email if they opted in. Sales can also tick any number of people and send a **tailored note**. That note appears on the candidate's Opportunities card ("Note from Paul Bennett: …").
 
 ## 6. Where the score shows up
 

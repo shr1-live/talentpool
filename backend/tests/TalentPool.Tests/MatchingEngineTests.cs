@@ -25,10 +25,10 @@ public class MatchingEngineTests
     }
 
     [Fact]
-    public void Ankit_example_from_the_docs_scores_96()
+    public void John_example_from_the_docs_scores_96()
     {
         // all must-haves, Azure, 8 years, 20 h booked -> 20 of 24 needed hours free
-        var m = MatchingEngine.Score(Person("Ankit", new[] { Angular, DotNet, SqlServer, Azure }, years: 8, booked: 20), FullStack, Defaults);
+        var m = MatchingEngine.Score(Person("John", new[] { Angular, DotNet, SqlServer, Azure }, years: 8, booked: 20), FullStack, Defaults);
         Assert.Equal(50, m.MustScore);
         Assert.Equal(10, m.NiceScore);
         Assert.Equal(15, m.ExperienceScore);

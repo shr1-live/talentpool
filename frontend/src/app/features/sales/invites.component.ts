@@ -101,6 +101,12 @@ import { SalesState } from './sales-state.service';
                     <div class="strong">{{ p.name }}</div>
                     <div class="tiny">{{ label(p.stage) }}@if (p.stage === 'interview' && p.rsvp) { · {{ label(p.rsvp) }}}@if (p.round) { · round {{ p.round }}} · {{ p.freeHours }} h free</div>
                   </div>
+                  <a class="btn btn--ghost btn--sm" [routerLink]="['/sales/resume', state.selected()!.id, p.profileId]" [attr.aria-label]="(p.hasResume ? 'Resume for ' : 'Build resume for ') + p.name"
+                    [title]="p.hasResume ? 'Open and edit the tailored resume' : 'Build a resume for this role from their profile'">
+                    <tp-icon name="file" [size]="14" />{{ p.hasResume ? 'Resume' : 'Build resume' }}@if (p.resumeScore != null) {<span class="num tiny"> {{ p.resumeScore }}%</span>}</a>
+                  @if (!p.hasResume && (p.stage === 'shortlisted' || p.stage === 'interview')) {
+                    <button type="button" class="btn btn--plain btn--sm" (click)="askResume(p)" [title]="'Ask ' + p.name + ' for a resume tailored to this role'">Ask</button>
+                  }
                   @if (p.stage === 'selected') {
                     <button type="button" class="btn btn--primary btn--sm" (click)="openAllocate(p)">Allocate</button>
                   } @else if (p.stage === 'joined') {
@@ -236,7 +242,7 @@ import { SalesState } from './sales-state.service';
   `],
 })
 export class InvitesComponent {
-  private readonly live = onLiveChange(['shortlist', 'interviews', 'profiles', 'rsvp', 'reminder'], () => this.load());
+  private readonly live = onLiveChange(['shortlist', 'interviews', 'profiles', 'rsvp', 'reminder', 'resumes'], () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);
   readonly state = inject(SalesState);
@@ -394,6 +400,13 @@ export class InvitesComponent {
         this.load();
       },
       error: e => { this.busy.set(false); this.ui.fail(this.ui.errorText(e)); },
+    });
+  }
+
+  askResume(p: PipelineEntry) {
+    this.api.requestResume(this.state.selected()!.id, p.profileId).subscribe({
+      next: () => this.ui.say(`${p.name} has been asked for a tailored resume.`),
+      error: e => this.ui.fail(this.ui.errorText(e)),
     });
   }
 

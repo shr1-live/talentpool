@@ -41,6 +41,9 @@ else
     builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
 builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddHttpClient("teams");
+builder.Services.Configure<AiOptions>(config.GetSection("Ai"));
+builder.Services.AddHttpClient("ai");
+builder.Services.AddSingleton<AiClient>();
 builder.Services.AddSingleton<TeamsNotifier>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TeamsNotifier>());
 // Interview reminders, "feedback due", profile nudges and the Monday summary. Off with Jobs:Enabled=false.
@@ -113,6 +116,8 @@ if (app.Environment.IsDevelopment())
 app.MapMe();
 app.MapSales();
 app.MapAdmin();
+app.MapResumes();
+app.MapResumeAi();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.Run();

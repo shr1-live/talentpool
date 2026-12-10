@@ -15,6 +15,8 @@ services:
       - ./database/migrations/0001_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
       - ./database/migrations/0003_seed_skills.sql:/docker-entrypoint-initdb.d/02_skills.sql:ro
       - ./database/migrations/0004_phase2.sql:/docker-entrypoint-initdb.d/02b_phase2.sql:ro
+      - ./database/migrations/0005_resume_builder.sql:/docker-entrypoint-initdb.d/02c_resume_builder.sql:ro
+      - ./database/migrations/0006_resume_updated_by.sql:/docker-entrypoint-initdb.d/02d_resume_updated_by.sql:ro
       - ./database/seed/demo_seed.sql:/docker-entrypoint-initdb.d/03_demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d talentpool"]

@@ -2,6 +2,7 @@
 // open requirements and pipeline, plus 12 months of closed requirements and interviews for the dashboard.
 import { CatalogSkill } from './engine';
 import { SKILL_SEED } from './skills.data';
+import { DEMO_RESUMES, ResumeData } from './resumes.data';
 
 export type NotificationType = 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system'
   | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
@@ -49,6 +50,7 @@ export interface DbNotification {
   id: string; profileId: string; type: NotificationType; title: string; body: string; requirementId: string | null;
   interviewId: string | null; senderId: string | null; readAt: string | null; createdAt: string;
 }
+export interface DbResume { profileId: string; requirementId: string | null; data: ResumeData; createdAt: string; updatedAt: string; /** Sales person who last saved it; null when the candidate did. */ updatedBy?: string | null; }
 export interface Db {
   version: number;
   skills: CatalogSkill[];
@@ -62,9 +64,11 @@ export interface Db {
   activity: { actorId: string | null; requirementId: string | null; message: string; createdAt: string }[];
   allocations: DbAllocation[];
   availabilityAlerts: { requirementId: string; profileId: string; alertedAt: string }[];
+  /** Resume builder: one master resume per person (requirementId null) and one tailored copy per requirement. */
+  resumes: DbResume[];
 }
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Brings data saved by an older version up to date, keeping everything people added. */
 export function migrateDb(db: Db): Db {
@@ -91,6 +95,7 @@ export function migrateDb(db: Db): Db {
   }
   db.allocations ??= [];
   db.availabilityAlerts ??= [];
+  db.resumes ??= [];
   db.version = DB_VERSION;
   return db;
 }
@@ -114,7 +119,7 @@ export function ensureTestAccounts(db: Db): boolean {
     if (db.profiles.some(p => p.email === email)) continue;
     const at = new Date().toISOString();
     db.profiles.push({
-      id: newId(), email, fullName, role, title, yearsExperience: years, location: 'Gurugram', currentProject: null, projectRole: null,
+      id: newId(), email, fullName, role, title, yearsExperience: years, location: 'London', currentProject: null, projectRole: null,
       hoursBooked: booked, openToWork: true, notifyInApp: true, notifyEmail: false, resumeFileName: null, resumeUpdatedAt: null,
       avatarHue: role === 'sales' ? '#FFEDA9' : '#D4DBFF',
       has: skills.map(slug => db.skills.find(s => s.slug === slug)?.id).filter((id): id is number => id !== undefined),
@@ -143,36 +148,36 @@ function mulberry32(seed: number) {
 }
 
 const PEOPLE: [string, string, DbProfile['role'], string, number, string, string | null, string | null, number, string, string[], string[]][] = [
-  ['sagar.j@demo.55', 'Sagar J.', 'sales', 'Sales Lead', 9, 'Gurugram', null, null, 0, '#FFEDA9', [], []],
-  ['neha.r@demo.55', 'Neha R.', 'sales', 'Account Manager', 6, 'Stockholm', null, null, 0, '#E3FFF0', [], []],
-  ['ritu.m@demo.55', 'Ritu Malhotra', 'admin', 'Resource Manager', 11, 'Gurugram', null, null, 0, '#F1EBFF', [], []],
-  ['ankit.sharma@demo.55', 'Ankit Sharma', 'candidate', '.NET Lead', 8, 'Gurugram', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
+  ['paul.bennett@demo.55', 'Paul Bennett', 'sales', 'Sales Lead', 9, 'London', null, null, 0, '#FFEDA9', [], []],
+  ['emma.clarke@demo.55', 'Emma Clarke', 'sales', 'Account Manager', 6, 'Stockholm', null, null, 0, '#E3FFF0', [], []],
+  ['sarah.mitchell@demo.55', 'Sarah Mitchell', 'admin', 'Resource Manager', 11, 'London', null, null, 0, '#F1EBFF', [], []],
+  ['john.carter@demo.55', 'John Carter', 'candidate', '.NET Lead', 8, 'London', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
     ['angular', 'dotnet-core', 'sql-server', 'azure', 'csharp', 'web-api', 'ef-core'], ['react', 'kubernetes']],
-  ['karan.singh@demo.55', 'Karan Singh', 'candidate', 'Full-Stack Developer', 4, 'Gurugram', 'HR portal revamp', 'Developer', 16, '#E3FFF0',
+  ['james.wilson@demo.55', 'James Wilson', 'candidate', 'Full-Stack Developer', 4, 'Manchester', 'HR portal revamp', 'Developer', 16, '#E3FFF0',
     ['angular', 'dotnet-core', 'sql-server', 'typescript'], ['azure']],
-  ['sneha.kapoor@demo.55', 'Sneha Kapoor', 'candidate', 'Angular Developer', 5, 'Pune', null, null, 0, '#FFEDA9',
+  ['olivia.brown@demo.55', 'Olivia Brown', 'candidate', 'Angular Developer', 5, 'Bristol', null, null, 0, '#FFEDA9',
     ['angular', 'typescript', 'rxjs', 'ngrx', 'sql-server', 'html-css'], ['dotnet-core']],
-  ['rahul.verma@demo.55', 'Rahul Verma', 'candidate', 'Senior .NET Engineer', 10, 'Gurugram', 'Fintech API platform', 'Senior engineer', 32, '#D4DBFF',
+  ['michael.turner@demo.55', 'Michael Turner', 'candidate', 'Senior .NET Engineer', 10, 'London', 'Fintech API platform', 'Senior engineer', 32, '#D4DBFF',
     ['dotnet-core', 'csharp', 'sql-server', 'azure', 'azure-devops', 'microservices'], ['angular']],
-  ['priya.nair@demo.55', 'Priya Nair', 'candidate', 'Front-End Engineer', 6, 'Bengaluru', 'Martech dashboard', 'Front-end lead', 10, '#E3FFF0',
+  ['sophie.taylor@demo.55', 'Sophie Taylor', 'candidate', 'Front-End Engineer', 6, 'Edinburgh', 'Martech dashboard', 'Front-end lead', 10, '#E3FFF0',
     ['react', 'typescript', 'nodejs', 'aws', 'nextjs', 'redux'], ['angular']],
-  ['arjun.mehta@demo.55', 'Arjun Mehta', 'candidate', 'Data Engineer', 7, 'Gurugram', 'Warehouse migration', 'Data engineer', 20, '#FFEDA9',
+  ['daniel.harris@demo.55', 'Daniel Harris', 'candidate', 'Data Engineer', 7, 'Leeds', 'Warehouse migration', 'Data engineer', 20, '#FFEDA9',
     ['python', 'spark', 'sql', 'airflow', 'databricks', 'etl'], ['llm-agents']],
-  ['meera.iyer@demo.55', 'Meera Iyer', 'candidate', 'Backend Engineer (Java)', 9, 'Chennai', 'Payments core', 'Backend engineer', 36, '#D4DBFF',
+  ['laura.evans@demo.55', 'Laura Evans', 'candidate', 'Backend Engineer (Java)', 9, 'Birmingham', 'Payments core', 'Backend engineer', 36, '#D4DBFF',
     ['java', 'spring-boot', 'kafka', 'sql', 'microservices', 'postgresql'], ['go']],
-  ['vikram.rao@demo.55', 'Vikram Rao', 'candidate', 'Cloud & DevOps Engineer', 6, 'Gurugram', 'Infra uplift', 'DevOps engineer', 24, '#E3FFF0',
+  ['thomas.wright@demo.55', 'Thomas Wright', 'candidate', 'Cloud & DevOps Engineer', 6, 'London', 'Infra uplift', 'DevOps engineer', 24, '#E3FFF0',
     ['azure', 'kubernetes', 'terraform', 'docker', 'dotnet-core', 'github-actions'], ['python']],
-  ['aisha.khan@demo.55', 'Aisha Khan', 'candidate', 'MERN Developer', 3, 'Noida', null, null, 0, '#FFEDA9',
+  ['chloe.adams@demo.55', 'Chloe Adams', 'candidate', 'MERN Developer', 3, 'Manchester', null, null, 0, '#FFEDA9',
     ['mongodb', 'express', 'react', 'nodejs', 'javascript'], ['typescript', 'nestjs']],
-  ['dev.patel@demo.55', 'Dev Patel', 'candidate', 'ML Engineer', 5, 'Gurugram', 'Claims triage model', 'ML engineer', 30, '#D4DBFF',
+  ['ryan.cooper@demo.55', 'Ryan Cooper', 'candidate', 'ML Engineer', 5, 'Cambridge', 'Claims triage model', 'ML engineer', 30, '#D4DBFF',
     ['python', 'machine-learning', 'deep-learning', 'llm', 'fastapi'], ['llm-agents', 'databricks']],
-  ['lakshmi.r@demo.55', 'Lakshmi R.', 'candidate', 'QA Automation Lead', 8, 'Hyderabad', 'Retail POS modernisation', 'QA lead', 20, '#E3FFF0',
+  ['grace.hughes@demo.55', 'Grace Hughes', 'candidate', 'QA Automation Lead', 8, 'Glasgow', 'Retail POS modernisation', 'QA lead', 20, '#E3FFF0',
     ['playwright', 'selenium', 'api-testing', 'xunit', 'azure-devops'], ['performance-testing']],
-  ['rohan.das@demo.55', 'Rohan Das', 'candidate', 'Java Full-Stack', 5, 'Kolkata', null, null, 8, '#FFEDA9',
+  ['oliver.scott@demo.55', 'Oliver Scott', 'candidate', 'Java Full-Stack', 5, 'Leeds', null, null, 8, '#FFEDA9',
     ['java', 'spring-boot', 'hibernate', 'angular', 'mysql'], ['kubernetes']],
-  ['fatima.ali@demo.55', 'Fatima Ali', 'candidate', 'Data Analyst', 4, 'Dubai', 'Ops reporting', 'Analyst', 24, '#D4DBFF',
+  ['hannah.lewis@demo.55', 'Hannah Lewis', 'candidate', 'Data Analyst', 4, 'Dubai', 'Ops reporting', 'Analyst', 24, '#D4DBFF',
     ['sql', 'power-bi', 'python', 'snowflake'], ['dbt']],
-  ['nikhil.jain@demo.55', 'Nikhil Jain', 'candidate', 'Mobile Developer', 6, 'Gurugram', 'Field app', 'Flutter lead', 12, '#E3FFF0',
+  ['ethan.morris@demo.55', 'Ethan Morris', 'candidate', 'Mobile Developer', 6, 'Bristol', 'Field app', 'Flutter lead', 12, '#E3FFF0',
     ['flutter', 'android', 'react-native', 'nodejs'], ['ios']],
 ];
 
@@ -181,9 +186,16 @@ const CLIENTS: [string, string][] = [
   ['Logistics client', 'Dubai, UAE'], ['Insurance client', 'Stockholm, Sweden'], ['Healthtech client', 'Gurugram, India'],
 ];
 
-const HISTORIC_STACKS: [string, string][] = [
-  ['angular', 'dotnet-core'], ['react', 'typescript'], ['python', 'spark'], ['java', 'spring-boot'],
-  ['azure', 'kubernetes'], ['dotnet-core', 'azure'], ['angular', 'typescript'], ['nodejs', 'mongodb'],
+/** Past roles: must-have skills, title and job description. Same list as demo_seed.sql. */
+export const HISTORIC_ROLES: [string, string, string, string][] = [
+  ['angular', 'dotnet-core', 'Full-Stack .NET Developer', 'Build features end to end on ASP.NET Core Web API and Angular for a line-of-business platform. SQL Server, REST APIs, unit tests and code review in an Agile team.'],
+  ['react', 'typescript', 'React Developer', 'Develop React and TypeScript screens for a customer-facing web app. Component libraries, REST integration, accessibility and Jest tests.'],
+  ['python', 'spark', 'Data Engineer (Spark)', 'Build Python and Spark ETL pipelines, model data in SQL and keep nightly batches reliable with monitoring and data-quality checks.'],
+  ['java', 'spring-boot', 'Java Backend Developer', 'Design Spring Boot microservices and REST APIs, with Kafka events, PostgreSQL and CI/CD pipelines.'],
+  ['azure', 'kubernetes', 'Azure DevOps Engineer', 'Run AKS clusters on Azure with Terraform, Helm and GitHub Actions. Monitoring, cost control and on-call support.'],
+  ['dotnet-core', 'azure', 'Senior .NET Developer (Azure)', 'Build .NET services on Azure Functions and App Service, with Service Bus messaging, Cosmos DB and Azure DevOps pipelines.'],
+  ['angular', 'typescript', 'Angular Front-End Developer', 'Build Angular screens with RxJS and NgRx for a data-heavy internal tool. Responsive layout, performance and unit tests.'],
+  ['nodejs', 'mongodb', 'Node.js Developer', 'Build Node.js and Express REST APIs on MongoDB, with authentication, validation, logging and automated tests.'],
 ];
 
 export function createSeed(now = new Date()): Db {
@@ -204,8 +216,8 @@ export function createSeed(now = new Date()): Db {
     projectEndDate: null, availableSince: role === 'candidate' && booked < 40 ? at(-10) : null, active: true, lastNudgedAt: null,
   }));
   const byEmail = (email: string) => profiles.find(p => p.email === email)!;
-  const sagar = byEmail('sagar.j@demo.55');
-  const neha = byEmail('neha.r@demo.55');
+  const paul = byEmail('paul.bennett@demo.55');
+  const emma = byEmail('emma.clarke@demo.55');
 
   const clients: DbClient[] = CLIENTS.map(([name, location]) => ({ id: newId(), name, location }));
   const client = (name: string) => clients.find(c => c.name === name)!.id;
@@ -218,12 +230,12 @@ export function createSeed(now = new Date()): Db {
     closedReason: null, closedAt: null,
   });
   const dotnetLead = open('Senior Full-Stack Engineer (.NET + Angular)', '.NET + Angular lead', 'Retail client',
-    'Lead a squad modernising POS APIs on .NET 8 and an Angular back-office. Azure hosting.', 5, 24, 28, sagar, 2,
+    'We need a senior full-stack engineer to lead a squad of four modernising a retail point-of-sale platform. You will design REST APIs on .NET 8 (C#, Entity Framework Core, SQL Server) and own the Angular back-office used by store managers. Services run on Azure App Service with Azure DevOps pipelines. You will break monolith features into well-tested services, review pull requests, write unit and integration tests with xUnit, and work with the product owner in two-week Agile sprints. Nice to have: Azure Service Bus, Docker and SQL performance tuning.', 5, 24, 28, paul, 2,
     ['angular', 'dotnet-core', 'sql-server'], ['azure']);
   const reactFe = open('React Front-End Developer', 'React front end', 'Martech client',
-    'Build dashboards in React and TypeScript with a Node.js BFF.', 3, 20, 35, neha, 144, ['react', 'typescript'], ['nodejs', 'angular']);
+    'Build analytics dashboards for a marketing-technology product used by campaign managers. You will write React components in TypeScript, manage state with Redux, and call a Node.js backend-for-frontend over REST and GraphQL. We care about accessibility (WCAG 2.1 AA), responsive layouts, chart performance with large datasets, and unit tests with Jest. Experience with Next.js or Angular is a plus.', 3, 20, 35, emma, 144, ['react', 'typescript'], ['nodejs', 'angular']);
   const dataAi = open('Data Engineer, agentic AI pipeline', 'Data engineer, AI', 'Logistics client',
-    'Python and Spark pipelines feeding LLM agents. Azure preferred.', 5, 40, 42, sagar, 120, ['python', 'spark', 'sql'], ['llm-agents', 'azure']);
+    'Design and run Python and Spark pipelines that feed LLM-based agents for a logistics operator: shipment events, ETAs and exception handling. You will build batch and streaming ETL in Databricks, model data in SQL, orchestrate with Airflow and publish clean feature tables for the AI team. Azure (Data Lake, Event Hubs) preferred. Experience with LangChain, vector databases or prompt evaluation is a bonus.', 5, 40, 42, paul, 120, ['python', 'spark', 'sql'], ['llm-agents', 'azure']);
 
   const requirements: DbRequirement[] = [dotnetLead, reactFe, dataAi];
   const interviews: DbInterview[] = [];
@@ -236,16 +248,16 @@ export function createSeed(now = new Date()): Db {
   for (let m = 0; m <= 11; m++) {
     const perMonth = 2 + Math.floor(rnd() * 3);
     for (let k = 0; k < perMonth; k++) {
-      const stack = HISTORIC_STACKS[Math.floor(rnd() * HISTORIC_STACKS.length)];
+      const [s1, s2, roleTitle, roleJd] = HISTORIC_ROLES[Math.floor(rnd() * HISTORIC_ROLES.length)];
+      const stack = [s1, s2];
       const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - m, 1));
       const when = new Date(monthStart.getTime() + (Math.floor(rnd() * 26) * 24 + 9 + Math.floor(rnd() * 8)) * 3_600_000);
       if (when > now) continue;
-      const name = stack[0].replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
       const req: DbRequirement = {
-        id: newId(), title: `${name} engineer`, shortTitle: stack[0], clientId: clients[Math.floor(rnd() * clients.length)].id,
-        description: 'Historic demo requirement', minExperience: 3 + Math.floor(rnd() * 4), hoursNeeded: 40, startDate: null,
+        id: newId(), title: roleTitle, shortTitle: roleTitle, clientId: clients[Math.floor(rnd() * clients.length)].id,
+        description: roleJd, minExperience: 3 + Math.floor(rnd() * 4), hoursNeeded: 40, startDate: null,
         status: 'closed', autoNotify: false, learningCredit: true, must: [...new Set(stack.map(sid))], nice: [], fromJd: [],
-        createdBy: (rnd() < 0.6 ? sagar : neha).id, createdAt: new Date(when.getTime() - 10 * 86_400_000).toISOString(),
+        createdBy: (rnd() < 0.6 ? paul : emma).id, createdAt: new Date(when.getTime() - 10 * 86_400_000).toISOString(),
         closedReason: null, closedAt: new Date(when.getTime() + 5 * 86_400_000).toISOString(),
       };
       requirements.push(req);
@@ -290,43 +302,46 @@ export function createSeed(now = new Date()): Db {
   }
 
   // Current pipeline on the .NET + Angular requirement: shortlist and an upcoming group interview.
-  const ankit = byEmail('ankit.sharma@demo.55');
-  const karan = byEmail('karan.singh@demo.55');
+  const john = byEmail('john.carter@demo.55');
+  const james = byEmail('james.wilson@demo.55');
   const upcoming = new Date(dayStart.getTime() + (3 * 24 + 5.5) * 3_600_000).toISOString();
   const fresh = (profileId: string, rsvp: DbParticipant['rsvp'], rsvpAt: string | null): DbParticipant => ({
     profileId, attendance: 'pending', outcome: 'pending', rsvp, rsvpReason: null, rsvpAt, techRating: null, commRating: null, outcomeReason: null, feedbackAt: null,
   });
-  [ankit, karan].forEach((p, i) => shortlists.push({ requirementId: dotnetLead.id, profileId: p.id, addedBy: sagar.id, createdAt: at(0, -1, i), stage: 'interview', stageChangedAt: at(0, -1) }));
+  [john, james].forEach((p, i) => shortlists.push({ requirementId: dotnetLead.id, profileId: p.id, addedBy: paul.id, createdAt: at(0, -1, i), stage: 'interview', stageChangedAt: at(0, -1) }));
   interviews.push({
     id: newId(), requirementId: dotnetLead.id, mode: 'group', title: `${dotnetLead.title}: technical round`, startsAt: upcoming,
-    durationMinutes: 60, status: 'scheduled', previousStartsAt: null, meetingUrl: null, createdBy: sagar.id, createdAt: at(0, -1),
-    participants: [fresh(ankit.id, 'accepted', at(0, 0, -40)), fresh(karan.id, 'pending', null)],
+    durationMinutes: 60, status: 'scheduled', previousStartsAt: null, meetingUrl: null, createdBy: paul.id, createdAt: at(0, -1),
+    participants: [fresh(john.id, 'accepted', at(0, 0, -40)), fresh(james.id, 'pending', null)],
     round: 1, reminded24hAt: null, reminded1hAt: null, icalSequence: 0,
   });
 
   // React role: a round held 2 days ago that still needs feedback.
-  const priya = byEmail('priya.nair@demo.55');
-  const aisha = byEmail('aisha.khan@demo.55');
-  [priya, aisha].forEach(p => shortlists.push({ requirementId: reactFe.id, profileId: p.id, addedBy: neha.id, createdAt: at(-4), stage: 'interview', stageChangedAt: at(-3) }));
+  const sophie = byEmail('sophie.taylor@demo.55');
+  const chloe = byEmail('chloe.adams@demo.55');
+  [sophie, chloe].forEach(p => shortlists.push({ requirementId: reactFe.id, profileId: p.id, addedBy: emma.id, createdAt: at(-4), stage: 'interview', stageChangedAt: at(-3) }));
   interviews.push({
     id: newId(), requirementId: reactFe.id, mode: 'group', title: `${reactFe.title}: technical round`,
     startsAt: new Date(dayStart.getTime() - 2 * 86_400_000 + 5 * 3_600_000).toISOString(), durationMinutes: 60, status: 'scheduled',
-    previousStartsAt: null, meetingUrl: null, createdBy: neha.id, createdAt: at(-3),
-    participants: [fresh(priya.id, 'accepted', at(-3)), fresh(aisha.id, 'accepted', at(-3))],
+    previousStartsAt: null, meetingUrl: null, createdBy: emma.id, createdAt: at(-3),
+    participants: [fresh(sophie.id, 'accepted', at(-3)), fresh(chloe.id, 'accepted', at(-3))],
     round: 1, reminded24hAt: at(-3), reminded1hAt: at(-2, -1), icalSequence: 0,
   });
 
   // Availability: project end dates and how long people have had free hours.
-  const ends: [string, number][] = [['rahul.verma@demo.55', 12], ['meera.iyer@demo.55', 45], ['dev.patel@demo.55', 9], ['ankit.sharma@demo.55', 75]];
+  const ends: [string, number][] = [['michael.turner@demo.55', 12], ['laura.evans@demo.55', 45], ['ryan.cooper@demo.55', 9], ['john.carter@demo.55', 75]];
   for (const [email, days] of ends) byEmail(email).projectEndDate = dateOnly(days);
-  const since: [string, number][] = [['sneha.kapoor@demo.55', 23], ['aisha.khan@demo.55', 41], ['rohan.das@demo.55', 17], ['priya.nair@demo.55', 6],
-    ['karan.singh@demo.55', 11], ['ankit.sharma@demo.55', 4], ['nikhil.jain@demo.55', 9], ['lakshmi.r@demo.55', 14], ['arjun.mehta@demo.55', 8],
-    ['vikram.rao@demo.55', 3], ['fatima.ali@demo.55', 12], ['dev.patel@demo.55', 2]];
+  const since: [string, number][] = [['olivia.brown@demo.55', 23], ['chloe.adams@demo.55', 41], ['oliver.scott@demo.55', 17], ['sophie.taylor@demo.55', 6],
+    ['james.wilson@demo.55', 11], ['john.carter@demo.55', 4], ['ethan.morris@demo.55', 9], ['grace.hughes@demo.55', 14], ['daniel.harris@demo.55', 8],
+    ['thomas.wright@demo.55', 3], ['hannah.lewis@demo.55', 12], ['ryan.cooper@demo.55', 2]];
   for (const [email, days] of since) byEmail(email).availableSince = at(-days);
 
   return {
     version: DB_VERSION, skills, profiles, clients, requirements, shortlists, interests: [], interviews,
     notifications: [], allocations, availabilityAlerts: [],
-    activity: [{ actorId: sagar.id, requirementId: dotnetLead.id, message: `Requirement posted: ${dotnetLead.title}`, createdAt: dotnetLead.createdAt }],
+    resumes: Object.entries(DEMO_RESUMES).map(([email, data], i) => ({
+      profileId: byEmail(email).id, requirementId: null, data: structuredClone(data), createdAt: at(-60 + i), updatedAt: at(-(i + 3)),
+    })),
+    activity: [{ actorId: paul.id, requirementId: dotnetLead.id, message: `Requirement posted: ${dotnetLead.title}`, createdAt: dotnetLead.createdAt }],
   };
 }

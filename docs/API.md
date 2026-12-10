@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger UI at `/swagger` when `Swagger:Enabled` is true. JSON is camelCase. Errors are `{ "error": "…" }` or a validation problem `{ "errors": { "field": ["…"] } }`.
 
-**Auth.** Send `Authorization: Bearer <Supabase access token>`. In demo mode you can send `X-Demo-Email: ankit.sharma@demo.55` instead. SignalR uses `?access_token=` or `?demo_email=`.
+**Auth.** Send `Authorization: Bearer <Supabase access token>`. In demo mode you can send `X-Demo-Email: john.carter@demo.55` instead. SignalR uses `?access_token=` or `?demo_email=`.
 
 ## Public
 
@@ -27,6 +27,10 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | PUT | `/api/me/interviews/{id}/response` | `{ response: accepted \| declined \| reschedule_requested, reason?: on_leave \| time_clash \| project_deadline \| not_interested }` | 204; tells the organiser (and the Teams channel when not accepted) |
 | GET | `/api/me/interviews/{id}/calendar` | | `text/calendar` `.ics` file |
 | GET | `/api/me/portfolio` | | `PortfolioDto` (results only) |
+| GET | `/api/me/resumes` | | `ResumeListItemDto[]` master first, then tailored copies |
+| GET | `/api/me/resumes/master` or `/api/me/resumes/{requirementId}` | | `ResumeDocDto { resume, updatedAt, target, person, master }`; `resume` is null until saved, `target` lists the role's keywords |
+| PUT | `/api/me/resumes/master` or `/api/me/resumes/{requirementId}` | `{ data: ResumeData }` (≤ 60 KB) | `{ updatedAt }` |
+| DELETE | `/api/me/resumes/{requirementId}` | | 204; removes a tailored copy |
 | GET | `/api/me/notifications` | | `NotificationDto[]` latest 50 |
 | POST | `/api/me/notifications/read-all` | | 204 |
 
@@ -50,6 +54,11 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | PUT | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | DELETE | `/api/requirements/{id}/shortlist/{profileId}` | | 204 |
 | GET | `/api/requirements/{id}/interviews` | | `InterviewDto[]` |
+| GET | `/api/requirements/{id}/resumes/{profileId}` | | `ResumeDocDto`; `resume` is null until someone saves a copy, so Sales can draft one |
+| PUT | `/api/requirements/{id}/resumes/{profileId}` | `{ data: ResumeData }` | `{ updatedAt }`; Sales builds or edits the tailored copy, the candidate is notified |
+| GET | `/api/resume-ai/status` | | `{ enabled }` (false unless `Ai:Provider` is set) |
+| POST | `/api/resume-ai/bullet` \| `/summary` \| `/review` | `{ requirementId, resume, text? }` | `{ text }` or `{ score, strengths, gaps, suggestions }`; 503 when AI is off |
+| POST | `/api/requirements/{id}/resume-request` | `{ profileId }` | 204; asks the candidate to tailor their resume |
 | GET | `/api/interviews/clashes` | `?profileIds=a,b&startsAt=&durationMinutes=&ignoreInterviewId=` | `ClashDto[]` |
 | GET | `/api/interviews/feedback-due` | | `FeedbackDueDto[]` past interviews without results |
 | POST | `/api/requirements/{id}/interviews` | `{ mode: group \| individual, startsAt, durationMinutes, meetingUrl?, profileIds?, title?, allowClash? }` (defaults to the shortlist) | `InterviewDto[]`; 409 on a clash unless `allowClash`; notifies everyone with an `.ics` |

@@ -192,6 +192,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         { path: '/candidate/overview', label: 'Overview', icon: 'overview' },
         { path: '/candidate/opportunities', label: 'Opportunities', icon: 'target' },
         { path: '/candidate/interviews', label: 'Interviews', icon: 'calendar' },
+        { path: '/candidate/resume', label: 'Resume', icon: 'file' },
         { path: '/candidate/profile', label: 'My profile', icon: 'user' },
       ]
     : [
@@ -237,7 +238,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   async switchView(area: 'candidate' | 'sales') {
     if (this.auth.role() === 'admin') { await this.router.navigateByUrl(this.auth.homeFor(area)); return; }
     if ((area === 'candidate') === this.isCandidateArea()) return;
-    const demo = area === 'candidate' ? 'ankit.sharma@demo.55' : 'sagar.j@demo.55';
+    const demo = area === 'candidate' ? 'john.carter@demo.55' : 'paul.bennett@demo.55';
     try {
       await this.auth.signInDemo(demo);
       await this.rt.start();

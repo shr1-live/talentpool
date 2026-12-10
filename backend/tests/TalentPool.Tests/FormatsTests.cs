@@ -16,12 +16,12 @@ public class FormatsTests
     [Fact]
     public void Calendar_invite_has_utc_times_uid_and_attendee()
     {
-        var ics = Ics.For(Iv(), "Interview: .NET + Angular lead", "sagar@company.com", new[] { "ankit@company.com" });
+        var ics = Ics.For(Iv(), "Interview: .NET + Angular lead", "paul@company.com", new[] { "john@company.com" });
         Assert.Contains("METHOD:REQUEST", ics);
         Assert.Contains("UID:22222222-0000-0000-0000-000000000001@talentpool", ics);
         Assert.Contains("DTSTART:20261210T053000Z", ics);
         Assert.Contains("DTEND:20261210T063000Z", ics);
-        Assert.Contains("ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:ankit@company.com", ics);
+        Assert.Contains("ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:john@company.com", ics);
         Assert.Contains("SUMMARY:Interview: .NET + Angular lead", ics);
         Assert.True(ics.EndsWith("END:VCALENDAR\r\n"), "lines end with CRLF");
     }
@@ -48,10 +48,10 @@ public class FormatsTests
     [Fact]
     public void Csv_quotes_commas_and_blocks_formulas()
     {
-        var csv = Csv.Build(new[] { "Name", "Note" }, new[] { new object?[] { "Sharma, Ankit", "=HYPERLINK(\"x\")" }, new object?[] { null, 5 } });
+        var csv = Csv.Build(new[] { "Name", "Note" }, new[] { new object?[] { "Carter, John", "=HYPERLINK(\"x\")" }, new object?[] { null, 5 } });
         var lines = csv.TrimStart('﻿').Split("\r\n");
         Assert.Equal("Name,Note", lines[0]);
-        Assert.Equal("\"Sharma, Ankit\",\"'=HYPERLINK(\"\"x\"\")\"", lines[1]);
+        Assert.Equal("\"Carter, John\",\"'=HYPERLINK(\"\"x\"\")\"", lines[1]);
         Assert.Equal(",5", lines[2]);
         Assert.True(csv.StartsWith('﻿'), "BOM so Excel reads UTF-8");
     }
