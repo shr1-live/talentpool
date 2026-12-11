@@ -18,7 +18,7 @@ type Period = '30d' | '90d' | '12m';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <tp-page-header title="Dashboard">
+      <tp-page-header title="Overview">
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
@@ -27,9 +27,9 @@ type Period = '30d' | '90d' | '12m';
 
       @if (data(); as d) {
         <div class="grid grid--stretch kpis" style="--min: 200px; gap: 16px">
-          <tp-kpi label="Interviews" icon="calendar" [value]="d.kpis.interviewsScheduled" [spark]="seriesOf('scheduled')" sparkColor="var(--c2)" [delta]="deltaOf('scheduled')" />
+          <tp-kpi label="Interviews" icon="calendar" [value]="d.kpis.interviewsScheduled" [spark]="seriesOf('scheduled')" sparkColor="var(--c4)" [delta]="deltaOf('scheduled')" />
           <tp-kpi label="Appeared" icon="check-circle" [value]="d.kpis.interviewsAppeared" [spark]="seriesOf('appeared')" [delta]="deltaOf('appeared')" [note]="d.kpis.showRate + '% show rate'" tone="good" />
-          <tp-kpi label="Hired" icon="sparkle" [value]="d.kpis.selected" [spark]="seriesOf('selected')" sparkColor="var(--c3)" [delta]="deltaOf('selected')" [note]="d.kpis.selectionRate + '% of appeared'" tone="good" />
+          <tp-kpi label="Hired" icon="sparkle" [value]="d.kpis.selected" [spark]="seriesOf('selected')" sparkColor="var(--c2)" [delta]="deltaOf('selected')" [note]="d.kpis.selectionRate + '% of appeared'" tone="good" />
           <tp-kpi label="Open requirements" icon="briefcase" [value]="d.kpis.openRequirements" [note]="d.kpis.avgDaysToShortlist + ' days to shortlist'" />
           <tp-kpi label="Profiles" icon="users" [value]="d.kpis.registeredProfiles" [note]="d.kpis.availableProfiles + ' available full-time'" />
         </div>
@@ -75,22 +75,13 @@ type Period = '30d' | '90d' | '12m';
               </table>
             </div>
           }
-          @if (d.techStack.length && techView() === 'chart') {
-            <div class="row" style="gap: 6px">
-              @for (t of d.techStack; track t.skill) {
-                @if (t.status === 'Most hired' || t.status === 'Short supply') {
-                  <span class="chip" [class.chip--brand]="t.status === 'Most hired'" [class.chip--warn]="t.status === 'Short supply'">{{ t.skill }} · {{ t.status }}</span>
-                }
-              }
-            </div>
-          }
         </section>
 
         <div class="split">
           <section class="card">
             <div class="card__head"><h2 class="h2">Clients</h2><span class="tiny">Interviews and hires</span></div>
             @if (d.clients.length) {
-              <tp-bar-chart [labels]="clientLabels()" [series]="clientSeries()" [height]="250" />
+              @if (d.clients.length >= 4) {<tp-bar-chart [labels]="clientLabels()" [series]="clientSeries()" [height]="250" />}
               <ul class="clients">
                 @for (c of d.clients.slice(0, 4); track c.client; let first = $first) {
                   <li>
@@ -134,25 +125,25 @@ export class SalesDashboardComponent implements OnInit {
   readonly periodLabel = computed(() => ({ '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months' })[this.period()]);
   readonly trendLabels = computed(() => this.data()?.trend.map(t => t.label) ?? []);
   readonly trendSeries = computed<ChartSeries[]>(() => [
-    { name: 'Scheduled', color: 'var(--c2)', values: this.seriesOf('scheduled') },
+    { name: 'Scheduled', color: 'var(--c4)', values: this.seriesOf('scheduled') },
     { name: 'Appeared', color: 'var(--c1)', values: this.seriesOf('appeared') },
-    { name: 'Hired', color: 'var(--c3)', values: this.seriesOf('selected') },
+    { name: 'Hired', color: 'var(--c2)', values: this.seriesOf('selected') },
   ]);
   readonly techTop = computed(() => (this.data()?.techStack ?? []).slice(0, 8));
   readonly techLabels = computed(() => this.techTop().map(t => t.skill));
   readonly techSeries = computed<ChartSeries[]>(() => [
     { name: 'Open asks', color: 'var(--c1)', values: this.techTop().map(t => t.demand) },
-    { name: 'Profiles', color: 'var(--c2)', values: this.techTop().map(t => t.supply) },
-    { name: 'Hired', color: 'var(--c3)', values: this.techTop().map(t => t.selected) },
+    { name: 'Profiles', color: 'var(--c4)', values: this.techTop().map(t => t.supply) },
+    { name: 'Hired', color: 'var(--c2)', values: this.techTop().map(t => t.selected) },
   ]);
   readonly clientTop = computed(() => (this.data()?.clients ?? []).slice(0, 6));
   readonly clientLabels = computed(() => this.clientTop().map(c => c.client.split(/[ ,]/)[0]!));
   readonly clientSeries = computed<ChartSeries[]>(() => [
-    { name: 'Interviews', color: 'var(--c2)', values: this.clientTop().map(c => c.interviews) },
-    { name: 'Hired', color: 'var(--c3)', values: this.clientTop().map(c => c.selected) },
+    { name: 'Interviews', color: 'var(--c1)', values: this.clientTop().map(c => c.interviews) },
+    { name: 'Hired', color: 'var(--c2)', values: this.clientTop().map(c => c.selected) },
   ]);
   readonly availabilitySlices = computed<DonutSlice[]>(() => {
-    const colors = ['var(--c1)', 'var(--c2)', 'var(--c4)', 'var(--c3)'];
+    const colors = ['var(--c4)', 'var(--c3)', 'var(--c1)', 'var(--c2)'];
     return (this.data()?.availability ?? []).map((b, i) => ({ label: b.label, value: b.count, color: colors[i % colors.length]! }));
   });
 
@@ -165,7 +156,8 @@ export class SalesDashboardComponent implements OnInit {
   /** Change of the last bucket against the one before it. */
   deltaOf(key: 'scheduled' | 'appeared' | 'selected'): number | null {
     const v = this.seriesOf(key);
-    if (v.length < 2 || !v[v.length - 2]) return null;
+    // A change from 1 to 2 is "+100%" but means nothing; only show it once there is something to compare.
+    if (v.length < 2 || (v[v.length - 2] ?? 0) < 3) return null;
     return Math.round(((v[v.length - 1]! - v[v.length - 2]!) / v[v.length - 2]!) * 100);
   }
 

@@ -297,7 +297,7 @@ public static class SalesEndpoints
                 i.Participants.Where(p => p.Outcome == Outcomes.Pending && p.Rsvp != RsvpStatus.Declined).Select(p => p.ToDto()).ToArray())).ToArray();
         });
 
-        g.MapPost("/requirements/{id:guid}/interviews", async (Guid id, ScheduleInterviewRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        g.MapPost("/requirements/{id:guid}/interviews", async (Guid id, ScheduleInterviewRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, MicrosoftGraph graph, CancellationToken ct) =>
         {
             var r = await db.Requirements.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (r is null) return Results.NotFound();
@@ -338,17 +338,33 @@ public static class SalesEndpoints
             await MoveStageAsync(db, id, people, PipelineStages.Interview, me.Id, ct);
             await db.SaveChangesAsync(ct);
 
+            // Microsoft 365: an Outlook event per interview (Outlook sends the invites), with a Teams link when none was given.
+            if (graph.Enabled)
+            {
+                var emails = await db.Profiles.Where(p => people.Contains(p.Id)).Select(p => new { p.Id, p.Email, p.FullName }).ToListAsync(ct);
+                foreach (var iv in created)
+                {
+                    var who = emails.Where(e => iv.Participants.Any(p => p.ProfileId == e.Id)).Select(e => (e.Email, e.FullName)).Append((me.Email, me.FullName));
+                    var ev = await graph.CreateAsync(iv, $"Interview: {r.Title}{(round > 1 ? $" (round {round})" : "")}",
+                        $"Interview for {r.Title}. Accept or decline in TalentPool too, so Sales can see it.", who, ct);
+                    if (ev is null) continue;
+                    iv.GraphEventId = ev.Id;
+                    if (string.IsNullOrWhiteSpace(iv.MeetingUrl) && ev.JoinUrl is not null) iv.MeetingUrl = ev.JoinUrl;
+                }
+                await db.SaveChangesAsync(ct);
+            }
+
             foreach (var iv in created)
                 await notify.SendAsync(iv.Participants.Select(p => p.ProfileId), NotificationTypes.Invite, $"Interview invite: {r.Title}{(round > 1 ? $" (round {round})" : "")}",
                     $"{iv.StartsAt:ddd d MMM, HH:mm} UTC, {iv.DurationMinutes} min, {(iv.Mode == InterviewModes.Group ? "group interview" : "one-to-one")}. Please accept or decline in TalentPool.",
-                    r.Id, iv.Id, me, ct, ics: person => Ics.For(iv, $"Interview: {r.Title}", me.Email, new[] { person.Email }));
+                    r.Id, iv.Id, me, ct, ics: iv.GraphEventId is null ? person => Ics.For(iv, $"Interview: {r.Title}", me.Email, new[] { person.Email }) : null);
             await notify.LogAsync(me.Id, r.Id, $"{(body.Mode == InterviewModes.Group ? "Group invite" : "Individual invites")} sent to {people.Count} for {r.Title}", ct);
 
             var ids = created.Select(c => c.Id).ToList();
             return Results.Ok((await InterviewQuery(db).Where(i => ids.Contains(i.Id)).ToListAsync(ct)).Select(i => i.ToDto()).ToArray());
         });
 
-        g.MapPut("/interviews/{id:guid}/reschedule", async (Guid id, RescheduleRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        g.MapPut("/interviews/{id:guid}/reschedule", async (Guid id, RescheduleRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, MicrosoftGraph graph, CancellationToken ct) =>
         {
             var iv = await db.Interviews.Include(i => i.Participants).Include(i => i.Requirement).FirstOrDefaultAsync(i => i.Id == id, ct);
             if (iv is null) return Results.NotFound();
@@ -365,12 +381,13 @@ public static class SalesEndpoints
             // A new time needs a new answer, except from people who already declined the role.
             foreach (var p in iv.Participants.Where(p => p.Rsvp != RsvpStatus.Declined)) { p.Rsvp = RsvpStatus.Pending; p.RsvpReason = null; p.RsvpAt = null; }
             await db.SaveChangesAsync(ct);
+            if (iv.GraphEventId is not null) await graph.MoveAsync(iv.GraphEventId, iv.StartsAt, iv.DurationMinutes, ct);
 
             var ids = iv.Participants.Select(p => p.ProfileId).ToList();
             var reason = string.IsNullOrWhiteSpace(body.Reason) ? "" : $" Reason: {body.Reason.Trim()}";
             await notify.SendAsync(ids, NotificationTypes.Reschedule, "Interview rescheduled: " + iv.Requirement!.Title,
                 $"Now {iv.StartsAt:ddd d MMM, HH:mm} UTC (was {was:ddd d MMM, HH:mm}).{reason}", iv.RequirementId, iv.Id, me, ct,
-                ics: person => Ics.For(iv, $"Interview: {iv.Requirement.Title}", me.Email, new[] { person.Email }));
+                ics: iv.GraphEventId is null ? person => Ics.For(iv, $"Interview: {iv.Requirement.Title}", me.Email, new[] { person.Email }) : null);
             await notify.PingAsync(ids, "interviews", ct);
             await notify.LogAsync(me.Id, iv.RequirementId, $"Interview rescheduled for {iv.Requirement.Title}: now {iv.StartsAt:ddd d MMM HH:mm} (was {was:ddd d MMM HH:mm})", ct);
             return Results.Ok((await InterviewQuery(db).FirstAsync(i => i.Id == id, ct)).ToDto());
@@ -476,17 +493,18 @@ public static class SalesEndpoints
             return Results.Ok(new AllocationDto(Guid.Empty, project, body.HoursPerWeek, body.StartDate, body.EndDate, now));
         });
 
-        g.MapDelete("/interviews/{id:guid}", async (Guid id, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        g.MapDelete("/interviews/{id:guid}", async (Guid id, CurrentUser cu, AppDbContext db, NotificationService notify, MicrosoftGraph graph, CancellationToken ct) =>
         {
             var iv = await db.Interviews.Include(i => i.Participants).Include(i => i.Requirement).FirstOrDefaultAsync(i => i.Id == id, ct);
             if (iv is null) return Results.NotFound();
             iv.Status = InterviewStatuses.Cancelled;
             iv.IcalSequence++;
             await db.SaveChangesAsync(ct);
+            if (iv.GraphEventId is not null) await graph.CancelAsync(iv.GraphEventId, "This interview is cancelled.", ct);
             var me = await cu.GetAsync(ct);
             await notify.SendAsync(iv.Participants.Select(p => p.ProfileId), NotificationTypes.System, "Interview cancelled: " + iv.Requirement!.Title,
                 $"The interview on {iv.StartsAt:ddd d MMM, HH:mm} UTC is cancelled.", iv.RequirementId, iv.Id, me, ct,
-                ics: person => Ics.For(iv, $"Interview: {iv.Requirement.Title}", me.Email, new[] { person.Email }, cancel: true));
+                ics: iv.GraphEventId is null ? person => Ics.For(iv, $"Interview: {iv.Requirement.Title}", me.Email, new[] { person.Email }, cancel: true) : null);
             return Results.NoContent();
         });
 

@@ -56,6 +56,7 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | GET | `/api/requirements/{id}/interviews` | | `InterviewDto[]` |
 | GET | `/api/requirements/{id}/resumes/{profileId}` | | `ResumeDocDto`; `resume` is null until someone saves a copy, so Sales can draft one |
 | PUT | `/api/requirements/{id}/resumes/{profileId}` | `{ data: ResumeData }` | `{ updatedAt }`; Sales builds or edits the tailored copy, the candidate is notified |
+| POST | `/api/client-errors` | `{ message, stack, url, release }` | 204; browser error report, rate limited |
 | GET | `/api/resume-ai/status` | | `{ enabled }` (false unless `Ai:Provider` is set) |
 | POST | `/api/resume-ai/bullet` \| `/summary` \| `/review` | `{ requirementId, resume, text? }` | `{ text }` or `{ score, strengths, gaps, suggestions }`; 503 when AI is off |
 | POST | `/api/requirements/{id}/resume-request` | `{ profileId }` | 204; asks the candidate to tailor their resume |

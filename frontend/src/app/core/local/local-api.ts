@@ -54,7 +54,7 @@ function load(): Db {
     if (raw) {
       const stored = JSON.parse(raw) as Db;
       // Data from before version 3 has the old demo people, so it starts again from the new seed.
-      if (stored.version >= 3 && stored.version <= DB_VERSION) {
+      if (stored.version >= 5 && stored.version <= DB_VERSION) {
         const db = migrateDb(stored);
         if (ensureTestAccounts(db) || stored.version !== DB_VERSION) save(db);
         runJobs(db);
@@ -63,8 +63,6 @@ function load(): Db {
     }
   } catch { /* corrupt or blocked: start again */ }
   const db = createSeed();
-  ensureTestAccounts(db);
-  seedNotifications(db);
   save(db);
   return db;
 }
@@ -79,14 +77,6 @@ export function resetLocalData() {
     for (const key of Object.keys(localStorage)) if (key === DB_KEY || key.startsWith('tp.local.resume.')) localStorage.removeItem(key);
   } catch { /* ignore */ }
   emit({ kind: 'changed', profileIds: 'all', topic: 'reset' });
-}
-
-/** The seed's open requirements were "auto-notified" (see its activity log); create those notifications. */
-function seedNotifications(db: Db) {
-  for (const r of db.requirements.filter(x => x.status === 'open')) {
-    const sender = db.profiles.find(p => p.id === r.createdBy) ?? null;
-    autoNotify(db, r, rankFor(db, r), sender, false);
-  }
 }
 
 // ------------------------------------------------------------------ helpers
@@ -606,7 +596,17 @@ export async function hashPassword(password: string): Promise<string> {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-const HUES = ['#D4DBFF', '#E3FFF0', '#FFEDA9', '#F1EBFF'];
+const HUES = ['#D4DBFF', '#E6E9FB', '#FFEDA9', '#F1EBFF'];
+
+/** Changes a local account's password after checking the current one. */
+export async function localChangePassword(email: string, current: string, next: string): Promise<void> {
+  const db = load();
+  const p = db.profiles.find(x => x.email.toLowerCase() === email.toLowerCase());
+  if (!p || !p.passwordHash || p.passwordHash !== await hashPassword(current)) throw new Error('Your current password is not right.');
+  if (next.length < 8) throw new Error('Use at least 8 characters for the new password.');
+  p.passwordHash = await hashPassword(next);
+  save(db);
+}
 
 export async function localRegister(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<void> {
   const email = input.email.trim().toLowerCase();
@@ -628,14 +628,14 @@ export async function localRegister(input: { fullName: string; email: string; pa
   emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
 }
 
-/** Demo accounts have no password: any password works for them, like the one-click buttons. */
+/** Every account needs its password; the demo people use TEST_PASSWORD. */
 export async function localSignIn(email: string, password: string): Promise<void> {
   const db = load();
   const p = db.profiles.find(x => x.email.toLowerCase() === email.trim().toLowerCase());
   if (!p) {
-    throw new Error('No account with that email in this browser. Try test.candidate@talentpool.local with Test@1234, or create an account.');
+    throw new Error('Wrong email or password.');
   }
-  if (p.passwordHash && p.passwordHash !== await hashPassword(password)) throw new Error('Wrong email or password.');
+  if (!p.passwordHash || p.passwordHash !== await hashPassword(password)) throw new Error('Wrong email or password.');
 }
 
 // ------------------------------------------------------------------ request handling
@@ -663,7 +663,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if (m === 'GET' && path === '/health') return { status: 'ok', source: 'local' };
   if (m === 'GET' && path === '/api/skills') return [...db.skills].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
     .map(s => ({ id: s.id, slug: s.slug, name: s.name, category: s.category }));
-  if (m === 'GET' && path === '/api/demo/accounts') return db.profiles.filter(p => !p.passwordHash)
+  if (m === 'GET' && path === '/api/demo/accounts') return db.profiles.filter(p => p.email.endsWith('@demo.55'))
     .sort((a, b) => a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName)).slice(0, 20)
     .map(p => ({ email: p.email, fullName: p.fullName, role: p.role, title: p.title }));
 

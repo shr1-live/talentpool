@@ -98,7 +98,7 @@ export class RingComponent {
     .kpi__delta { font: 700 12px/1 var(--font-ui); color: var(--good); white-space: nowrap; }
     .kpi__delta--down { color: var(--alert); }
     .kpi__note { font: 500 12px/1.4 var(--font-ui); color: var(--faint); }
-    .kpi__note--good { color: var(--good); } .kpi__note--warn { color: var(--warn); }
+    .kpi__note--good { color: var(--muted); } .kpi__note--warn { color: var(--warn); }
   `],
 })
 export class KpiComponent {

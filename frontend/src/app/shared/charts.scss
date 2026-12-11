@@ -1,6 +1,6 @@
 /* Shared chart styles. Theme colours come from CSS variables. */
 svg { display: block; overflow: visible; font-family: var(--font-ui); }
-.grid { stroke: var(--hair); stroke-width: 1; }
+.grid { stroke: var(--hair); stroke-width: 1; stroke-dasharray: 2 4; }
 .ytick, .xtick { fill: var(--faint); font-size: 11px; font-weight: 500; }
 .line { fill: none; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .area { fill-opacity: 0.08; stroke: none; }
@@ -48,7 +48,7 @@ svg { display: block; overflow: visible; font-family: var(--font-ui); }
 .fn__top b { font-weight: 700; }
 .fn__bar { height: 10px; border-radius: var(--r-pill); background: var(--track); overflow: hidden; }
 .fn__bar span { display: block; height: 100%; background: var(--c1); border-radius: inherit; transition: width 300ms ease; }
-.fn__bar .fn__bar--last { background: var(--c3); }
+.fn__bar .fn__bar--last { background: var(--c2); }
 .fn__rate { display: block; margin-top: 4px; font: 500 11px var(--font-ui); font-style: normal; color: var(--faint); }
 
 .spark__area { fill-opacity: 0.12; stroke: none; }

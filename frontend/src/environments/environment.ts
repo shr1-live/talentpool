@@ -10,4 +10,7 @@ export const environment = {
   demoMode: true,
   /** 'auto': use the API when it answers /health, otherwise data saved in this browser. 'api' or 'local' to force one. */
   dataSource: 'auto',
+  /** Optional Sentry DSN for browser error monitoring. */
+  sentryDsn: '',
+  release: 'local',
 };

@@ -1,3 +1,5 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +45,9 @@ builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddHttpClient("teams");
 builder.Services.Configure<AiOptions>(config.GetSection("Ai"));
 builder.Services.AddHttpClient("ai");
+builder.Services.Configure<MicrosoftOptions>(config.GetSection("Microsoft"));
+builder.Services.AddHttpClient("graph");
+builder.Services.AddSingleton<MicrosoftGraph>();
 builder.Services.AddSingleton<AiClient>();
 builder.Services.AddSingleton<TeamsNotifier>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TeamsNotifier>());
@@ -63,6 +68,19 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin => origins.Contains(origin) || origins.Any(a => a.StartsWith("*.") && new Uri(origin).Host.EndsWith(a[1..])))
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
+// Abuse limits per client IP: a general cap, and a tighter one for AI calls (they cost money) and sign-in helpers.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) => await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests. Wait a minute and try again." }, ct);
+    static string Key(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c =>
+        RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:PerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("ai", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:AiPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("auth", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 12 * 1024 * 1024); // resumes are capped at 10 MB
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o => o.CustomSchemaIds(t => t.FullName!.Replace("+", ".")));
 builder.Services.AddProblemDetails();
@@ -72,11 +90,30 @@ var app = builder.Build();
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {
     var ex = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
+    if (ex is not UnauthorizedAccessException)
+        ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Errors")
+            .LogError(ex, "Unhandled error on {Method} {Path} (trace {Trace})", ctx.Request.Method, ctx.Request.Path, ctx.TraceIdentifier);
     ctx.Response.StatusCode = ex is UnauthorizedAccessException ? 401 : 500;
     await ctx.Response.WriteAsJsonAsync(new { error = ex is UnauthorizedAccessException ? "Sign in again." : "Something went wrong. It has been logged." });
 }));
 
+// Security headers on every API response.
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "no-referrer";
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    if (!ctx.Request.Path.StartsWithSegments("/swagger")) h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains";
+    await next();
+});
+if (!app.Environment.IsDevelopment() && config.GetValue<bool>("Auth:DemoMode"))
+    app.Logger.LogWarning("Auth:DemoMode is on: anyone can sign in as a demo account without a password. Turn it off for real use.");
+
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -89,6 +126,16 @@ if (app.Environment.IsDevelopment() || config.GetValue<bool>("Swagger:Enabled"))
 app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync(ct), demoMode = config.GetValue<bool>("Auth:DemoMode") }));
 
+// Error monitoring: the web app reports its own crashes here, so they land in the same logs as API errors
+// (Render log stream, or Application Insights / Sentry if the host forwards logs). Small, rate limited, no personal data.
+app.MapPost("/api/client-errors", (ClientErrorReport body, HttpContext ctx, ILoggerFactory lf) =>
+{
+    static string Cut(string? s, int n) => string.IsNullOrEmpty(s) ? "" : s.Length > n ? s[..n] : s;
+    lf.CreateLogger("ClientErrors").LogError("Web app error: {Message} at {Url} ({Release}) {Stack}",
+        Cut(body.Message, 500), Cut(body.Url, 300), Cut(body.Release, 40), Cut(body.Stack, 4000));
+    return Results.NoContent();
+}).RequireRateLimiting("auth");
+
 app.MapGet("/api/skills", async (SkillCatalog catalog, CancellationToken ct) =>
     (await catalog.AllAsync(ct)).Select(s => new SkillDto(s.Id, s.Slug, s.Name, s.Category)).ToArray());
 
@@ -98,7 +145,7 @@ app.MapGet("/api/demo/accounts", async (AppDbContext db, CancellationToken ct) =
         ? Results.NotFound()
         : Results.Ok(await db.Profiles.AsNoTracking().Where(p => p.UserId == null && p.Active)
             .OrderBy(p => p.Role).ThenBy(p => p.FullName)
-            .Select(p => new { p.Email, p.FullName, p.Role, p.Title }).Take(20).ToListAsync(ct)));
+            .Select(p => new { p.Email, p.FullName, p.Role, p.Title }).Take(20).ToListAsync(ct))).RequireRateLimiting("auth");
 
 // Local resume files, development only (production uses Supabase Storage signed URLs).
 // Paths contain the profile id and a timestamp, so they are not guessable.
@@ -123,3 +170,5 @@ app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 app.Run();
 
 public partial class Program { }
+
+public sealed record ClientErrorReport(string? Message, string? Stack, string? Url, string? Release);

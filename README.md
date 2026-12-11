@@ -44,16 +44,24 @@ npm install
 npm start                       # http://localhost:4200
 ```
 
-Sign in with a demo account on the sign-in page (John Carter is a candidate, Paul Bennett is Sales). No password is needed in demo mode.
+Sign in with a demo account on the sign-in page (John Carter is a candidate, Paul Bennett is Sales). With the API, demo accounts need `Auth:DemoMode=true`; turn it off for real use.
 
-**Front end only (no Docker, no .NET):** run just step 2. When the API doesn't answer, the app switches to local data: the same demo people, requirements and interview history, kept in your browser. Everything works (profiles, resumes, ranking, notes, shortlists, invites, reschedules, dashboards, creating accounts), and changes show live in other tabs of the same browser. Open Sales in one tab and Candidate in another to watch notifications arrive. The account menu shows "Data saved in this browser" and has **Reset demo data**.
+**Front end only (no Docker, no .NET):** run just step 2. When the API doesn't answer, the app switches to local data: the same demo people, requirements and interview history, kept in your browser. Everything works (profiles, resumes, ranking, notes, shortlists, invites, reschedules, dashboards, creating accounts), and changes show live in other tabs of the same browser. Sign in as Sales in one browser and as a candidate in another (or a private window) to watch notifications arrive. The account menu shows "Data saved in this browser" and has **Reset demo data**.
 
-| Sign in with (browser data) | Password | Role |
+All demo accounts use the password **`Test@1234`** in browser-data mode (the sign-in page shows one-click buttons for each). Each account sees only its own area: Sales and admin land on the Sales dashboard, candidates on their own overview. Sign out to switch.
+
+| Account | Role | Where they are in the story |
 |---|---|---|
-| `test.candidate@talentpool.local` | `Test@1234` | Candidate |
-| `test.sales@talentpool.local` | `Test@1234` | Sales |
-| `test.admin@talentpool.local` | `Test@1234` | Admin (Sales pages plus **Admin** in the account menu) |
-| Any `@demo.55` demo account, e.g. `john.carter@demo.55`, `paul.bennett@demo.55`, `sarah.mitchell@demo.55` (admin) | any | as listed |
+| `paul.bennett@demo.55` | Sales | Owns the .NET + Angular role (round 2 pending) and the new AI data role |
+| `emma.clarke@demo.55` | Sales | Owns the React role: interview tomorrow, one candidate asked to move it |
+| `sarah.mitchell@demo.55` | Admin | Sales area plus **Admin** in the account menu |
+| `john.carter@demo.55` | Candidate | Selected for the .NET + Angular role, waiting to be allocated |
+| `james.wilson@demo.55` | Candidate | Through to round 2 of the same role, interview in 2 days |
+| `sophie.taylor@demo.55` | Candidate | Interested in the React role; Emma built her resume; interview tomorrow |
+| `chloe.adams@demo.55` | Candidate | On the bench 41 days; asked to reschedule the React interview |
+| `daniel.harris@demo.55` | Candidate | On a project ending in 12 days; just notified about the AI data role |
+
+The full story is in [docs/DEMO-DATA.md](docs/DEMO-DATA.md).
 
 Browser data belongs to one browser: an account created in Chrome doesn't exist in Edge or on another computer. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#local-data-mode).
 

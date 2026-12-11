@@ -23,18 +23,22 @@
   --input-bg: #ffffff;
   --tint: #eef0fb;
   --nav-bg: rgba(255, 255, 255, 0.9);
-  --good: #1e6b2e;
-  --good-bg: #e3fff0;
+  /* "good" states use the brand blue, not green: one colour family across the app */
+  --good: #1f2f9e;
+  --good-bg: #e6e9fb;
   --warn: #7a4300;
   --warn-bg: #ffeda9;
   --learn: #000090;
   --learn-bg: #d4dbff;
   --alert: #c62828;
-  --c1: #000099;
-  --c2: #6f8fd9;
-  --c3: #1e6b2e;
-  --c4: #aca6ff;
-  --track: #e6e8f5;
+  /* charts: colour-blind-safe categorical set (Tableau / Okabe-Ito style): blue, orange, violet, slate.
+     Distinct hues with similar weight, so no two series look alike and none clash with the brand navy. */
+  --c1: #2458d6;
+  --c2: #f08a24;
+  --c3: #7a4cd9;
+  --c4: #8d97a8;
+  --c5: #e2e6fa;
+  --track: #eceefa;
   --switch-on: #000099;
   --switch-off: #c9cbd8;
   --seg-bg: #eef0fb;
@@ -51,7 +55,7 @@
   --w-head: 600;
   --track-head: -0.015em;
   --toast-bg: #000090;
-  --chart-r: 0px;
+  --chart-r: 2px;
 }
 
 [data-theme='industry'] {
@@ -74,19 +78,20 @@
   --input-bg: #ffffff;
   --tint: #f0f6ff;
   --nav-bg: rgba(251, 251, 253, 0.82);
-  --good: #1d7a35;
-  --good-bg: #e3f6e8;
+  --good: #0a4fa8;
+  --good-bg: #e6f0fd;
   --warn: #a33d00;
   --warn-bg: #fff1e6;
   --learn: #6e3fc9;
   --learn-bg: #f1ebff;
   --alert: #e30000;
   --c1: #0071e3;
-  --c2: #8ec1f5;
-  --c3: #1d7a35;
-  --c4: #bf4800;
-  --track: #e8e8ed;
-  --switch-on: #34c759;
+  --c2: #ff9500;
+  --c3: #af52de;
+  --c4: #8e8e93;
+  --c5: #e8eef7;
+  --track: #ececf0;
+  --switch-on: #0071e3;
   --switch-off: #d2d2d7;
   --seg-bg: rgba(118, 118, 128, 0.12);
   --seg-on-bg: #ffffff;
@@ -289,3 +294,112 @@ input[type='range'] { width: 100%; height: 28px; accent-color: var(--primary); }
   .card { padding: 18px; }
   .table th, .table td { padding: 12px; }
 }
+
+/* ================================================================ details
+   The small things: select arrows, date pickers, checkboxes, pressed and disabled states, focus rings,
+   scrollbars, dialogs. One place, so every screen gets them. */
+
+::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+a:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* focus: one ring everywhere, only for keyboard users */
+:focus:not(:focus-visible) { outline: none; }
+.btn:focus-visible, .icon-btn:focus-visible, .seg button:focus-visible, .pill:focus-visible, .chip button:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 2px;
+}
+
+/* buttons: pressed, busy and disabled look the same on every screen */
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .pill:active, .seg button:active { transform: translateY(1px); }
+.btn { transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 80ms ease; }
+.btn > tp-icon, .icon-btn > tp-icon { pointer-events: none; }
+.btn--primary { box-shadow: 0 1px 0 color-mix(in srgb, #000 12%, transparent); }
+.btn--primary:disabled { background: color-mix(in srgb, var(--primary) 55%, var(--surface-3)); opacity: 1; }
+.btn--secondary:disabled, .btn--ghost:disabled { color: var(--faint); background: var(--surface-2); border-color: var(--hair); opacity: 1; }
+.btn--danger { border-color: color-mix(in srgb, var(--alert) 30%, transparent); }
+.btn--danger:hover:not(:disabled) { border-color: var(--alert); }
+.btn--plain:disabled { color: var(--faint); text-decoration: none; }
+.btn[aria-busy='true'] { cursor: progress; }
+.icon-btn { color: var(--muted); transition: background 140ms ease, color 140ms ease; }
+.icon-btn:hover:not(:disabled) { color: var(--ink); }
+.icon-btn:disabled { color: var(--input-border); cursor: not-allowed; background: transparent; }
+.icon-btn[aria-expanded='true'] { background: var(--surface-3); color: var(--ink); }
+
+/* select: one custom arrow, no native chrome */
+.select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6b80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+}
+.select:focus { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.select:invalid, .select option[disabled] { color: var(--faint); }
+.select option { color: var(--ink); }
+
+/* inputs: disabled, read-only, invalid after touch, date and number details */
+.input:disabled, .select:disabled, .textarea:disabled { background: var(--surface-2); color: var(--faint); cursor: not-allowed; border-color: var(--hair); }
+.input[readonly] { background: var(--surface-2); }
+.input.ng-invalid.ng-touched, .textarea.ng-invalid.ng-touched, .select.ng-invalid.ng-touched { border-color: var(--alert); }
+.input.ng-invalid.ng-touched:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--alert) 16%, transparent); }
+.input[type='date'], .input[type='month'], .input[type='datetime-local'], .input[type='time'] { padding-right: 10px; font-variant-numeric: tabular-nums; }
+.input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.55; padding: 4px; border-radius: 4px; }
+.input::-webkit-calendar-picker-indicator:hover { opacity: 1; background: var(--surface-3); }
+.input[type='number'] { font-variant-numeric: tabular-nums; }
+.input[type='number']::-webkit-inner-spin-button { opacity: 0.5; }
+.input[type='search']::-webkit-search-cancel-button { cursor: pointer; }
+.input::file-selector-button {
+  margin-right: 12px; border: 1px solid var(--input-border); border-radius: var(--r-control); background: var(--surface-2);
+  padding: 6px 12px; font: 600 13px var(--font-ui); color: var(--link); cursor: pointer;
+}
+.textarea { line-height: 1.5; }
+
+/* checkboxes and radios: same size and colour as the rest of the controls */
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; flex: 0 0 auto; }
+input[type='checkbox']:disabled, input[type='radio']:disabled { cursor: not-allowed; }
+
+/* segmented controls and pills: disabled */
+.seg button:disabled, .pill:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* chips: removable ones line up with plain ones */
+.chip { line-height: 1; }
+.chip tp-icon { flex: 0 0 auto; }
+
+/* native disclosure triangle replaced by a rotating chevron */
+details > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before {
+  content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform 140ms ease; margin-right: 2px;
+}
+details[open] > summary::before { transform: rotate(45deg); }
+
+/* dialogs */
+dialog::backdrop { background: rgba(10, 10, 35, 0.42); backdrop-filter: blur(2px); }
+dialog[open] { animation: dlg 160ms ease-out; }
+@keyframes dlg { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* tables: header stays readable on long lists; numbers align */
+.table thead th { position: sticky; top: 0; z-index: 1; }
+.table td.num, .table th.num { text-align: right; }
+
+/* thin, quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--input-border) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--input-border); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--faint); }
+
+/* code and keyboard hints */
+code, kbd { font: 500 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 2px 6px; border-radius: 4px; background: var(--surface-3); color: var(--ink); }
+
+/* touch targets on phones */
+@media (pointer: coarse) {
+  .btn--sm { min-height: 40px; }
+  .icon-btn--sm { width: 40px; height: 40px; }
+  .seg--sm button { min-height: 36px; }
+}
+
+/* people who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* print: no app chrome */
+@media print { .top, .toast, .bar { display: none !important; } }

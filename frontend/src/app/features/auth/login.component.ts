@@ -6,6 +6,8 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { initials } from '../../core/format';
 import { DemoAccount } from '../../core/models';
+import { isLocal } from '../../core/local/data-source';
+import { TEST_PASSWORD } from '../../core/local/seed';
 import { UiService } from '../../core/ui.service';
 import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartComponent, RingComponent, SkillEditorComponent, busyFlag } from '../../shared/ui';
 
@@ -92,16 +94,20 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
 
           @if (mode() === 'signin' && demoPicks().length) {
             <div class="demo">
-              <div class="or" aria-hidden="true"><span></span>Demo<span></span></div>
-              <div class="demo__row">
-                @for (d of demoPicks(); track d.email) {
-                  <button type="button" class="demo__btn" (click)="useDemo(d.email)">
-                    <span class="avatar avatar--sm" [style.background]="d.role === 'sales' ? '#FFEDA9' : '#D4DBFF'">{{ initials(d.fullName) }}</span>
-                    <span class="demo__text"><b>{{ d.fullName }}</b><span>{{ d.role === 'sales' ? 'Sales' : 'Candidate' }}</span></span>
-                    <tp-icon name="arrow-right" [size]="15" />
-                  </button>
-                }
-              </div>
+              <div class="or" aria-hidden="true"><span></span>Demo accounts<span></span></div>
+              @for (g of demoGroups(); track g.label) {
+                <div class="demo__label">{{ g.label }}</div>
+                <div class="demo__row">
+                  @for (d of g.people; track d.email) {
+                    <button type="button" class="demo__btn" [disabled]="flag.busy()" (click)="useDemo(d.email)" [attr.aria-label]="'Sign in as ' + d.fullName + ', ' + g.label">
+                      <span class="avatar avatar--sm" [style.background]="d.role === 'candidate' ? '#D4DBFF' : d.role === 'admin' ? '#F1EBFF' : '#FFEDA9'">{{ initials(d.fullName) }}</span>
+                      <span class="demo__text"><b>{{ d.fullName }}</b><span>{{ d.title ?? '' }}</span></span>
+                      <tp-icon name="arrow-right" [size]="15" />
+                    </button>
+                  }
+                </div>
+              }
+              @if (local) {<p class="tiny" style="margin: 4px 0 0; text-align: center">Demo password: <code>{{ demoPassword }}</code></p>}
             </div>
           }
 
@@ -222,6 +228,8 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .or span { flex: 1; height: 1px; background: var(--hair); }
     .demo { margin-top: 8px; display: flex; flex-direction: column; gap: 10px; }
     .demo .or { margin: 16px 0 4px; }
+    .demo__label { font: 600 11px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-top: 6px; }
+    .demo__btn:disabled { opacity: .6; cursor: progress; }
     .demo__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .demo__btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; color: var(--faint); transition: border-color 140ms ease, background 140ms ease; }
     .demo__btn:hover { border-color: var(--primary); background: var(--tint); color: var(--link); }
@@ -317,7 +325,7 @@ export class LoginComponent implements OnInit {
   ];
   readonly pvRanked = [
     { name: 'John Carter', score: 96, hue: '#D4DBFF' },
-    { name: 'James Wilson', score: 92, hue: '#E3FFF0' },
+    { name: 'James Wilson', score: 92, hue: '#E6E9FB' },
     { name: 'Olivia Brown', score: 81, hue: '#FFEDA9' },
     { name: 'Michael Turner', score: 74, hue: '#F1EBFF' },
   ];
@@ -340,12 +348,17 @@ export class LoginComponent implements OnInit {
   readonly showPw = signal(false);
   readonly demo = signal<DemoAccount[]>([]);
   readonly catalog = signal<string[]>([]);
-  /** One candidate and one sales person, so the choice is obvious. */
-  readonly demoPicks = computed(() => {
+  /** Every demo person, grouped by what they sign in to: Sales and admin see the Sales area, candidates their own. */
+  readonly demoPicks = computed(() => this.demo());
+  readonly demoGroups = computed(() => {
     const list = this.demo();
-    const pick = (role: string, preferred: string) => list.find(d => d.email === preferred) ?? list.find(d => d.role === role);
-    return [pick('candidate', 'john.carter@demo.55'), pick('sales', 'paul.bennett@demo.55')].filter((d): d is DemoAccount => !!d);
+    return [
+      { label: 'Sales', people: list.filter(d => d.role === 'sales' || d.role === 'admin') },
+      { label: 'Candidates', people: list.filter(d => d.role === 'candidate') },
+    ].filter(g => g.people.length);
   });
+  readonly local = isLocal();
+  readonly demoPassword = TEST_PASSWORD;
 
   fullName = '';
   email = '';
@@ -390,6 +403,8 @@ export class LoginComponent implements OnInit {
   }
 
   async useDemo(email: string) {
+    // Browser-only data: sign in with the demo password like any other account.
+    if (this.local) { this.mode.set('signin'); this.email = email; this.password = TEST_PASSWORD; return this.submit(); }
     try {
       await this.auth.signInDemo(email);
       await this.router.navigateByUrl(this.auth.homeFor(this.auth.role()));

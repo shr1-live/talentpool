@@ -5,7 +5,7 @@ About 20 minutes. All three have free tiers. Order: Supabase, then Render, then 
 ## 1. Supabase (database, auth, storage)
 
 1. Create a project at supabase.com (region near your users, e.g. Mumbai `ap-south-1`), or reuse an existing one: see **Sharing a project with another app** below. Save the database password.
-2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `18 | 94 | 17` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
+2. **SQL Editor** → **New query** → paste all of `database/supabase/setup.sql` → **Run**. It creates every table in the `talentpool` schema, the sign-up hook, row-level security, the `talentpool-resumes` bucket, the skills list and the demo data, and ends by showing `18 | 94 | 8` (tables, skills, people). Running it again is safe: tables are kept and the demo data is replaced. (It is built from `database/migrations/*.sql` and `database/seed/demo_seed.sql` by `database/build-supabase-setup.sh`.)
 3. **Project Settings → API** (or **API Keys**): copy the **Project URL**, the **anon / publishable key** (goes to the web app) and the **service_role / secret key** (goes to the API only).
 4. **Connect** (top bar) → **Session pooler** → copy the connection details. Render needs IPv4, which the pooler provides; the direct connection is IPv6. Convert it to an Npgsql string:
    ```
@@ -46,6 +46,10 @@ JWT signing: new Supabase projects sign tokens with asymmetric keys, which the A
    Invites and reschedules carry an `.ics` file, so they land in Outlook calendars. For Teams alerts, add an **Incoming Webhook** (or a Workflows "post to channel when a webhook request is received") to the Sales channel and paste its URL into `Teams__WebhookUrl`.
 
 6. Optional, AI help in the resume builder. Set `Ai__Provider=anthropic` with `Ai__ApiKey` (Claude), or `Ai__Provider=azure` with `Ai__Endpoint`, `Ai__Deployment` and `Ai__ApiKey` (Azure OpenAI). Resume text and the job description are sent to that provider when someone presses an AI button. Without it the builder uses the rule-based keyword check only.
+
+7. Optional, Microsoft 365. In Entra ID register an app, add the **application** permission `Calendars.ReadWrite`, grant admin consent, and create a client secret. Ideally restrict it to one mailbox with an application access policy. Set `Microsoft__TenantId`, `Microsoft__ClientId`, `Microsoft__ClientSecret` and `Microsoft__OrganizerEmail` (for example `talentpool@company.com`). Interviews are then created as Outlook events from that mailbox with a Teams meeting link; rescheduling and cancelling update the same event. Without it, invites go out by email with an `.ics` file.
+8. Optional, error monitoring. API errors and browser crashes are written to the API log (Render → Logs). To also send browser errors to Sentry, set `NG_SENTRY_DSN` on Vercel.
+9. Microsoft sign-in for users: in Supabase → Authentication → Providers, enable **Azure** with the same or a separate Entra app (redirect URL from Supabase). The **Continue with Microsoft** button appears when Supabase keys are set.
 
 Free Render services sleep after 15 minutes idle; the first request then takes up to about a minute. Upgrade to a paid instance for real use.
 
