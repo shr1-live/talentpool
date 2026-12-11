@@ -139,7 +139,8 @@ public sealed class DemoAuthHandler(IOptionsMonitor<DemoAuthOptions> options, IL
     {
         if (!Options.Enabled) return Task.FromResult(AuthenticateResult.NoResult());
         string? email = Request.Headers[AuthSetup.DemoHeader];
-        if (string.IsNullOrWhiteSpace(email)) email = Request.Query["demo_email"];
+        // The query-string form exists only for the realtime hub (browsers can't set headers on WebSockets).
+        if (string.IsNullOrWhiteSpace(email) && Request.Path.StartsWithSegments("/hubs")) email = Request.Query["demo_email"];
         if (string.IsNullOrWhiteSpace(email)) return Task.FromResult(AuthenticateResult.NoResult());
 
         var identity = new ClaimsIdentity(new[] { new Claim("email", email.Trim().ToLowerInvariant()), new Claim("demo", "true") }, Scheme.Name, "email", "role");
@@ -164,8 +165,10 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
         Guid? userId = Guid.TryParse(user.FindFirstValue("sub"), out var g) ? g : null;
 
         Profile? p = null;
-        if (userId is not null) p = await db.Profiles.FirstOrDefaultAsync(x => x.UserId == userId, ct);
-        if (p is null && email is not null) p = await db.Profiles.FirstOrDefaultAsync(x => x.Email == email, ct);
+        var demo = user.FindFirstValue("demo") == "true";
+        if (userId is not null && !demo) p = await db.Profiles.FirstOrDefaultAsync(x => x.UserId == userId, ct);
+        // A demo header can only act as a seeded demo account (no Supabase user), never as a real person.
+        if (p is null && email is not null) p = await db.Profiles.FirstOrDefaultAsync(x => x.Email == email && (!demo || x.UserId == null), ct);
 
         if (p is null)
         {

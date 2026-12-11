@@ -39,6 +39,14 @@ services:
         sync: false
       - key: Email__SmtpPassword
         sync: false
+      - key: Microsoft__TenantId
+        sync: false   # Microsoft 365 (Outlook events + Teams links); leave empty to keep .ics email invites
+      - key: Microsoft__ClientId
+        sync: false
+      - key: Microsoft__ClientSecret
+        sync: false
+      - key: Microsoft__OrganizerEmail
+        sync: false
       - key: Ai__Provider
         value: none   # anthropic or azure to turn on AI help in the resume builder
       - key: Ai__ApiKey

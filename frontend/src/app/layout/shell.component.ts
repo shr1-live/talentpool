@@ -8,6 +8,7 @@ import { RealtimeService } from '../core/realtime.service';
 import { isLocal } from '../core/local/data-source';
 import { resetLocalData } from '../core/local/local-api';
 import { UiService } from '../core/ui.service';
+import { PrefsService } from '../core/prefs.service';
 import { IconComponent } from '../shared/icon.component';
 
 interface Tab { path: string; label: string; icon: string; }
@@ -29,6 +30,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
           <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
         </a>
+        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : 'Sales' }}</span>}
 
         <nav class="tabs" aria-label="Main">
           @for (t of tabs(); track t.path) {
@@ -39,13 +41,6 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         </nav>
 
         <div class="tools">
-          @if (canSwitchView()) {
-            <div class="seg seg--sm view" role="group" aria-label="View as">
-              <button type="button" [attr.aria-pressed]="isCandidateArea()" (click)="switchView('candidate')">Candidate</button>
-              <button type="button" [attr.aria-pressed]="!isCandidateArea()" (click)="switchView('sales')">Sales</button>
-            </div>
-          }
-
           <div class="pop-anchor">
             <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
               <tp-icon name="bell" [size]="20" />
@@ -58,7 +53,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                   @if (rt.unread() > 0) {<button type="button" class="btn btn--plain btn--sm" (click)="rt.markAllRead()">Mark all read</button>}
                 </div>
                 <ul class="notes">
-                  @for (n of rt.notifications().slice(0, 12); track n.id) {
+                  @for (n of bellList(); track n.id) {
                     <li>
                       <button type="button" class="note" [class.note--unread]="!n.read" (click)="openNote(n)">
                         <span class="note__icon"><tp-icon [name]="noteIcon(n)" [size]="16" /></span>
@@ -91,27 +86,40 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                     <div style="min-width:0">
                       <div class="strong">{{ p.fullName }}</div>
                       <div class="tiny" style="overflow:hidden; text-overflow:ellipsis">{{ p.email }}</div>
+                      <div class="tiny">{{ p.title ?? '' }}{{ p.title ? ' · ' : '' }}{{ p.role === 'candidate' ? 'Candidate' : p.role === 'admin' ? 'Admin' : 'Sales' }}</div>
                     </div>
                   </div>
-                  <div class="menu__section">
-                    <span class="tiny">Theme</span>
-                    <div class="seg seg--block seg--sm" role="group" aria-label="Theme">
-                      <button type="button" [attr.aria-pressed]="ui.theme() === 'ff55'" (click)="ui.setTheme('ff55')">55</button>
-                      <button type="button" [attr.aria-pressed]="ui.theme() === 'industry'" (click)="ui.setTheme('industry')">Industry</button>
+                  <div class="menu__group">
+                    @if (p.role === 'candidate') {
+                      <a role="menuitem" class="menu__item" routerLink="/candidate/profile" (click)="open.set(null)"><tp-icon name="user" [size]="16" />My profile</a>
+                      <a role="menuitem" class="menu__item" routerLink="/candidate/resume" (click)="open.set(null)"><tp-icon name="file" [size]="16" />My resume</a>
+                      <a role="menuitem" class="menu__item" routerLink="/print/portfolio/me" (click)="open.set(null)"><tp-icon name="download" [size]="16" />Download portfolio</a>
+                    } @else {
+                      <a role="menuitem" class="menu__item" routerLink="/sales/requirements" (click)="open.set(null)"><tp-icon name="briefcase" [size]="16" />My requirements</a>
+                      <a role="menuitem" class="menu__item" routerLink="/sales/reports" (click)="open.set(null)"><tp-icon name="trend" [size]="16" />Reports and exports</a>
+                    }
+                    @if (p.role === 'admin') {
+                      <a role="menuitem" class="menu__item" routerLink="/sales/admin" (click)="open.set(null)"><tp-icon name="settings" [size]="16" />Admin: users, clients, skills</a>
+                    }
+                  </div>
+                  <div class="menu__group">
+                    <a role="menuitem" class="menu__item" [routerLink]="accountPath()" (click)="open.set(null)"><tp-icon name="user" [size]="16" />Account settings</a>
+                    <a role="menuitem" class="menu__item" [routerLink]="accountPath()" [queryParams]="{ s: 'notifications' }" (click)="open.set(null)"><tp-icon name="bell" [size]="16" />Notification settings</a>
+                    <a role="menuitem" class="menu__item" [routerLink]="accountPath()" [queryParams]="{ s: 'security' }" (click)="open.set(null)"><tp-icon name="settings" [size]="16" />Password and sessions</a>
+                    <div class="menu__theme">
+                      <span>Theme</span>
+                      <div class="seg seg--sm" role="group" aria-label="Theme">
+                        <button type="button" [attr.aria-pressed]="ui.theme() === 'ff55'" (click)="ui.setTheme('ff55')">55</button>
+                        <button type="button" [attr.aria-pressed]="ui.theme() === 'industry'" (click)="ui.setTheme('industry')">Industry</button>
+                      </div>
                     </div>
                   </div>
-                  @if (p.role === 'candidate') {
-                    <a role="menuitem" class="menu__item" routerLink="/candidate/profile" (click)="open.set(null)"><tp-icon name="user" [size]="16" />My profile</a>
-                  }
-                  @if (local) {
-                    <div class="menu__section">
-                      <span class="tiny">Data saved in this browser (API offline)</span>
-                    </div>
-                    <button type="button" role="menuitem" class="menu__item" (click)="resetData()"><tp-icon name="clock" [size]="16" />Reset demo data</button>
-                  }
-                  @if (p.role === 'admin') {
-                    <a role="menuitem" class="menu__item" routerLink="/sales/admin" (click)="open.set(null)"><tp-icon name="settings" [size]="16" />Admin</a>
-                  }
+                  <div class="menu__group">
+                    <a role="menuitem" class="menu__item" [routerLink]="accountPath()" [queryParams]="{ s: 'help' }" (click)="open.set(null)"><tp-icon name="info" [size]="16" />Help</a>
+                    @if (local) {
+                      <button type="button" role="menuitem" class="menu__item" (click)="resetData()"><tp-icon name="clock" [size]="16" />Reset demo data</button>
+                    }
+                  </div>
                   <button type="button" role="menuitem" class="menu__item" (click)="auth.signOut()"><tp-icon name="logout" [size]="16" />Sign out</button>
                 </div>
               }
@@ -130,6 +138,9 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .brand__mark { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); letter-spacing: -0.02em; }
     :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
     .brand__name { font: 700 17px/1 var(--font); letter-spacing: -0.02em; }
+    .area { margin-left: -14px; padding: 4px 8px; border-radius: var(--r-pill); background: var(--learn-bg); color: var(--learn); font: 700 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; flex: 0 0 auto; }
+    .area--sales { background: var(--warn-bg); color: var(--warn); }
+    @media (max-width: 720px) { .area { display: none; } }
     .tabs { display: flex; align-items: stretch; gap: 4px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
@@ -161,6 +172,11 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .note__text { font: 400 13px/1.45 var(--font); color: var(--muted); }
     .menu__who { display: flex; align-items: center; gap: 12px; padding: 10px 10px 12px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; }
     .menu__section { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-bottom: 1px solid var(--hair); margin-bottom: 4px; }
+    .menu__group { display: flex; flex-direction: column; padding: 4px 0; border-bottom: 1px solid var(--hair); }
+    .menu__group:last-of-type { border-bottom: none; }
+    .menu__item tp-icon { color: var(--faint); }
+    .menu__item:hover tp-icon { color: var(--link); }
+    .menu__theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 10px; font: 500 14px var(--font-ui); color: var(--ink); }
     .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
     .menu__item:hover { background: var(--surface-2); }
     @media (max-width: 1080px) {
@@ -188,9 +204,15 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly open = signal<'bell' | 'menu' | null>(null);
   private url = signal(this.router.url);
 
-  readonly isCandidateArea = computed(() => this.url().startsWith('/candidate'));
-  /** Demo users can flip between a candidate and a sales account; admins can open both areas. */
-  readonly canSwitchView = computed(() => environment.demoMode || this.auth.role() === 'admin');
+  /** Each account sees only its own area: candidates theirs, Sales and admins the Sales area. Sign out to switch. */
+  private prefs = inject(PrefsService);
+  /** Sales can hide some kinds of notification from the bell in Account → Notifications. */
+  readonly bellList = computed(() => {
+    const muted = this.auth.role() === 'candidate' ? [] : this.prefs.sales().mutedTypes;
+    return this.rt.notifications().filter(n => !muted.includes(n.type)).slice(0, 12);
+  });
+  readonly accountPath = computed(() => this.auth.role() === 'candidate' ? '/candidate/account' : '/sales/account');
+  readonly isCandidateArea = computed(() => this.auth.role() === 'candidate');
 
   readonly tabs = computed<Tab[]>(() => this.isCandidateArea()
     ? [
@@ -201,7 +223,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         { path: '/candidate/profile', label: 'My profile', icon: 'user' },
       ]
     : [
-        { path: '/sales/dashboard', label: 'Dashboard', icon: 'chart' },
+        { path: '/sales/dashboard', label: 'Overview', icon: 'overview' },
         { path: '/sales/requirements', label: 'Requirements', icon: 'briefcase' },
         { path: '/sales/ranked', label: 'Ranked', icon: 'ranking' },
         { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
@@ -257,16 +279,5 @@ export class ShellComponent implements OnInit, OnDestroy {
     void this.router.navigateByUrl(this.noteLink(n));
   }
 
-  async switchView(area: 'candidate' | 'sales') {
-    if (this.auth.role() === 'admin') { await this.router.navigateByUrl(this.auth.homeFor(area)); return; }
-    if ((area === 'candidate') === this.isCandidateArea()) return;
-    const demo = area === 'candidate' ? 'john.carter@demo.55' : 'paul.bennett@demo.55';
-    try {
-      await this.auth.signInDemo(demo);
-      await this.rt.start();
-      await this.router.navigateByUrl(this.auth.homeFor(this.auth.role()));
-    } catch (e) {
-      this.ui.fail(this.ui.errorText(e, 'Demo accounts are not available on this server.'));
-    }
-  }
+
 }

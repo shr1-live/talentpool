@@ -10,6 +10,9 @@ const env = {
   demoMode: (process.env.NG_DEMO_MODE ?? 'true') === 'true',
   // auto | api | local. 'auto' falls back to in-browser data when the API is unreachable.
   dataSource: process.env.NG_DATA_SOURCE ?? 'auto',
+  // Optional Sentry DSN for browser error monitoring (errors also go to the API log).
+  sentryDsn: process.env.NG_SENTRY_DSN ?? '',
+  release: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local',
 };
 
 writeFileSync(

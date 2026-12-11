@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { PrefsService } from '../../core/prefs.service';
 import { ApiService } from '../../core/api.service';
 import { ago } from '../../core/format';
 import { ClosedReason, Requirement, label } from '../../core/models';
@@ -142,6 +143,7 @@ import { SalesState } from './sales-state.service';
 })
 export class RequirementsComponent implements OnInit {
   private api = inject(ApiService);
+  private prefs = inject(PrefsService);
   private ui = inject(UiService);
   private router = inject(Router);
   readonly state = inject(SalesState);
@@ -170,7 +172,7 @@ export class RequirementsComponent implements OnInit {
     this.api.skills().subscribe({ next: s => this.catalog.set(s.map(x => x.name)), error: () => {} });
   }
 
-  blank() { return { title: '', client: '', minExp: 3, need: 40, start: '', jd: '', autoNotify: true, learningCredit: true }; }
+  blank() { const p = this.prefs.sales(); return { title: '', client: '', minExp: 3, need: p.defaultHoursNeeded, start: '', jd: '', autoNotify: p.autoNotifyByDefault, learningCredit: true }; }
 
   clear() { this.f = this.blank(); this.must = []; this.nice = []; this.error.set(null); this.editing.set(null); }
 

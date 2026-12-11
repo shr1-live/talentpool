@@ -115,7 +115,7 @@ public static class ResumeEndpoints
     /// <summary>Optional AI help: off unless Ai:Provider is configured. Both candidates and Sales can use it.</summary>
     public static void MapResumeAi(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/resume-ai").RequireAuthorization().WithTags("Resume builder");
+        var g = app.MapGroup("/api/resume-ai").RequireAuthorization().RequireRateLimiting("ai").WithTags("Resume builder");
         g.MapGet("/status", (AiClient ai) => new { enabled = ai.Enabled });
 
         g.MapPost("/{action}", async (string action, ResumeAiRequest body, AiClient ai, AppDbContext db, CancellationToken ct) =>

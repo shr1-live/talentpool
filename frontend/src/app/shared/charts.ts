@@ -112,13 +112,25 @@ export class LineChartComponent {
     const every = Math.ceil(n / Math.max(2, Math.floor(this.w() / 64)));
     return i % every === 0 || i === n - 1;
   }
+  /** Monotone curve (Fritsch–Carlson): smooth, but never dips below zero or overshoots a real value. */
   linePath(values: number[]) {
-    return values.map((v, i) => {
-      const x = this.x(i), y = this.y(v);
-      if (i === 0) return `M${x},${y}`;
-      const px = this.x(i - 1), py = this.y(values[i - 1]!), mx = (px + x) / 2;
-      return `C${mx},${py} ${mx},${y} ${x},${y}`;
-    }).join(' ');
+    const n = values.length;
+    if (!n) return '';
+    const xs = values.map((_, i) => this.x(i)), ys = values.map(v => this.y(v));
+    if (n === 1) return `M${xs[0]},${ys[0]}`;
+    const d = xs.slice(1).map((x, i) => (ys[i + 1] - ys[i]) / (x - xs[i]));
+    const m = ys.map((_, i) => i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+    for (let i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+      if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    let p = `M${xs[0]},${ys[0]}`;
+    for (let i = 0; i < n - 1; i++) {
+      const dx = (xs[i + 1] - xs[i]) / 3;
+      p += ` C${xs[i] + dx},${ys[i] + m[i] * dx} ${xs[i + 1] - dx},${ys[i + 1] - m[i + 1] * dx} ${xs[i + 1]},${ys[i + 1]}`;
+    }
+    return p;
   }
   areaPath(values: number[]) {
     if (!values.length) return '';

@@ -7,7 +7,7 @@ import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { Profile, Role } from './models';
 import { isLocal } from './local/data-source';
-import { localRegister, localSignIn } from './local/local-api';
+import { localChangePassword, localRegister, localSignIn } from './local/local-api';
 
 const DEMO_KEY = 'tp.demoEmail';
 
@@ -112,6 +112,28 @@ export class AuthService {
     if (error) throw new Error(error.message);
   }
 
+  /** Checks the current password, then sets a new one. */
+  async changePassword(current: string, next: string): Promise<void> {
+    const email = this.profile()?.email;
+    if (!email) throw new Error('Sign in again.');
+    if (next.length < 8) throw new Error('Use at least 8 characters for the new password.');
+    if (!this.supabase) {
+      if (!isLocal()) throw new Error('Demo accounts have no password to change.');
+      return localChangePassword(email, current, next);
+    }
+    const check = await this.supabase.auth.signInWithPassword({ email, password: current });
+    if (check.error) throw new Error('Your current password is not right.');
+    const { error } = await this.supabase.auth.updateUser({ password: next });
+    if (error) throw new Error(error.message);
+  }
+
+  /** Signs out on every device (revokes all refresh tokens), not just this browser. */
+  async signOutEverywhere(): Promise<void> {
+    await this.supabase?.auth.signOut({ scope: 'global' });
+    this.clearLocal();
+    await this.router.navigateByUrl('/login');
+  }
+
   async signInDemo(email: string): Promise<void> {
     this.token = null;
     this.demoEmail = email;
@@ -158,7 +180,8 @@ export const roleGuard = (...roles: Role[]): CanActivateFn => () => {
   const router = inject(Router);
   const role = auth.role();
   if (!role) return router.parseUrl('/login');
-  if (roles.length && role !== 'admin' && !roles.includes(role)) return router.parseUrl(auth.homeFor(role));
+  // Admins have the Sales area; the candidate area is for candidates only.
+  if (roles.length && !roles.includes(role) && !(role === 'admin' && roles.includes('sales'))) return router.parseUrl(auth.homeFor(role));
   return true;
 };
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { PrefsService } from '../../core/prefs.service';
 import { ApiService } from '../../core/api.service';
 import { ago, dateTime, initials, timeOnly, toLocalInput } from '../../core/format';
 import { Activity, Clash, Feedback, FeedbackDue, Interview, Outcome, OutcomeReason, Participant, PipelineEntry, PoolEntry, Stage, label } from '../../core/models';
@@ -252,7 +253,8 @@ export class InvitesComponent {
   readonly activity = signal<Activity[]>([]);
   readonly due = signal<FeedbackDue[]>([]);
   readonly clashes = signal<Clash[]>([]);
-  readonly mode = signal<'group' | 'individual'>('group');
+  private prefs = inject(PrefsService).sales();
+  readonly mode = signal<'group' | 'individual'>(this.prefs.interviewMode);
   readonly busy = signal(false);
   readonly durations = [30, 45, 60, 90];
   readonly stageOrder: Stage[] = ['shortlisted', 'interview', 'selected', 'joined'];
@@ -279,8 +281,8 @@ export class InvitesComponent {
   readonly initials = initials;
   readonly label = label;
   when = toLocalInput(this.nextSlot());
-  duration = 45;
-  meetingUrl = '';
+  duration = this.prefs.durationMinutes;
+  meetingUrl = this.prefs.meetingUrl;
   reason = '';
 
   // feedback dialog

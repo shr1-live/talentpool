@@ -250,6 +250,8 @@ public class Interview
     public string Status { get; set; } = InterviewStatuses.Scheduled;
     public DateTimeOffset? PreviousStartsAt { get; set; }
     public string? MeetingUrl { get; set; }
+    /// <summary>Outlook event id when Microsoft 365 is connected.</summary>
+    public string? GraphEventId { get; set; }
     public short Round { get; set; } = 1;
     public DateTimeOffset? Reminded24hAt { get; set; }
     public DateTimeOffset? Reminded1hAt { get; set; }
