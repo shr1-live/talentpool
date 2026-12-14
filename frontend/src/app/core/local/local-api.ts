@@ -11,7 +11,7 @@ import {
 } from '../models';
 import { emailError, nameError, passwordError } from '../password-policy';
 import { buildCsv, buildIcs, overlaps } from './formats';
-import { NO_MATCH, adminRoutes, isFail, portfolio, report, sinceFor } from './local-extra';
+import { NO_MATCH, adminRoutes, team, isFail, portfolio, report, sinceFor } from './local-extra';
 import { addScalePeople, removeScalePeople, scaleCount } from './local-scale';
 import { findResume, resumeMeRoutes, resumeSalesRoutes, resumeTarget } from './local-resume';
 import { coverage, normaliseResume } from '../../features/candidate/resume-tools';
@@ -132,7 +132,7 @@ function requireAdmin(p: DbProfile) {
   if (p.role !== 'admin') throw new HttpFail(403, { error: 'Admins only.' });
 }
 function requireSales(p: DbProfile) {
-  if (p.role !== 'sales' && p.role !== 'admin') throw new HttpFail(403, { error: 'Sales only.' });
+  if (p.role !== 'sales' && p.role !== 'manager' && p.role !== 'admin') throw new HttpFail(403, { error: 'Sales only.' });
 }
 
 function profileDto(db: Db, p: DbProfile): Profile {
@@ -1092,6 +1092,10 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   }
   if ((seg = path.match(/^\/api\/profiles\/([^/]+)\/resume-url$/)) && m === 'GET') return resumeUrl(seg[1]);
   if (path === '/api/clients' && m === 'GET') return [...db.clients].sort((a, b) => a.name.localeCompare(b.name));
+  if (path === '/api/team' && m === 'GET') {
+    if (self.role !== 'manager' && self.role !== 'admin') throw new HttpFail(403, { error: 'Managers only.' });
+    return team(db, q('period') ?? '30d');
+  }
   if (path === '/api/dashboard' && m === 'GET') return dashboard(db, q('period') ?? '30d');
 
   const extra = salesRoutes(db, req, path, self);

@@ -30,7 +30,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
           <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
         </a>
-        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : 'Sales' }}</span>}
+        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : r === 'manager' ? 'Manager' : 'Sales' }}</span>}
 
         <nav class="tabs" aria-label="Main">
           @for (t of tabs(); track t.path) {
@@ -86,7 +86,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                     <div style="min-width:0">
                       <div class="strong">{{ p.fullName }}</div>
                       <div class="tiny" style="overflow:hidden; text-overflow:ellipsis">{{ p.email }}</div>
-                      <div class="tiny">{{ p.title ?? '' }}{{ p.title ? ' · ' : '' }}{{ p.role === 'candidate' ? 'Candidate' : p.role === 'admin' ? 'Admin' : 'Sales' }}</div>
+                      <div class="tiny">{{ p.title ?? '' }}{{ p.title ? ' · ' : '' }}{{ p.role === 'candidate' ? 'Candidate' : p.role === 'admin' ? 'Admin' : p.role === 'manager' ? 'Manager' : 'Sales' }}</div>
                     </div>
                   </div>
                   <div class="menu__group">
@@ -230,7 +230,9 @@ export class ShellComponent implements OnInit, OnDestroy {
         { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
         { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
         { path: '/sales/reports', label: 'Reports', icon: 'trend' },
+        ...(this.isManager() ? [{ path: '/sales/team', label: 'Team', icon: 'users' } as Tab] : []),
       ]);
+  readonly isManager = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
 
   private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });
 

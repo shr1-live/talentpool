@@ -583,6 +583,25 @@ analyze profiles; analyze notifications; analyze match_scores;
 
 set search_path = talentpool, public;
 
+-- =============================================================== migrations/0009_manager_role.sql
+-- Team lead / manager role: everything Sales can do, plus the Team page. Safe to re-run.
+-- Managers are promoted by an admin (Admin > Users); self-registration still only offers candidate and sales.
+set search_path = talentpool, public;
+
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'talentpool.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%role%' and pg_get_constraintdef(oid) ilike '%candidate%'
+  loop
+    execute format('alter table talentpool.profiles drop constraint %I', c.conname);
+  end loop;
+  alter table talentpool.profiles add constraint profiles_role_check check (role in ('candidate', 'sales', 'manager', 'admin'));
+end $$;
+
+set search_path = talentpool, public;
+
 -- =============================================================== seed/demo_seed.sql
 -- Demo data for 55 TalentPool: one small team and one connected story. Safe to re-run: it clears demo rows first.
 -- Same data as frontend/src/app/core/local/seed.ts. Walk-through: docs/DEMO-DATA.md.
@@ -629,6 +648,7 @@ insert into profiles (email, full_name, role, title, years_experience, location,
                       project_end_date, available_since, created_at) values
   ('paul.bennett@demo.55',   'Paul Bennett',   'sales',     'Sales Lead',           9,  'London',     null, null, 0, '#FFEDA9', null, null, now() - interval '200 days'),
   ('emma.clarke@demo.55',    'Emma Clarke',    'sales',     'Account Manager',      6,  'London',     null, null, 0, '#E6E9FB', null, null, now() - interval '199 days'),
+  ('maya.fernandes@demo.55', 'Maya Fernandes', 'manager',   'Delivery Manager',    12, 'London',     null, null, 0, '#E6E9FB', null, null, now() - interval '198 days'),
   ('sarah.mitchell@demo.55', 'Sarah Mitchell', 'admin',     'Resource Manager',     11, 'London',     null, null, 0, '#F1EBFF', null, null, now() - interval '198 days'),
   ('john.carter@demo.55',    'John Carter',    'candidate', '.NET Lead',            8,  'London',     'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF', current_date + 21, now() - interval '30 days', now() - interval '197 days'),
   ('james.wilson@demo.55',   'James Wilson',   'candidate', 'Full-Stack Developer', 4,  'Manchester', 'HR portal revamp', 'Developer', 16, '#E6E9FB', null, now() - interval '11 days', now() - interval '196 days'),

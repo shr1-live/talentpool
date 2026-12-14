@@ -130,6 +130,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ActivityLog>(e =>
         {
             e.ToTable("activity_log");
+            // Declares the FK so EF inserts the requirement before its log row (a new requirement and its log are saved together).
+            e.HasOne<Requirement>().WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
 

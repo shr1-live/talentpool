@@ -124,7 +124,7 @@ public sealed class ReminderWorker(IServiceScopeFactory scopes, ILogger<Reminder
         {
             var reports = sp.GetRequiredService<ReportService>();
             var (subject, html) = await reports.WeeklySummaryAsync(email.AppUrl, now, ct);
-            var sales = await db.Profiles.Where(p => (p.Role == Roles.Sales || p.Role == Roles.Admin) && p.Active && p.NotifyEmail).Select(p => p.Email).ToListAsync(ct);
+            var sales = await db.Profiles.Where(p => (p.Role == Roles.Sales || p.Role == Roles.Manager || p.Role == Roles.Admin) && p.Active && p.NotifyEmail).Select(p => p.Email).ToListAsync(ct);
             foreach (var to in sales) await notify.QueueEmailAsync(to, subject, html, ct);
         }
     }

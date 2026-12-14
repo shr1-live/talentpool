@@ -354,7 +354,7 @@ export class LoginComponent implements OnInit {
   readonly demoGroups = computed(() => {
     const list = this.demo();
     return [
-      { label: 'Sales', people: list.filter(d => d.role === 'sales' || d.role === 'admin') },
+      { label: 'Sales', people: list.filter(d => d.role === 'sales' || d.role === 'manager' || d.role === 'admin') },
       { label: 'Candidates', people: list.filter(d => d.role === 'candidate') },
     ].filter(g => g.people.length);
   });

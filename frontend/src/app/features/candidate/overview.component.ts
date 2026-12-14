@@ -35,6 +35,13 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
               <tp-bar-chart [labels]="monthLabels()" [series]="monthSeries()" [height]="220" [legend]="false" />
             </section>
 
+            <section class="card">
+              <div class="card__head"><h2 class="h2">Your interview journey</h2><span class="tiny">All time</span></div>
+              <div class="journey">
+                @for (j of journey(); track j.label) {<div class="journey__cell"><b class="num">{{ j.value }}</b><span>{{ j.label }}</span></div>}
+              </div>
+            </section>
+
             <section class="card card--flush">
               <div class="card__head" style="padding: 20px 24px 12px"><h2 class="h2">Interview history</h2></div>
               @if (d.history.length) {
@@ -94,6 +101,10 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
     </div>
   `,
   styles: [`
+    .journey { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
+    .journey__cell { border: 1px solid var(--hair); border-radius: var(--radius-sm, 8px); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+    .journey__cell b { font: 700 22px var(--font); color: var(--text); }
+    .journey__cell span { font-size: 12px; color: var(--text-2); }
     @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }
     .next { display: flex; gap: 14px; align-items: flex-start; }
     .next__date { flex: 0 0 auto; width: 56px; display: flex; flex-direction: column; align-items: center; padding: 8px 0; border-radius: var(--r-control); background: var(--tint); color: var(--link); }
@@ -131,6 +142,20 @@ export class CandidateOverviewComponent implements OnInit {
   readonly dateOnly = dateOnly;
   readonly availability = availability;
   readonly round = Math.round;
+
+  /** Counts from the interview history: how many interviews, how they went, what is still open. */
+  readonly journey = computed(() => {
+    const h = this.data()?.history ?? [];
+    const n = (f: (x: (typeof h)[number]) => boolean) => h.filter(f).length;
+    return [
+      { label: 'Interviews', value: h.length },
+      { label: 'Appeared', value: n(x => x.attendance === 'appeared') },
+      { label: 'Missed', value: n(x => x.attendance === 'no_show') },
+      { label: 'Selected', value: n(x => x.outcome === 'selected') },
+      { label: 'Not selected', value: n(x => x.outcome === 'rejected') },
+      { label: 'In progress', value: n(x => x.outcome === 'next_round' || x.outcome === 'on_hold') },
+    ];
+  });
 
   ngOnInit() { this.load(); }
 

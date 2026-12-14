@@ -1,7 +1,7 @@
 // Portfolio, reports and admin for the local data source. Mirrors ReportService, MeEndpoints.PortfolioAsync
 // and AdminEndpoints in the .NET API. Helpers that live in local-api.ts are passed in to avoid a circular import.
 import { HttpRequest } from '@angular/common/http';
-import { AdminClient, AdminSkill, AdminUser, CountRow, Portfolio, Profile, Report } from '../models';
+import { AdminClient, AdminSkill, AdminUser, CandidateTrack, CountRow, Portfolio, Profile, Report, Team, TeamMember } from '../models';
 import { normalise as normaliseText } from './engine';
 import { Db, DbProfile } from './seed';
 
@@ -133,7 +133,7 @@ export function adminRoutes(db: Db, req: HttpRequest<unknown>, path: string, sel
     const p = db.profiles.find(x => x.id === seg![1]);
     if (!p) throw notFound();
     const role = b['role'], active = b['active'];
-    if (role !== undefined && role !== 'candidate' && role !== 'sales' && role !== 'admin') throw bad('Role must be candidate, sales or admin.');
+    if (role !== undefined && role !== 'candidate' && role !== 'sales' && role !== 'manager' && role !== 'admin') throw bad('Role must be candidate, sales, manager or admin.');
     const changes: string[] = [];
     if (role && role !== p.role) { changes.push(`role ${p.role} → ${role}`); p.role = role as DbProfile['role']; }
     if (typeof active === 'boolean' && active !== p.active) { changes.push(active ? 'turned on' : 'turned off'); p.active = active; }
@@ -229,4 +229,66 @@ export function adminRoutes(db: Db, req: HttpRequest<unknown>, path: string, sel
     return { requirements: db.requirements.filter(r => r.status === 'open').length, candidates: db.profiles.filter(p => p.role === 'candidate').length };
   }
   return NO_MATCH;
+}
+
+
+// ---------------------------------------------------------------- team (mirrors TeamEndpoints)
+
+export function team(db: Db, periodIn: string): Team {
+  const period = periodIn === '90d' || periodIn === '12m' ? periodIn : '30d';
+  const now = Date.now();
+  const since = period === '30d' ? now - 30 * day : sinceFor(period, now);
+  const live = db.interviews.filter(i => i.status !== 'cancelled');
+  const reqOwner = new Map(db.requirements.filter(r => r.createdBy).map(r => [r.id, r.createdBy!]));
+  const lastLog = new Map<string, number>();
+  for (const a of db.activity) if (a.actorId) lastLog.set(a.actorId, Math.max(lastLog.get(a.actorId) ?? 0, +new Date(a.createdAt)));
+
+  const facts = live.flatMap(i => i.participants.map(p => ({ ...p, at: +new Date(i.startsAt), round: i.round, requirementId: i.requirementId, interviewId: i.id })));
+  const inPeriod = facts.filter(f => f.at >= since && f.at <= now + 60 * day);
+  const ivInPeriod = live.filter(i => +new Date(i.startsAt) >= since);
+
+  const members: TeamMember[] = db.profiles.filter(p => p.active && p.role !== 'candidate').map(o => {
+    const mine = db.requirements.filter(r => r.createdBy === o.id);
+    const ids = new Set(mine.map(r => r.id));
+    const sl = db.shortlists.filter(s => ids.has(s.requirementId));
+    const days = mine.flatMap(r => {
+      const first = db.shortlists.filter(s => s.requirementId === r.id).map(s => +new Date(s.createdAt));
+      return first.length ? [Math.max(0, (Math.min(...first) - +new Date(r.createdAt)) / day)] : [];
+    });
+    return {
+      id: o.id, fullName: o.fullName, role: o.role, title: o.title, requirements: mine.length, openRequirements: mine.filter(r => r.status === 'open').length,
+      shortlisted: sl.length, interviews: ivInPeriod.filter(i => i.createdBy === o.id).length,
+      selected: inPeriod.filter(f => reqOwner.get(f.requirementId) === o.id && f.outcome === 'selected').length,
+      joined: sl.filter(s => s.stage === 'joined').length,
+      avgDaysToShortlist: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length * 10) / 10 : null,
+      lastActivity: lastLog.has(o.id) ? new Date(lastLog.get(o.id)!).toISOString() : null,
+    };
+  }).sort((a, b) => b.requirements - a.requirements || a.fullName.localeCompare(b.fullName));
+
+  const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
+  const candidates: CandidateTrack[] = db.profiles.filter(p => p.role === 'candidate' && p.active).map(c => {
+    const mine = facts.filter(f => f.profileId === c.id && f.at <= now).sort((a, b) => b.at - a.at);
+    const last = mine[0];
+    return {
+      id: c.id, fullName: c.fullName, title: c.title, interviews: mine.length, appeared: mine.filter(f => f.attendance === 'appeared').length,
+      noShows: mine.filter(f => f.attendance === 'no_show').length, selected: mine.filter(f => f.outcome === 'selected').length,
+      rejected: mine.filter(f => f.outcome === 'rejected').length, inProgress: mine.filter(f => f.outcome === 'next_round' || f.outcome === 'on_hold').length,
+      rounds: mine.length ? Math.max(...mine.map(f => f.round)) : 0, lastInterview: last ? new Date(last.at).toISOString() : null, lastOutcome: last?.outcome ?? null,
+      avgTech: avg(mine.filter(f => f.techRating != null).map(f => f.techRating!)), avgComm: avg(mine.filter(f => f.commRating != null).map(f => f.commRating!)),
+      allocations: db.allocations.filter(a => a.profileId === c.id).length,
+    };
+  }).filter(t => t.interviews > 0 || t.allocations > 0).sort((a, b) => b.interviews - a.interviews || a.fullName.localeCompare(b.fullName));
+
+  const past = inPeriod.filter(f => f.at <= now);
+  const appeared = past.filter(f => f.attendance === 'appeared').length;
+  const selected = past.filter(f => f.outcome === 'selected').length;
+  return {
+    period,
+    totals: {
+      members: members.length, openRequirements: db.requirements.filter(r => r.status === 'open').length, interviewsInPeriod: ivInPeriod.filter(i => +new Date(i.startsAt) <= now).length,
+      selections: selected, joined: db.shortlists.filter(s => s.stage === 'joined').length, noShows: past.filter(f => f.attendance === 'no_show').length,
+      selectionRate: appeared ? Math.round(100 * selected / appeared) : null,
+    },
+    members, candidates,
+  };
 }

@@ -158,7 +158,7 @@ export class AuthService {
   }
 
   homeFor(role: Role | null): string {
-    return role === 'sales' || role === 'admin' ? '/sales/dashboard' : '/candidate/overview';
+    return role === 'sales' || role === 'manager' || role === 'admin' ? '/sales/dashboard' : '/candidate/overview';
   }
 
   private clearLocal() {
@@ -184,8 +184,9 @@ export const roleGuard = (...roles: Role[]): CanActivateFn => () => {
   const router = inject(Router);
   const role = auth.role();
   if (!role) return router.parseUrl('/login');
-  // Admins have the Sales area; the candidate area is for candidates only.
-  if (roles.length && !roles.includes(role) && !(role === 'admin' && roles.includes('sales'))) return router.parseUrl(auth.homeFor(role));
+  // Admins and managers have the Sales area; the Team page is for managers and admins; the candidate area is for candidates only.
+  const staff = (role === 'admin' || role === 'manager') && roles.includes('sales');
+  if (roles.length && !roles.includes(role) && !staff && !(role === 'admin' && roles.includes('manager'))) return router.parseUrl(auth.homeFor(role));
   return true;
 };
 

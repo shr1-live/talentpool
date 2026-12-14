@@ -9,7 +9,7 @@ export type NotificationType = 'match' | 'note' | 'invite' | 'reschedule' | 'int
   | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
 
 export interface DbProfile {
-  id: string; email: string; fullName: string; role: 'candidate' | 'sales' | 'admin'; title: string | null; yearsExperience: number;
+  id: string; email: string; fullName: string; role: 'candidate' | 'sales' | 'manager' | 'admin'; title: string | null; yearsExperience: number;
   location: string | null; currentProject: string | null; projectRole: string | null; hoursBooked: number; openToWork: boolean;
   notifyInApp: boolean; notifyEmail: boolean; resumeFileName: string | null; resumeUpdatedAt: string | null;
   avatarHue: string; has: number[]; learning: number[]; createdAt: string; updatedAt: string;
@@ -69,7 +69,7 @@ export interface Db {
   resumes: DbResume[];
 }
 
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 /** Brings data saved by an older version up to date, keeping everything people added. */
 export function migrateDb(db: Db): Db {
@@ -131,6 +131,7 @@ type Person = [email: string, fullName: string, role: DbProfile['role'], title: 
 const PEOPLE: Person[] = [
   ['paul.bennett@demo.55', 'Paul Bennett', 'sales', 'Sales Lead', 9, 'London', null, null, 0, '#FFEDA9', [], []],
   ['emma.clarke@demo.55', 'Emma Clarke', 'sales', 'Account Manager', 6, 'London', null, null, 0, '#E6E9FB', [], []],
+  ['maya.fernandes@demo.55', 'Maya Fernandes', 'manager', 'Delivery Manager', 12, 'London', null, null, 0, '#E6E9FB', [], []],
   ['sarah.mitchell@demo.55', 'Sarah Mitchell', 'admin', 'Resource Manager', 11, 'London', null, null, 0, '#F1EBFF', [], []],
   ['john.carter@demo.55', 'John Carter', 'candidate', '.NET Lead', 8, 'London', 'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF',
     ['angular', 'dotnet-core', 'sql-server', 'azure', 'csharp', 'web-api', 'ef-core'], ['react', 'kubernetes']],
@@ -140,6 +141,9 @@ const PEOPLE: Person[] = [
     ['react', 'typescript', 'nodejs', 'aws', 'nextjs', 'redux'], ['angular']],
   ['chloe.adams@demo.55', 'Chloe Adams', 'candidate', 'MERN Developer', 3, 'Manchester', null, null, 0, '#D4DBFF',
     ['mongodb', 'express', 'react', 'nodejs', 'javascript'], ['typescript', 'nestjs']],
+  // Real data: built from a real resume (D:\resume), not invented. Free since the last project ended in June 2026.
+  ['shivanshu@demo.55', 'Shivanshu', 'candidate', 'Full-stack .NET Engineer', 5, 'India', null, null, 0, '#D4DBFF',
+    ['dotnet-core', 'csharp', 'aspnet-mvc', 'ef-core', 'web-api', 'react', 'angular', 'typescript', 'html-css', 'sql-server', 'mysql', 'redis', 'power-bi', 'etl', 'java', 'python', 'docker', 'azure-devops', 'jest', 'selenium', 'microservices'], ['llm-agents']],
   ['daniel.harris@demo.55', 'Daniel Harris', 'candidate', 'Data Engineer', 7, 'Leeds', 'Warehouse migration', 'Data engineer', 40, '#E6E9FB',
     ['python', 'spark', 'sql', 'airflow', 'databricks', 'etl'], ['llm-agents']],
 ];
@@ -190,8 +194,8 @@ export function createSeed(now = new Date()): Db {
     passwordHash: TEST_PASSWORD_HASH, projectEndDate: null, availableSince: null, active: true, lastNudgedAt: null,
   }));
   const who = (email: string) => profiles.find(p => p.email === `${email}@demo.55`)!;
-  const [paul, emma, john, james, sophie, chloe, daniel] =
-    ['paul.bennett', 'emma.clarke', 'john.carter', 'james.wilson', 'sophie.taylor', 'chloe.adams', 'daniel.harris'].map(who);
+  const [paul, emma, john, james, sophie, chloe, daniel, shivanshu] =
+    ['paul.bennett', 'emma.clarke', 'john.carter', 'james.wilson', 'sophie.taylor', 'chloe.adams', 'daniel.harris', 'shivanshu'].map(who);
   john.projectEndDate = dateOnly(21); john.availableSince = at(-30);
   james.availableSince = at(-11);
   sophie.availableSince = at(-6);
@@ -299,7 +303,7 @@ export function createSeed(now = new Date()): Db {
   ].map(([by, r, days, message]) => ({ actorId: (by as DbProfile).id, requirementId: (r as DbRequirement).id, message: message as string, createdAt: at(days as number) }));
 
   const master = (p: DbProfile) => DEMO_RESUMES[p.email];
-  const resumes: DbResume[] = [john, james, sophie, chloe, daniel].map((p, i) => ({
+  const resumes: DbResume[] = [john, james, sophie, chloe, daniel, shivanshu].map((p, i) => ({
     profileId: p.id, requirementId: null, data: structuredClone(master(p)), createdAt: at(-60 + i), updatedAt: at(-20 + i), updatedBy: null,
   }));
   resumes.push({ profileId: john.id, requirementId: dotnet.id, data: structuredClone(master(john)), createdAt: at(-8), updatedAt: at(-7), updatedBy: null });

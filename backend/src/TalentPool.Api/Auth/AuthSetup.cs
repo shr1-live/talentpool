@@ -206,7 +206,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
     }
 }
 
-/// <summary>Endpoint filter: only lets the listed roles through (admins always pass).</summary>
+/// <summary>Endpoint filter: only lets the listed roles through (admins always pass, managers pass wherever Sales does).</summary>
 public sealed class RequireRole(params string[] roles) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
@@ -215,7 +215,8 @@ public sealed class RequireRole(params string[] roles) : IEndpointFilter
         Profile me;
         try { me = await current.GetAsync(ctx.HttpContext.RequestAborted); }
         catch (UnauthorizedAccessException) { return Results.Unauthorized(); }
-        if (me.Role != Roles.Admin && !roles.Contains(me.Role)) return Results.Forbid();
+        var allowed = me.Role == Roles.Admin || roles.Contains(me.Role) || (me.Role == Roles.Manager && roles.Contains(Roles.Sales));
+        if (!allowed) return Results.Forbid();
         return await next(ctx);
     }
 }

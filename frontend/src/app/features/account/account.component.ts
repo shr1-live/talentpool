@@ -358,7 +358,7 @@ export class AccountComponent implements OnInit {
     { key: 'ff55' as const, label: '55', text: 'Navy and white, square corners. The house style.' },
     { key: 'industry' as const, label: 'Industry', text: 'Soft neutrals, rounded cards and pills.' },
   ];
-  readonly roleLabel = computed(() => ({ candidate: 'Candidate', sales: 'Sales', admin: 'Admin' })[this.auth.role() ?? 'candidate']);
+  readonly roleLabel = computed(() => ({ candidate: 'Candidate', sales: 'Sales', manager: 'Manager', admin: 'Admin' })[this.auth.role() ?? 'candidate']);
   readonly help = computed(() => this.auth.role() === 'candidate' ? [
     { q: 'How do I get matched to roles?', a: 'Keep your skills, current project and booked hours up to date on My profile. New requirements are ranked against every profile, and the top matches are notified.' },
     { q: 'How do I tailor my resume?', a: 'Open Opportunities and choose Tailor resume on a role. The role’s skills move to the top and the keyword check shows what is missing.' },

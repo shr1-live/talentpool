@@ -167,6 +167,7 @@ if (app.Environment.IsDevelopment())
 app.MapMe();
 app.MapSales();
 app.MapAdmin();
+app.MapTeam();
 app.MapResumes();
 app.MapResumeAi();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
