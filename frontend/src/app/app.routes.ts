@@ -42,6 +42,7 @@ export const routes: Routes = [
     children: [
       { path: 'portfolio/:id', loadComponent: () => import('./features/print/portfolio-print.component').then(m => m.PortfolioPrintComponent), title: 'Portfolio · 55 TalentPool' },
       { path: 'resume/:key', loadComponent: () => import('./features/print/resume-print.component').then(m => m.ResumePrintComponent), title: 'Resume · 55 TalentPool' },
+      { path: 'top-resumes/:requirementId', canActivate: [roleGuard('sales')], loadComponent: () => import('./features/print/top-resumes.component').then(m => m.TopResumesComponent), title: 'Top resumes · 55 TalentPool' },
       { path: 'pool', canActivate: [roleGuard('sales')], loadComponent: () => import('./features/print/pool-print.component').then(m => m.PoolPrintComponent), title: 'Talent pool · 55 TalentPool' },
     ],
   },

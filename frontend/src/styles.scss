@@ -394,6 +394,13 @@ code, kbd { font: 500 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, mo
   .btn--sm { min-height: 40px; }
   .icon-btn--sm { width: 40px; height: 40px; }
   .seg--sm button { min-height: 36px; }
+  /* Small controls keep their look but get a 40 px invisible touch area (WCAG 2.5.8). */
+  .mini, .link-sm, .pw-eye, .chip button, .field__row .btn--plain,
+  button[aria-label^="Remove"], button[aria-label^="Move"] { position: relative; }
+  .mini::after, .link-sm::after, .pw-eye::after, .chip button::after, .field__row .btn--plain::after,
+  button[aria-label^="Remove"]::after, button[aria-label^="Move"]::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: max(100%, 40px); transform: translate(-50%, -50%);
+  }
 }
 
 /* people who prefer less motion */
@@ -403,3 +410,13 @@ code, kbd { font: 500 12.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 
 /* print: no app chrome */
 @media print { .top, .toast, .bar { display: none !important; } }
+
+/* Inputs with a suggestion list: hide the browser's own arrow, which does not match our selects. */
+input[list]::-webkit-calendar-picker-indicator { opacity: 0; pointer-events: none; }
+.nowrap { white-space: nowrap; }
+
+/* Live password checklist (sign-up and password change). */
+.pw-rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.pw-rules li { display: flex; align-items: center; gap: 6px; }
+.pw-rules li.ok { color: var(--text); }
+.pw-rules li.ok tp-icon { color: var(--link); }

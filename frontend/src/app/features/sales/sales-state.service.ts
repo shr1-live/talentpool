@@ -19,7 +19,8 @@ export class SalesState {
         this.requirements.set(list);
         this.loaded.set(true);
         if (selectId) this.selectedId.set(selectId);
-        else if (!this.selectedId() && list.length) this.selectedId.set(list[0]!.id);
+        // Default to a requirement that has people in its pipeline: that's where work is waiting.
+        else if (!this.selectedId() && list.length) this.selectedId.set((list.find(r => r.shortlistCount > 0) ?? list[0]!).id);
       },
       error: () => this.loaded.set(true),
     });

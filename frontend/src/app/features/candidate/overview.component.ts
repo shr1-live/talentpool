@@ -21,7 +21,7 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
 
       @if (data(); as d) {
         <div class="grid grid--stretch kpis" style="--min: 190px; gap: 16px">
-          <tp-kpi label="Profile strength" icon="sparkle" [value]="d.profileStrength + '%'" [note]="d.profileStrength >= 90 ? 'Looks complete' : 'Add a resume and skills'" [tone]="d.profileStrength >= 90 ? 'good' : 'warn'" />
+          <tp-kpi label="Profile strength" icon="sparkle" [value]="d.profileStrength + '%'" [note]="strengthTip()" [tone]="d.profileStrength >= 90 ? 'good' : 'warn'" />
           <tp-kpi label="Matches, 30 days" icon="target" [value]="d.matchesLast30Days" note="Ranked in the top 3" />
           <tp-kpi label="Interviews appeared" icon="calendar" [value]="d.interviewsAppeared" note="All time" />
           <tp-kpi label="Selected" icon="check-circle" [value]="d.selected" [note]="d.interviewsAppeared ? round(100 * d.selected / d.interviewsAppeared) + '% success rate' : 'No interviews yet'" tone="good" />
@@ -82,9 +82,9 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
 
             <section class="card">
               <div class="card__head"><h2 class="h2">Skill demand</h2><span class="tiny">Open requirements</span></div>
-              @for (s of d.skillDemand; track s.skill) {
+              @for (s of demand(); track s.skill) {
                 <tp-bar-row [label]="s.skill" [value]="s.openRequirements" [ratio]="s.openRequirements / maxDemand()" />
-              } @empty { <p class="help">Add skills to your profile to see demand.</p> }
+              } @empty { <p class="help">None of your skills are asked for in open requirements right now. Adding skills you're learning helps.</p> }
             </section>
           </div>
         </div>
@@ -111,6 +111,17 @@ export class CandidateOverviewComponent implements OnInit {
   private ui = inject(UiService);
   readonly data = signal<CandidateOverview | null>(null);
   readonly firstName = computed(() => (this.auth.profile()?.fullName ?? '').split(' ')[0]);
+  /** Says what is actually missing instead of a generic hint. */
+  readonly strengthTip = computed(() => {
+    const p = this.auth.profile(), d = this.data();
+    if (!p || !d || d.profileStrength >= 90) return 'Looks complete';
+    if (!p.resumeFileName) return 'Upload your resume file';
+    if (p.skills.length < 5) return 'Add more skills';
+    if (!p.currentProject && p.hoursBooked > 0) return 'Add your current project';
+    return 'Check your profile details';
+  });
+  /** Only skills that open requirements actually ask for; zeros are noise. */
+  readonly demand = computed(() => (this.data()?.skillDemand ?? []).filter(s => s.openRequirements > 0));
   readonly maxDemand = computed(() => Math.max(1, ...(this.data()?.skillDemand.map(s => s.openRequirements) ?? [1])));
   readonly maxMonth = computed(() => Math.max(1, ...(this.data()?.matchesPerMonth.map(m => m.count) ?? [1])));
   readonly monthLabels = computed(() => this.data()?.matchesPerMonth.map(m => m.label) ?? []);

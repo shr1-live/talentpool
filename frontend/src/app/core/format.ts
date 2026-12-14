@@ -14,6 +14,10 @@ export const ago = (iso: string) => {
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  const d = Math.floor(s / 86400);
+  if (d === 1) return 'yesterday';
+  if (d < 7) return `${d} days ago`;
+  if (d < 30) return `${Math.floor(d / 7)} ${d < 14 ? 'week' : 'weeks'} ago`;
   return dateOnly(iso);
 };
 

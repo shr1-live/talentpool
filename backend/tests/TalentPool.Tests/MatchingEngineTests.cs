@@ -112,4 +112,23 @@ public class MatchingEngineTests
         var m = MatchingEngine.Score(Person("X", Array.Empty<int>()), req, Defaults);
         Assert.Equal(100, m.Total);
     }
+
+    [Fact]
+    public void Score_stays_between_0_and_100_for_odd_input()
+    {
+        foreach (var booked in new[] { -10, 0, 20, 40, 80 })
+        foreach (var years in new[] { -2.0, 0, 3, 50 })
+        {
+            var t = MatchingEngine.Score(Person("X", new[] { React }, years: years, booked: booked), FullStack, Defaults).Total;
+            Assert.InRange(t, 0, 100);
+        }
+    }
+
+    [Fact]
+    public void No_must_haves_does_not_divide_by_zero()
+    {
+        var r = FullStack with { Must = Array.Empty<int>(), Nice = Array.Empty<int>() };
+        var t = MatchingEngine.Score(Person("X", new[] { Angular }), r, Defaults).Total;
+        Assert.InRange(t, 0, 100);
+    }
 }

@@ -19,6 +19,7 @@ import { SalesState } from './sales-state.service';
   template: `
     <div class="page">
       <tp-page-header title="Ranked profiles">
+        @if (reqId(); as id) {<a class="btn btn--secondary" [routerLink]="['/print/top-resumes', id]"><tp-icon name="file" [size]="16" />Top 3 resumes</a>}
         <a class="btn btn--secondary" routerLink="/sales/invites"><tp-icon name="calendar" [size]="16" />Schedule interviews</a>
       </tp-page-header>
 
@@ -42,7 +43,7 @@ import { SalesState } from './sales-state.service';
 
         @if (matches(); as list) {
           <div class="stack" style="--gap: 12px">
-            @for (m of list; track m.profileId; let first = $first) {
+            @for (m of list.slice(0, shown()); track m.profileId; let first = $first) {
               <article class="card m" [class.card--accent]="first">
                 <div class="m__head">
                   <span class="m__rank" [class.m__rank--top]="m.rank <= 3">{{ m.rank }}</span>
@@ -87,6 +88,12 @@ import { SalesState } from './sales-state.service';
             } @empty {
               <div class="card"><tp-empty icon="users" title="No profiles to rank yet" text="Profiles appear as people register." /></div>
             }
+            @if (list.length > shown()) {
+              <div class="more">
+                <span class="small">Showing {{ shown() }} of {{ list.length }}. The rest score lower.</span>
+                <button type="button" class="btn btn--secondary btn--sm" (click)="shown.set(shown() + 20)">Show 20 more</button>
+              </div>
+            }
           </div>
         } @else {
           <tp-loading [height]="420" />
@@ -123,6 +130,7 @@ import { SalesState } from './sales-state.service';
     .param { display: flex; flex-direction: column; gap: 6px; }
     .m__foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 92px; }
     .sel { min-height: 34px; padding: 0 10px; font-size: 13px; }
+    .more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 0 4px; }
     .notebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
     .notebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
@@ -140,6 +148,8 @@ export class RankedComponent {
   readonly matches = signal<Match[] | null>(null);
   readonly selected = signal(new Set<string>());
   readonly showHow = signal(false);
+  /** Ranked lists at company size run to hundreds; the first 20 are the ones worth reading. */
+  readonly shown = signal(20);
   readonly resumeLink = signal<ResumeLink | null>(null);
   readonly resumeName = signal('');
   readonly reqId = computed(() => this.state.selected()?.id ?? null);
@@ -167,6 +177,7 @@ export class RankedComponent {
     const id = this.reqId();
     if (!id) return;
     this.matches.set(null);
+    this.shown.set(20);
     this.api.matches(id, { learningCredit: this.learningCredit, hideBooked: this.hideBooked }).subscribe({
       next: m => this.matches.set(m),
       error: e => { this.matches.set([]); this.ui.fail(this.ui.errorText(e)); },

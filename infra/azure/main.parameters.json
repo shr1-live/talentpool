@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "name": { "value": "talentpool" },
+    "apiImage": { "value": "ghcr.io/shr1-live/talentpool-api:latest" },
+    "webUrl": { "value": "https://talentpool.fiftyfivetech.io" },
+    "supabaseUrl": { "value": "https://bpixiuropzjotxhjdpqo.supabase.co" },
+    "databaseConnectionString": { "value": "SET-IN-PIPELINE-OR-KEY-VAULT" },
+    "supabaseServiceRoleKey": { "value": "SET-IN-PIPELINE-OR-KEY-VAULT" }
+  }
+}

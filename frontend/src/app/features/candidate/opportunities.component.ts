@@ -31,7 +31,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
                   </div>
                   <h2 class="h2" style="font-size: 20px">{{ o.title }}</h2>
                   <div class="meta">
-                    <span><tp-icon name="building" [size]="14" />{{ o.client ?? 'Client' }}</span>
+                    <span><tp-icon name="building" [size]="14" />{{ o.client ?? 'Internal' }}</span>
                     <span><tp-icon name="calendar" [size]="14" />Starts {{ o.startDate ? dateOnly(o.startDate) : 'soon' }}</span>
                     <span><tp-icon name="hours" [size]="14" />{{ o.hoursNeeded }} h/week · you have {{ o.freeHours }} h</span>
                   </div>
@@ -65,7 +65,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
             <ul class="others">
               @for (o of d.others; track o.requirementId) {
                 <li>
-                  <div class="grow"><div class="strong">{{ o.title }}</div><div class="small">{{ o.client ?? 'Client' }}@if (o.missing.length) { · missing {{ o.missing.join(', ') }}}</div></div>
+                  <div class="grow"><div class="strong">{{ o.title }}</div><div class="small">{{ o.client ?? 'Internal' }}@if (o.missing.length) { · missing {{ o.missing.join(', ') }}}</div></div>
                   <span class="score num" [style.color]="o.score >= 60 ? 'var(--link)' : 'var(--faint)'">{{ o.score }}%</span>
                 </li>
               }

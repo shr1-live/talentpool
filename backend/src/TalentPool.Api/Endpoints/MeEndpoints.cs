@@ -21,6 +21,13 @@ public static class MeEndpoints
         g.MapPut("/profile", async (UpdateProfileRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, AvailabilityService availability, CancellationToken ct) =>
         {
             var me = await LoadMeAsync(cu, db, ct, tracking: true);
+            var tooLong = new Dictionary<string, string[]>();
+            if (req.FullName?.Trim().Length > Limits.Name) tooLong["fullName"] = new[] { $"Use at most {Limits.Name} characters." };
+            foreach (var (key, value) in new[] { ("title", req.Title), ("location", req.Location), ("currentProject", req.CurrentProject), ("projectRole", req.ProjectRole) })
+                if (value?.Trim().Length > Limits.Text) tooLong[key] = new[] { $"Use at most {Limits.Text} characters." };
+            if ((req.Skills?.Length ?? 0) > 60 || (req.Learning?.Length ?? 0) > 60) tooLong["skills"] = new[] { "Use at most 60 skills." };
+            if (req.YearsExperience is < 0 or > 50) tooLong["yearsExperience"] = new[] { "Must be between 0 and 50." };
+            if (tooLong.Count > 0) return Results.ValidationProblem(tooLong);
             if (req.HoursBooked is < 0 or > 40) return Results.ValidationProblem(new Dictionary<string, string[]> { ["hoursBooked"] = new[] { "Must be between 0 and 40." } });
             DateOnly? endDate = null;
             if (req.ProjectEndDate is { Length: > 0 } raw)

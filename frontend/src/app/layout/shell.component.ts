@@ -181,7 +181,8 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .menu__item:hover { background: var(--surface-2); }
     @media (max-width: 1080px) {
       .top__in { flex-wrap: wrap; padding: 0 16px; }
-      .tabs { order: 3; flex: 1 0 100%; min-height: 46px; margin: 0 -8px; border-top: 1px solid var(--hair); }
+      .tabs { order: 3; flex: 1 0 100%; min-height: 46px; margin: 0 -8px; border-top: 1px solid var(--hair); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+      .tab[aria-current=page] { scroll-margin-inline: 24px; }
       .tab span { font-size: 13px; }
     }
     @media (max-width: 560px) {

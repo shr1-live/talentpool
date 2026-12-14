@@ -90,7 +90,7 @@ public static class MatchingEngine
 
         var mustRatio = Ratio(r.Must, o.LearningMustCredit);
         var niceRatio = Ratio(r.Nice, o.LearningNiceCredit);
-        var expRatio = r.MinExperience <= 0 ? 1 : Math.Min(c.YearsExperience / r.MinExperience, 1);
+        var expRatio = r.MinExperience <= 0 ? 1 : Math.Min(Math.Max(c.YearsExperience, 0) / r.MinExperience, 1);
         var free = Math.Max(o.WeeklyCapacityHours - c.HoursBooked, 0);
         var bwRatio = Math.Min(free / (double)Math.Max(r.HoursNeeded, 1), 1);
 

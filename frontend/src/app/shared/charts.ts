@@ -20,15 +20,8 @@ function hostWidth(min = 200) {
   return width;
 }
 
-/** A rounded "nice" maximum and evenly spaced ticks for the y axis. */
-export function niceScale(max: number, count = 4): { max: number; ticks: number[] } {
-  if (max <= 0) return { max: count, ticks: Array.from({ length: count + 1 }, (_, i) => i) };
-  const raw = max / count;
-  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(s => s >= raw) ?? 10 * pow;
-  const top = Math.ceil(max / step) * step;
-  return { max: top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => +(i * step).toFixed(2)) };
-}
+export { niceScale } from './chart-math';
+import { niceScale } from './chart-math';
 
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(1)}k` : `${+v.toFixed(1)}`);
 

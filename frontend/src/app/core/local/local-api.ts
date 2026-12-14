@@ -9,8 +9,10 @@ import { Subject } from 'rxjs';
 import {
   Activity, AppNotification, CandidateOverview, Dashboard, Interview, Match, Opportunities, Opportunity, Participant, PoolEntry, Profile, Requirement,
 } from '../models';
+import { emailError, nameError, passwordError } from '../password-policy';
 import { buildCsv, buildIcs, overlaps } from './formats';
 import { NO_MATCH, adminRoutes, isFail, portfolio, report, sinceFor } from './local-extra';
+import { addScalePeople, removeScalePeople, scaleCount } from './local-scale';
 import { findResume, resumeMeRoutes, resumeSalesRoutes, resumeTarget } from './local-resume';
 import { coverage, normaliseResume } from '../../features/candidate/resume-tools';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
@@ -72,6 +74,16 @@ function save(db: Db) {
 }
 
 /** Wipes local data and starts again from the demo seed. */
+/** Adds or removes the 300 load-test people (browser data only). Returns how many test people there are now. */
+export function setScalePeople(on: boolean): number {
+  const db = load();
+  if (on) addScalePeople(db); else removeScalePeople(db);
+  save(db);
+  emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
+  return scaleCount(db);
+}
+export const scalePeopleCount = () => scaleCount(load());
+
 export function resetLocalData() {
   try {
     for (const key of Object.keys(localStorage)) if (key === DB_KEY || key.startsWith('tp.local.resume.')) localStorage.removeItem(key);
@@ -603,16 +615,16 @@ export async function localChangePassword(email: string, current: string, next: 
   const db = load();
   const p = db.profiles.find(x => x.email.toLowerCase() === email.toLowerCase());
   if (!p || !p.passwordHash || p.passwordHash !== await hashPassword(current)) throw new Error('Your current password is not right.');
-  if (next.length < 8) throw new Error('Use at least 8 characters for the new password.');
+  const weak = passwordError(next, { email: p.email, name: p.fullName });
+  if (weak) throw new Error(weak);
   p.passwordHash = await hashPassword(next);
   save(db);
 }
 
 export async function localRegister(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<void> {
   const email = input.email.trim().toLowerCase();
-  if (!input.fullName.trim()) throw new Error('Add your name.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email address.');
-  if (input.password.length < 8) throw new Error('Use at least 8 characters for the password.');
+  const problem = nameError(input.fullName) ?? emailError(email) ?? passwordError(input.password, { email, name: input.fullName });
+  if (problem) throw new Error(problem);
   const db = load();
   if (db.profiles.some(p => p.email.toLowerCase() === email)) throw new Error('An account with this email already exists. Sign in instead.');
   const at = nowIso();
@@ -676,6 +688,11 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     const freeBefore = freeHours(self), openBefore = self.openToWork, skillsBefore = new Set(self.has);
     const hours = b['hoursBooked'];
     if (typeof hours === 'number' && (hours < 0 || hours > 40)) throw invalid('hoursBooked', 'Must be between 0 and 40.');
+    if (typeof b['fullName'] === 'string' && (b['fullName'] as string).trim().length > 100) throw invalid('fullName', 'Use at most 100 characters.');
+    for (const k of ['title', 'location', 'currentProject', 'projectRole'])
+      if (typeof b[k] === 'string' && (b[k] as string).trim().length > 200) throw invalid(k, 'Use at most 200 characters.');
+    if ((Array.isArray(b['skills']) && (b['skills'] as unknown[]).length > 60) || (Array.isArray(b['learning']) && (b['learning'] as unknown[]).length > 60)) throw invalid('skills', 'Use at most 60 skills.');
+    if (typeof b['yearsExperience'] === 'number' && ((b['yearsExperience'] as number) < 0 || (b['yearsExperience'] as number) > 50)) throw invalid('yearsExperience', 'Must be between 0 and 50.');
     const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string).trim() : undefined);
     if (str('fullName')) self.fullName = str('fullName')!;
     if (str('title') !== undefined) self.title = str('title')!;
@@ -814,6 +831,14 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     if (!title) throw invalid('title', 'Add a role title.');
     if (must.length === 0) throw invalid('mustSkills', 'Add at least one must-have skill.');
     if (!(hours >= 1 && hours <= 40)) throw invalid('hoursNeeded', 'Hours per week must be between 1 and 40.');
+    if (title.length > 200) throw invalid('title', 'Keep the title under 200 characters.');
+    if (String(b['clientName'] ?? '').trim().length > 100) throw invalid('clientName', 'Keep the client name under 100 characters.');
+    if (String(b['description'] ?? '').length > 20_000) throw invalid('description', 'The job description is too long (20,000 characters at most).');
+    const allSkills = [...must, ...((b['niceSkills'] as string[] | undefined) ?? [])];
+    if (allSkills.length > 30) throw invalid('mustSkills', 'Use at most 30 skills.');
+    if (allSkills.some(x => String(x).trim().length > 60)) throw invalid('mustSkills', 'Keep each skill under 60 characters.');
+    const minExp = Number(b['minExperience'] ?? 0);
+    if (!(minExp >= 0 && minExp <= 50)) throw invalid('minExperience', 'Experience must be between 0 and 50 years.');
 
     let clientId: string | null = null;
     const cName = String(b['clientName'] ?? '').trim();
@@ -886,6 +911,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     if (m === 'PUT') {
       const p = db.profiles.find(x => x.id === pid);
       if (!db.requirements.some(r => r.id === rid) || !p) throw notFound();
+      if (p.role !== 'candidate') throw bad('Only candidates can be shortlisted.');
       const existing = db.shortlists.find(s => s.requirementId === rid && s.profileId === pid);
       if (existing?.stage === 'released') { existing.stage = 'shortlisted'; existing.stageChangedAt = nowIso(); }
       else if (!existing) {
@@ -916,6 +942,9 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
       if (mode !== 'group' && mode !== 'individual') throw bad('Mode must be group or individual.');
       const startsAt = new Date(String(b['startsAt']));
       if (isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now() - 5 * 60_000) throw bad('Pick a time in the future.');
+      if (startsAt.getTime() > Date.now() + 366 * 86_400_000) throw bad('Pick a time within the next year.');
+      const link = String(b['meetingUrl'] ?? '').trim();
+      if (link && (link.length > 2000 || !/^https:\/\/[^\s/$.?#].[^\s]*$/i.test(link))) throw bad('The meeting link must be a full https:// address.');
       if (r.status === 'closed') throw bad('This requirement is closed.');
       const listed = (b['profileIds'] as string[] | undefined) ?? [];
       const people = listed.length ? [...new Set(listed)]

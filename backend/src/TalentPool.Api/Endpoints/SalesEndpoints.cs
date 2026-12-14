@@ -162,15 +162,25 @@ public static class SalesEndpoints
         });
 
         // ---------------------------------------------------------------- ranking
-        g.MapGet("/requirements/{id:guid}/matches", async (Guid id, bool? learningCredit, bool? hideBooked, AppDbContext db, RankingService ranking, CancellationToken ct) =>
+        g.MapGet("/requirements/{id:guid}/matches", async (Guid id, bool? learningCredit, bool? hideBooked, int? top, AppDbContext db, RankingService ranking, CancellationToken ct) =>
         {
             var r = await ranking.LoadRequirementAsync(id, ct);
             if (r is null) return Results.NotFound();
             var candidates = await ranking.LoadCandidatesAsync(ct);
-            // Default settings refresh the cache; "what if" toggles from the UI don't overwrite it.
-            var ranked = learningCredit is null || learningCredit == r.LearningCredit
-                ? await ranking.RankAndStoreAsync(r, candidates, ct)
-                : ranking.Rank(r, candidates, learningCredit);
+            // Ranking in memory is cheap; rewriting match_scores is not. Store only when a profile or the requirement
+            // changed since the last stored ranking, so many Sales people opening the page don't each rewrite 300 rows.
+            // "What if" toggles from the UI never overwrite the cache.
+            IReadOnlyList<Matching.MatchResult> ranked;
+            if (learningCredit is null || learningCredit == r.LearningCredit)
+            {
+                var computedAt = await db.MatchScores.Where(m => m.RequirementId == id).MaxAsync(m => (DateTimeOffset?)m.ComputedAt, ct);
+                var changedAt = new[] { r.UpdatedAt, candidates.Count > 0 ? candidates.Max(c => c.UpdatedAt) : r.UpdatedAt }.Max();
+                var storedCount = computedAt is null ? 0 : await db.MatchScores.CountAsync(m => m.RequirementId == id, ct);
+                ranked = computedAt is null || computedAt < changedAt || storedCount != candidates.Count
+                    ? await ranking.RankAndStoreAsync(r, candidates, ct)
+                    : ranking.Rank(r, candidates);
+            }
+            else ranked = ranking.Rank(r, candidates, learningCredit);
 
             var shortlisted = (await db.Shortlists.Where(s => s.RequirementId == id).Select(s => s.ProfileId).ToListAsync(ct)).ToHashSet();
             var notified = (await db.Notifications.Where(n => n.RequirementId == id && (n.Type == NotificationTypes.Match || n.Type == NotificationTypes.Note)).Select(n => n.ProfileId).ToListAsync(ct)).ToHashSet();
@@ -178,7 +188,7 @@ public static class SalesEndpoints
             var byId = candidates.ToDictionary(c => c.Id);
 
             var list = new List<MatchDto>();
-            foreach (var m in ranked.Where(x => hideBooked != true || x.FreeHours > 0))
+            foreach (var m in ranked.Where(x => hideBooked != true || x.FreeHours > 0).Take(top is > 0 ? top.Value : int.MaxValue))
                 list.Add(await ranking.ToDtoAsync(m, byId[m.ProfileId], r, shortlisted, notified, interested, ct));
             return Results.Ok(list);
         });
@@ -247,7 +257,10 @@ public static class SalesEndpoints
 
         g.MapPut("/requirements/{id:guid}/shortlist/{profileId:guid}", async (Guid id, Guid profileId, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
         {
-            if (!await db.Requirements.AnyAsync(r => r.Id == id, ct) || !await db.Profiles.AnyAsync(p => p.Id == profileId, ct)) return Results.NotFound();
+            if (!await db.Requirements.AnyAsync(r => r.Id == id, ct)) return Results.NotFound();
+            var role = await db.Profiles.Where(p => p.Id == profileId).Select(p => p.Role).FirstOrDefaultAsync(ct);
+            if (role is null) return Results.NotFound();
+            if (role != Roles.Candidate) return Results.BadRequest(new { error = "Only candidates can be shortlisted." });
             var existing = await db.Shortlists.FirstOrDefaultAsync(s => s.RequirementId == id && s.ProfileId == profileId, ct);
             if (existing is not null)
             {
@@ -303,6 +316,9 @@ public static class SalesEndpoints
             if (r is null) return Results.NotFound();
             if (body.Mode is not (InterviewModes.Group or InterviewModes.Individual)) return Results.BadRequest(new { error = "Mode must be group or individual." });
             if (body.StartsAt < DateTimeOffset.UtcNow.AddMinutes(-5)) return Results.BadRequest(new { error = "Pick a time in the future." });
+            if (body.StartsAt > DateTimeOffset.UtcNow.AddYears(1)) return Results.BadRequest(new { error = "Pick a time within the next year." });
+            if (!string.IsNullOrWhiteSpace(body.MeetingUrl) && (body.MeetingUrl.Length > 2000 || !Uri.TryCreate(body.MeetingUrl.Trim(), UriKind.Absolute, out var link) || link.Scheme != Uri.UriSchemeHttps))
+                return Results.BadRequest(new { error = "The meeting link must be a full https:// address." });
 
             var people = body.ProfileIds is { Length: > 0 }
                 ? body.ProfileIds.ToList()
@@ -534,7 +550,7 @@ public static class SalesEndpoints
                 query = query.Where(p => p.FullName.ToLower().Contains(term) || (p.Title ?? "").ToLower().Contains(term)
                     || p.Skills.Any(ps => ps.Skill!.Name.ToLower().Contains(term)));
             }
-            var list = await query.OrderBy(p => p.HoursBooked).ThenBy(p => p.FullName).Take(500).ToListAsync(ct);
+            var list = await query.OrderBy(p => p.HoursBooked).ThenBy(p => p.FullName).Take(2000).ToListAsync(ct);
             var noShows = await NoShowsAsync(db, list.Select(p => p.Id).ToList(), ct);
             return list.Select(p => p.ToPoolDto(noShows.GetValueOrDefault(p.Id))).ToArray();
         });
@@ -595,6 +611,13 @@ public static class SalesEndpoints
         if (string.IsNullOrWhiteSpace(req.Title)) errors["title"] = new[] { "Add a role title." };
         if (req.MustSkills is null || req.MustSkills.All(string.IsNullOrWhiteSpace)) errors["mustSkills"] = new[] { "Add at least one must-have skill." };
         if (req.HoursNeeded is < 1 or > 40) errors["hoursNeeded"] = new[] { "Hours per week must be between 1 and 40." };
+        if (req.Title?.Trim().Length > Limits.Title) errors["title"] = new[] { $"Keep the title under {Limits.Title} characters." };
+        if (req.ShortTitle?.Trim().Length > 40) errors["shortTitle"] = new[] { "Keep the short title under 40 characters." };
+        if (req.ClientName?.Trim().Length > Limits.Name) errors["clientName"] = new[] { $"Keep the client name under {Limits.Name} characters." };
+        if (req.Description?.Length > Limits.Description) errors["description"] = new[] { "The job description is too long (20,000 characters at most)." };
+        if ((req.MustSkills?.Length ?? 0) + (req.NiceSkills?.Length ?? 0) > Limits.Skills) errors["mustSkills"] = new[] { $"Use at most {Limits.Skills} skills." };
+        if ((req.MustSkills ?? []).Concat(req.NiceSkills ?? []).Any(x => x?.Trim().Length > Limits.Skill)) errors["mustSkills"] = new[] { $"Keep each skill under {Limits.Skill} characters." };
+        if (req.MinExperience is < 0 or > 50) errors["minExperience"] = new[] { "Experience must be between 0 and 50 years." };
         return errors;
     }
 
@@ -677,4 +700,10 @@ public static class SalesEndpoints
     }
 
     private static string Shorten(string title) => title.Length <= 28 ? title.Trim() : title.Trim()[..28].TrimEnd() + "…";
+}
+
+/** Input limits shared by every endpoint; the frontend uses the same numbers. */
+public static class Limits
+{
+    public const int Name = 100, Title = 200, Description = 20_000, Skills = 30, Skill = 60, Text = 200;
 }

@@ -1,3 +1,4 @@
+import { passwordError, passwordRules } from '../../core/password-policy';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -6,7 +7,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ago, initials } from '../../core/format';
 import { isLocal } from '../../core/local/data-source';
-import { resetLocalData } from '../../core/local/local-api';
+import { resetLocalData, scalePeopleCount, setScalePeople } from '../../core/local/local-api';
 import { RealtimeService } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { PrefsService, SalesPrefs } from '../../core/prefs.service';
@@ -206,8 +207,13 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
                   @if (canChangePassword) {
                     <form class="stack" (ngSubmit)="changePassword()" style="max-width: 420px">
                       <label class="field">Current password<input class="input" type="password" [(ngModel)]="pwOld" name="old" autocomplete="current-password" required></label>
-                      <label class="field">New password <span class="field__hint">(at least 8 characters)</span>
-                        <input class="input" type="password" [(ngModel)]="pwNew" name="new" autocomplete="new-password" minlength="8" required></label>
+                      <label class="field">New password <span class="field__hint">(8+ characters, a letter and a number)</span>
+                        <input class="input" type="password" [ngModel]="pwNew" (ngModelChange)="pwNew = $event; pwSig.set($event)" name="new" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+                      @if (pwSig()) {
+                        <ul class="pw-rules" aria-label="Password rules">
+                          @for (r of pwRules(); track r.id) {<li [class.ok]="r.ok"><tp-icon [name]="r.ok ? 'check' : 'dot'" [size]="13" />{{ r.label }}</li>}
+                        </ul>
+                      }
                       <label class="field">Repeat new password<input class="input" type="password" [(ngModel)]="pwAgain" name="again" autocomplete="new-password" required></label>
                       @if (pwError()) {<p class="field__error" role="alert"><tp-icon name="alert" [size]="15" />{{ pwError() }}</p>}
                       <div><button type="submit" class="btn btn--primary" [disabled]="busy()">Change password</button></div>
@@ -242,6 +248,10 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
                   @if (p.role === 'candidate') {
                     <div class="opt"><div><b>Portfolio</b><span class="tiny">One printable page with your skills, projects and interview history.</span></div>
                       <a class="btn btn--secondary btn--sm" routerLink="/print/portfolio/me"><tp-icon name="file" [size]="15" />Open</a></div>
+                  }
+                  @if (local && p.role !== 'candidate') {
+                    <div class="opt"><div><b>Load-test people</b><span class="tiny">Add 300 generated candidates (120 available) to see the app at company size. {{ scale() ? scale() + ' loaded.' : '' }}</span></div>
+                      <button type="button" class="btn btn--secondary btn--sm" (click)="toggleScale()">{{ scale() ? 'Remove' : 'Add 300' }}</button></div>
                   }
                   @if (local) {
                     <div class="opt"><div><b>Reset demo data</b><span class="tiny">Data in this browser goes back to the starting demo. Accounts you created are removed.</span></div>
@@ -388,9 +398,14 @@ export class AccountComponent implements OnInit {
   saveDetails() { this.update({ fullName: this.name.trim(), title: this.title.trim(), location: this.location.trim() }, 'Details saved.'); }
   saveNotify() { this.update({ notifyInApp: this.inApp, notifyEmail: this.email }, 'Notification settings saved.'); }
 
+  readonly pwSig = signal('');
+  private readonly pwCtx = () => ({ email: this.auth.profile()?.email, name: this.auth.profile()?.fullName });
+  readonly pwRules = computed(() => passwordRules(this.pwSig(), this.pwCtx()));
+
   async changePassword() {
     this.pwError.set(null);
-    if (this.pwNew.length < 8) return this.pwError.set('Use at least 8 characters for the new password.');
+    const bad = passwordError(this.pwNew, this.pwCtx());
+    if (bad) return this.pwError.set(bad);
     if (this.pwNew !== this.pwAgain) return this.pwError.set('The new passwords don’t match.');
     if (this.pwNew === this.pwOld) return this.pwError.set('Choose a password you haven’t used here.');
     this.busy.set(true);
@@ -419,6 +434,13 @@ export class AccountComponent implements OnInit {
       }
       saveBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `talentpool-my-data-${new Date().toISOString().slice(0, 10)}.json`);
     } finally { this.busy.set(false); }
+  }
+
+  readonly scale = signal(this.local ? scalePeopleCount() : 0);
+  toggleScale() {
+    const n = setScalePeople(!this.scale());
+    this.scale.set(n);
+    this.ui.say(n ? `${n} test people added. Open Ranked or Talent pool to see them.` : 'Test people removed.');
   }
 
   reset() {

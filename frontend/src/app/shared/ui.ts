@@ -150,7 +150,7 @@ export class PageHeaderComponent {
   template: `
     <div class="empty">
       <span class="empty__icon"><tp-icon [name]="icon()" [size]="24" /></span>
-      <h3 class="h3">{{ title() }}</h3>
+      <p class="h3" style="margin:0">{{ title() }}</p>
       @if (text()) {<p class="help">{{ text() }}</p>}
       <ng-content />
     </div>`,

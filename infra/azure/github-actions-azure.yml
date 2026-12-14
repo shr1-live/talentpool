@@ -1,0 +1,53 @@
+# Copy to .github/workflows/azure.yml to deploy on every push to main.
+# Needs repository secrets: AZURE_CREDENTIALS (service principal JSON), AZURE_SWA_TOKEN (Static Web App deployment token),
+# and repository variables: AZURE_RG, NG_API_URL, NG_SUPABASE_URL, NG_SUPABASE_ANON_KEY.
+name: Deploy to Azure
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/talentpool-api:${{ github.sha }},ghcr.io/${{ github.repository_owner }}/talentpool-api:latest
+      - uses: azure/login@v2
+        with: { creds: '${{ secrets.AZURE_CREDENTIALS }}' }
+      - name: Roll out the new image
+        run: az containerapp update -g "${{ vars.AZURE_RG }}" -n ca-talentpool-api --image ghcr.io/${{ github.repository_owner }}/talentpool-api:${{ github.sha }}
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          NG_API_URL: ${{ vars.NG_API_URL }}
+          NG_SUPABASE_URL: ${{ vars.NG_SUPABASE_URL }}
+          NG_SUPABASE_ANON_KEY: ${{ vars.NG_SUPABASE_ANON_KEY }}
+          NG_DEMO_MODE: 'false'
+          NG_DATA_SOURCE: api
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_SWA_TOKEN }}
+          action: upload
+          app_location: frontend/dist/talentpool-web/browser
+          skip_app_build: true
+          config_file_location: frontend

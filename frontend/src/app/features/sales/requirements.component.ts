@@ -78,7 +78,7 @@ import { SalesState } from './sales-state.service';
                       <span class="strong">{{ r.title }}</span>
                       @if (r.topScore !== null && r.status !== 'closed') {<span class="score num">{{ r.topScore }}%</span>}
                     </div>
-                    <span class="small">{{ r.client ?? 'Client' }} · {{ r.hoursNeeded }} h/wk · {{ r.status === 'closed' && r.closedAt ? 'closed ' + ago(r.closedAt) : ago(r.createdAt) }}</span>
+                    <span class="small">{{ r.client ?? 'Internal' }} · {{ r.hoursNeeded }} h/wk · {{ r.status === 'closed' && r.closedAt ? 'closed ' + ago(r.closedAt) : ago(r.createdAt) }}</span>
                   </button>
                   <div class="row row--between" style="gap: 6px">
                     <div class="row" style="gap: 6px">

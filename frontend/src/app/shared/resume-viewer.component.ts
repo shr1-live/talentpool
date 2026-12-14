@@ -60,7 +60,8 @@ export class ResumeViewerComponent {
   /** The URL comes from our own API (signed storage link or a local blob), never from user input. */
   readonly frameUrl = computed(() => {
     const l = this.link();
-    return l ? this.sanitizer.bypassSecurityTrustResourceUrl(l.url) : null;
+    // Defence in depth: only https and blob links may be framed, never javascript: or data:.
+    return l && /^(https:|blob:)/i.test(l.url) ? this.sanitizer.bypassSecurityTrustResourceUrl(l.url) : null;
   });
 
   /** Storage links serve files inline; adding ?download= makes them save instead. */
