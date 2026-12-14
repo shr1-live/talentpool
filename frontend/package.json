@@ -9,7 +9,8 @@
     "build": "ng build --configuration production",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false --browsers=ChromeHeadless",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "test:unit": "node tests/run.mjs"
   },
   "dependencies": {
     "@angular/animations": "^18.2.0",

@@ -95,7 +95,7 @@ export function score(c: CandidateInput, r: RequirementInput): MatchResult {
 
   const mustRatio = ratio(r.must, o.learningMustCredit);
   const niceRatio = ratio(r.nice, o.learningNiceCredit);
-  const experienceRatio = r.minExperience <= 0 ? 1 : Math.min(c.yearsExperience / r.minExperience, 1);
+  const experienceRatio = r.minExperience <= 0 ? 1 : Math.min(Math.max(c.yearsExperience, 0) / r.minExperience, 1);
   const freeHours = Math.max(o.weeklyCapacityHours - c.hoursBooked, 0);
   const bandwidthRatio = Math.min(freeHours / Math.max(r.hoursNeeded, 1), 1);
 

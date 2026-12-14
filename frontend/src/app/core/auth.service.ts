@@ -1,3 +1,4 @@
+import { passwordError } from './password-policy';
 import { HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
@@ -79,6 +80,8 @@ export class AuthService {
 
   /** Returns true when the account needs email confirmation before signing in. */
   async register(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<boolean> {
+    const weak = passwordError(input.password, { email: input.email, name: input.fullName });
+    if (weak) throw new Error(weak);
     if (!this.supabase) {
       if (!isLocal()) throw new Error('Registration needs Supabase. Set NG_SUPABASE_URL and NG_SUPABASE_ANON_KEY.');
       await localRegister(input);
@@ -116,7 +119,8 @@ export class AuthService {
   async changePassword(current: string, next: string): Promise<void> {
     const email = this.profile()?.email;
     if (!email) throw new Error('Sign in again.');
-    if (next.length < 8) throw new Error('Use at least 8 characters for the new password.');
+    const bad = passwordError(next, { email, name: this.profile()?.fullName });
+    if (bad) throw new Error(bad);
     if (!this.supabase) {
       if (!isLocal()) throw new Error('Demo accounts have no password to change.');
       return localChangePassword(email, current, next);

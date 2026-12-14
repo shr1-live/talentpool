@@ -1,3 +1,4 @@
+import { emailError, nameError, passwordError, passwordLevel, passwordRules } from '../../core/password-policy';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -17,7 +18,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
   imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, LineChartComponent, DonutComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="auth">
+    <main class="auth">
       <!-- form side -->
       <section class="side">
         <div class="side__top">
@@ -51,18 +52,18 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
                 </button>
               </div>
               <label class="field">Full name
-                <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [(ngModel)]="fullName" autocomplete="name" placeholder="e.g. John Carter"></span>
+                <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [ngModel]="fullName" (ngModelChange)="fullName = $event; nameSig.set($event)" maxlength="100" autocomplete="name" placeholder="e.g. John Carter"></span>
               </label>
             }
             <label class="field">Work email
-              <span class="input-icon"><tp-icon name="mail" [size]="17" /><input class="input" type="email" name="email" [(ngModel)]="email" autocomplete="email" placeholder="name@company.com"></span>
+              <span class="input-icon"><tp-icon name="mail" [size]="17" /><input class="input" type="email" name="email" [ngModel]="email" (ngModelChange)="email = $event; emailSig.set($event)" maxlength="254" autocomplete="email" placeholder="name@company.com"></span>
             </label>
             <div class="field">
               <span class="field__row"><label for="pw">Password</label>
                 @if (mode() === 'signin') {<button type="button" class="btn btn--plain btn--sm" style="min-height:auto" (click)="forgot()">Forgot password?</button>}
               </span>
               <span class="input-icon"><tp-icon name="lock" [size]="17" />
-                <input id="pw" class="input" [type]="showPw() ? 'text' : 'password'" name="password" [ngModel]="password" (ngModelChange)="password = $event; pw.set($event)" [autocomplete]="mode() === 'signin' ? 'current-password' : 'new-password'" [placeholder]="mode() === 'register' ? 'At least 8 characters' : 'Your password'">
+                <input id="pw" class="input" [type]="showPw() ? 'text' : 'password'" name="password" [ngModel]="password" (ngModelChange)="password = $event; pw.set($event)" [autocomplete]="mode() === 'signin' ? 'current-password' : 'new-password'" maxlength="128" [placeholder]="mode() === 'register' ? 'At least 8 characters, a letter and a number' : 'Your password'">
                 <button type="button" class="pw-eye" [attr.aria-label]="showPw() ? 'Hide password' : 'Show password'" (click)="showPw.set(!showPw())"><tp-icon name="eye" [size]="17" /></button>
               </span>
               @if (mode() === 'register' && pw()) {
@@ -70,6 +71,9 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
                   <span class="meter__bars"><i></i><i></i><i></i><i></i></span>
                   <span class="meter__label">{{ strength().label }}</span>
                 </span>
+                <ul class="pw-rules" aria-label="Password rules">
+                  @for (r of rules(); track r.id) {<li [class.ok]="r.ok"><tp-icon [name]="r.ok ? 'check' : 'dot'" [size]="13" />{{ r.label }}</li>}
+                </ul>
               }
             </div>
             @if (mode() === 'register' && role() === 'candidate') {
@@ -185,7 +189,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
           </div>
         }
       </section>
-    </div>
+    </main>
   `,
   styles: [`
     .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
@@ -332,15 +336,12 @@ export class LoginComponent implements OnInit {
 
   readonly mode = signal<'signin' | 'register'>('signin');
   readonly pw = signal('');
+  readonly nameSig = signal('');
+  readonly emailSig = signal('');
+  readonly rules = computed(() => passwordRules(this.pw(), { email: this.emailSig(), name: this.nameSig() }));
   readonly strength = computed(() => {
-    const v = this.pw();
-    let n = 0;
-    if (v.length >= 8) n++;
-    if (v.length >= 12) n++;
-    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) n++;
-    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) n++;
-    const level = Math.max(1, Math.min(4, v.length < 8 ? 1 : n));
-    return { level, label: ['', 'Too short', 'Fair', 'Good', 'Strong'][level] };
+    const level = passwordLevel(this.pw(), { email: this.emailSig(), name: this.nameSig() });
+    return { level, label: ['', 'Not yet', 'Fair', 'Good', 'Strong'][level] };
   });
   remember = true;
   readonly role = signal<'candidate' | 'sales'>('candidate');
@@ -380,9 +381,9 @@ export class LoginComponent implements OnInit {
   async submit() {
     this.error.set(null);
     const email = this.email.trim();
-    if (this.mode() === 'register' && !this.fullName.trim()) return this.error.set('Enter your full name.');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return this.error.set('Enter a valid work email.');
-    if (this.mode() === 'register' && this.password.length < 8) return this.error.set('Use at least 8 characters for the password.');
+    if (this.mode() === 'register') { const n = nameError(this.fullName); if (n) return this.error.set(n); }
+    const e = emailError(email); if (e) return this.error.set(e);
+    if (this.mode() === 'register') { const p = passwordError(this.password, { email, name: this.fullName }); if (p) return this.error.set(p); }
     if (this.mode() === 'signin' && !this.password) return this.error.set('Enter your password.');
 
     await this.flag.run(async () => {

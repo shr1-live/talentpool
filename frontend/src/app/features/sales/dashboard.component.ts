@@ -6,7 +6,7 @@ import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import {
   BarChartComponent, ChartSeries, DonutComponent, DonutSlice, EmptyComponent, FunnelComponent, IconComponent, KpiComponent,
-  LineChartComponent, LoadingComponent, PageHeaderComponent,
+  LoadingComponent, PageHeaderComponent,
 } from '../../shared/ui';
 
 type Period = '30d' | '90d' | '12m';
@@ -14,7 +14,7 @@ type Period = '30d' | '90d' | '12m';
 @Component({
   selector: 'tp-sales-dashboard',
   standalone: true,
-  imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent, LineChartComponent, BarChartComponent, DonutComponent, FunnelComponent],
+  imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent, BarChartComponent, DonutComponent, FunnelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -38,7 +38,8 @@ type Period = '30d' | '90d' | '12m';
           <section class="card">
             <div class="card__head"><h2 class="h2">Interviews</h2><span class="tiny">{{ periodLabel() }}</span></div>
             @if (d.trend.length) {
-              <tp-line-chart [labels]="trendLabels()" [series]="trendSeries()" [height]="280" />
+              <!-- Weekly bars: interviews are a handful a week, and a smoothed line over mostly-zero weeks suggests trends that aren't there. -->
+              <tp-bar-chart [labels]="trendLabels()" [series]="trendSeries()" [height]="280" />
             } @else { <tp-empty icon="chart" title="No interviews in this period" /> }
           </section>
           <section class="card">
@@ -87,7 +88,7 @@ type Period = '30d' | '90d' | '12m';
                   <li>
                     <span class="logo" aria-hidden="true">{{ c.client.charAt(0) }}</span>
                     <div class="grow"><div class="strong">{{ c.client }}</div><div class="tiny">{{ c.topStack || '–' }}</div></div>
-                    @if (first && c.selected > 0) {<span class="chip chip--brand">Top</span>}
+                    @if (first && c.selected > 0) {<span class="chip">Most hires</span>}
                     <span class="num strong" style="white-space:nowrap">{{ c.selected }} hired</span>
                     <span class="num tiny" style="width: 44px; text-align: right">{{ c.conversion }}%</span>
                   </li>

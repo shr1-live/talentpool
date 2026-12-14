@@ -23,7 +23,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
     <div class="page">
       @if (doc(); as doc) {
         <tp-page-header [title]="sales() ? doc.person.fullName + ' · resume' : doc.target ? 'Resume for ' + doc.target.title : 'Resume builder'"
-          [subtitle]="sales() ? 'For ' + doc.target?.title + ' · ' + (doc.target?.client ?? 'Client') + (doc.editedBy ? ' · last edited by ' + doc.editedBy : '') : doc.target ? (doc.target.client ?? 'Client') + ' · tailored from your master resume' + (doc.editedBy ? ' · edited by ' + doc.editedBy : '') : 'Your master resume. Tailor a copy for each role you go for.'">
+          [subtitle]="sales() ? 'For ' + doc.target?.title + ' · ' + (doc.target?.client ?? 'Internal') + (doc.editedBy ? ' · last edited by ' + doc.editedBy : '') : doc.target ? (doc.target.client ?? 'Internal') + ' · tailored from your master resume' + (doc.editedBy ? ' · edited by ' + doc.editedBy : '') : 'Your master resume. Tailor a copy for each role you go for.'">
           @if (sales()) {<a class="btn btn--ghost" routerLink="/sales/invites"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Interviews</a>}
           @else if (doc.target) {<a class="btn btn--ghost" routerLink="/candidate/resume"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Master resume</a>}
         </tp-page-header>
@@ -217,7 +217,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                 <p class="tiny" style="margin: -4px 0 0">Each copy puts the role's skills first and shows which keywords you're missing.</p>
                 <ul class="list">
                   @for (o of roles(); track o.requirementId) {
-                    <li><a [routerLink]="['/candidate/resume', o.requirementId]"><span class="strong">{{ o.title }}</span><span class="tiny">{{ o.client ?? 'Client' }} · {{ o.score }}% match</span></a>
+                    <li><a [routerLink]="['/candidate/resume', o.requirementId]"><span class="strong">{{ o.title }}</span><span class="tiny">{{ o.client ?? 'Internal' }} · {{ o.score }}% match</span></a>
                       @if (savedFor(o.requirementId)) {<span class="chip chip--good">Saved</span>}</li>
                   } @empty { <li class="small">No open roles match you right now.</li> }
                 </ul>

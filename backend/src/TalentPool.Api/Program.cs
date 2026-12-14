@@ -81,6 +81,9 @@ builder.Services.AddRateLimiter(o =>
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 12 * 1024 * 1024); // resumes are capped at 10 MB
 
+// Gzip/Brotli for JSON: ranked lists and the pool are the largest responses (300+ people).
+builder.Services.AddResponseCompression(o => { o.EnableForHttps = true; o.MimeTypes = new[] { "application/json", "text/csv", "text/plain" }; });
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o => o.CustomSchemaIds(t => t.FullName!.Replace("+", ".")));
 builder.Services.AddProblemDetails();
@@ -112,6 +115,7 @@ app.Use(async (ctx, next) =>
 if (!app.Environment.IsDevelopment() && config.GetValue<bool>("Auth:DemoMode"))
     app.Logger.LogWarning("Auth:DemoMode is on: anyone can sign in as a demo account without a password. Turn it off for real use.");
 
+app.UseResponseCompression();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();

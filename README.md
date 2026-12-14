@@ -61,7 +61,9 @@ All demo accounts use the password **`Test@1234`** in browser-data mode (the sig
 | `chloe.adams@demo.55` | Candidate | On the bench 41 days; asked to reschedule the React interview |
 | `daniel.harris@demo.55` | Candidate | On a project ending in 12 days; just notified about the AI data role |
 
-The full story is in [docs/DEMO-DATA.md](docs/DEMO-DATA.md).
+The full story is in [docs/DEMO-DATA.md](docs/DEMO-DATA.md). To see the app at company size (300 people, 120 available), run `database/seed/scale_seed.sql`, or in browser mode sign in as Sales and use **Account → Data and exports → Add 300**.
+
+Azure hosting: [docs/AZURE.md](docs/AZURE.md) and `infra/azure/`.
 
 Browser data belongs to one browser: an account created in Chrome doesn't exist in Edge or on another computer. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#local-data-mode).
 

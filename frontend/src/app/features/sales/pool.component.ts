@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -42,17 +42,18 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
       </div>
 
       <section class="card card--flush">
-        <div class="card__head" style="padding: 16px 20px"><span class="strong">{{ list()?.length ?? 0 }} people</span></div>
+        <div class="card__head" style="padding: 16px 20px"><span class="strong">{{ list()?.length ?? 0 }} people</span>
+          @if (pages() > 1) {<span class="small num">{{ page() * size + 1 }}–{{ min((page() + 1) * size, list()!.length) }} of {{ list()!.length }}</span>}</div>
         @if (list(); as rows) {
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
                 <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th><span class="sr-only">Portfolio</span></th></tr></thead>
                 <tbody>
-                  @for (p of rows; track p.profileId) {
+                  @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
                       <td><div class="row row--nowrap" style="gap: 12px"><span class="avatar avatar--sm" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
-                        <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · {{ ago(p.updatedAt) }}</div>
+                        <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · updated {{ ago(p.updatedAt) }}</div>
                           @if (badge(p); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
                           @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
                         </div></div></td>
@@ -64,12 +65,19 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
                       <td class="small">{{ p.currentProject ?? 'Available' }}</td>
                       <td><div class="stack" style="--gap: 6px"><div class="row row--between"><span class="tiny">{{ p.hoursBooked }} h booked</span><span class="tiny strong" [style.color]="p.freeHours >= 16 ? 'var(--good)' : 'var(--warn)'">{{ p.freeHours }} h free</span></div>
                         <div class="track"><span [style.width.%]="p.hoursBooked / 40 * 100"></span></div></div></td>
-                      <td><a class="icon-btn icon-btn--sm" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name" title="Portfolio"><tp-icon name="download" [size]="16" /></a></td>
+                      <td><a class="link-sm nowrap" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name">Portfolio</a></td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
+            @if (pages() > 1) {
+              <nav class="pager" aria-label="Pages">
+                <button type="button" class="btn btn--ghost btn--sm" [disabled]="page() === 0" (click)="go(page() - 1)"><tp-icon name="chevron-right" [size]="15" style="transform: rotate(180deg)" />Previous</button>
+                <span class="small num">Page {{ page() + 1 }} of {{ pages() }}</span>
+                <button type="button" class="btn btn--ghost btn--sm" [disabled]="page() >= pages() - 1" (click)="go(page() + 1)">Next<tp-icon name="chevron-right" [size]="15" /></button>
+              </nav>
+            }
           } @else {
             <tp-empty icon="search" title="Nobody matches" text="Try another skill or turn off the free-hours filter." />
           }
@@ -78,6 +86,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
     </div>
   `,
   styles: [`
+    .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--hair); }
     .chip--sm { font-size: 11px; padding: 1px 8px; margin: 4px 4px 0 0; }
     .pop-anchor { position: relative; }
     .pop--right { position: absolute; right: 0; top: calc(100% + 8px); min-width: 190px; background: var(--surface); border-radius: calc(var(--r-card) * .8); box-shadow: var(--shadow-pop); padding: 8px; z-index: 40; display: flex; flex-direction: column; gap: 2px; }
@@ -93,6 +102,12 @@ export class PoolComponent implements OnInit {
   readonly stacks = ['All', 'Angular', 'React', '.NET Core', 'Java', 'Node.js', 'Python', 'Azure', 'Kubernetes', 'SQL Server'];
   readonly tech = signal('All');
   readonly list = signal<PoolEntry[] | null>(null);
+  /** 25 rows a page keeps the table quick and readable at company size (300+ people). */
+  readonly size = 25;
+  readonly page = signal(0);
+  readonly pages = computed(() => Math.ceil((this.list()?.length ?? 0) / this.size));
+  readonly min = Math.min;
+  go(p: number) { this.page.set(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   readonly ago = ago;
   readonly initials = initials;
   readonly badge = availabilityBadge;
@@ -108,7 +123,7 @@ export class PoolComponent implements OnInit {
 
   load() {
     this.api.pool({ q: this.q.trim(), skill: this.tech() === 'All' ? undefined : this.tech(), minFreeHours: this.freeOnly ? 20 : undefined, availableSoon: this.soon })
-      .subscribe({ next: l => this.list.set(l), error: e => this.ui.fail(this.ui.errorText(e)) });
+      .subscribe({ next: l => { this.list.set(l); this.page.set(0); }, error: e => this.ui.fail(this.ui.errorText(e)) });
   }
 
   printParams() {
