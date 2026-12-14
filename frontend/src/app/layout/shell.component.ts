@@ -141,12 +141,12 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .area { margin-left: -14px; padding: 4px 8px; border-radius: var(--r-pill); background: var(--learn-bg); color: var(--learn); font: 700 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; flex: 0 0 auto; }
     .area--sales { background: var(--warn-bg); color: var(--warn); }
     @media (max-width: 720px) { .area { display: none; } }
-    .tabs { display: flex; align-items: stretch; gap: 4px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+    .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
-    .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
+    .tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
     .tab:hover { color: var(--ink); }
     .tab.is-active { color: var(--head); }
-    .tab.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
+    .tab.is-active::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
     .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
     .view { margin-right: 6px; }
     .badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; background: var(--alert); color: #fff; border-radius: 999px; font: 700 10px/1 var(--font-ui); border: 2px solid var(--surface); }
