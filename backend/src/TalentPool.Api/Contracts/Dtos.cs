@@ -149,3 +149,11 @@ public sealed record SaveResumeRequest(System.Text.Json.JsonElement Data);
 public sealed record ResumeRequestBody(Guid ProfileId);
 public sealed record ResumeAiRequest(Guid RequirementId, System.Text.Json.JsonElement Resume, string? Text);
 public sealed record ResumeAiReview(int Score, string[] Strengths, string[] Gaps, string[] Suggestions);
+
+// ---------------------------------------------------------------- team (manager view)
+public sealed record TeamMemberDto(Guid Id, string FullName, string Role, string? Title, int Requirements, int OpenRequirements, int Shortlisted, int Interviews,
+    int Selected, int Joined, double? AvgDaysToShortlist, DateTimeOffset? LastActivity);
+public sealed record CandidateTrackDto(Guid Id, string FullName, string? Title, int Interviews, int Appeared, int NoShows, int Selected, int Rejected, int InProgress,
+    int Rounds, DateTimeOffset? LastInterview, string? LastOutcome, double? AvgTech, double? AvgComm, int Allocations);
+public sealed record TeamTotalsDto(int Members, int OpenRequirements, int InterviewsInPeriod, int Selections, int Joined, int NoShows, double? SelectionRate);
+public sealed record TeamDto(TeamTotalsDto Totals, TeamMemberDto[] Members, CandidateTrackDto[] Candidates, string Period);

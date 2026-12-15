@@ -32,7 +32,7 @@ public static class AdminEndpoints
         {
             var me = await cu.GetAsync(ct);
             if (id == me.Id) return Results.BadRequest(new { error = "You can't change your own role or turn off your own account." });
-            if (body.Role is not null && body.Role is not (Roles.Candidate or Roles.Sales or Roles.Admin)) return Results.BadRequest(new { error = "Role must be candidate, sales or admin." });
+            if (body.Role is not null && body.Role is not (Roles.Candidate or Roles.Sales or Roles.Manager or Roles.Admin)) return Results.BadRequest(new { error = "Role must be candidate, sales, manager or admin." });
             var p = await db.Profiles.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound();
             var changes = new List<string>();

@@ -16,6 +16,7 @@ export function normaliseResume(d: Partial<ResumeData> | null | undefined): Resu
     links: d.links ?? [], skills: d.skills ?? [], certifications: d.certifications ?? [],
     experience: (d.experience ?? []).map(x => ({
       company: x.company ?? '', title: x.title ?? '', location: x.location ?? '', start: x.start ?? '', end: x.end ?? null, bullets: x.bullets ?? [],
+      project: x.project ?? '', description: x.description ?? '', tech: x.tech ?? [],
     })),
     projects: (d.projects ?? []).map(x => ({ name: x.name ?? '', tech: x.tech ?? [], bullets: x.bullets ?? [] })),
     education: d.education ?? [],

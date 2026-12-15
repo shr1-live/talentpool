@@ -10,6 +10,8 @@ import { resetLocalData } from '../core/local/local-api';
 import { UiService } from '../core/ui.service';
 import { PrefsService } from '../core/prefs.service';
 import { IconComponent } from '../shared/icon.component';
+import { GuideService } from '../core/guide.service';
+import { GuideComponent } from './guide.component';
 
 interface Tab { path: string; label: string; icon: string; }
 
@@ -21,7 +23,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
 @Component({
   selector: 'tp-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, GuideComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="sr-only" href="#main">Skip to content</a>
@@ -30,7 +32,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
           <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
         </a>
-        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : 'Sales' }}</span>}
+        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : r === 'manager' ? 'Manager' : 'Sales' }}</span>}
 
         <nav class="tabs" aria-label="Main">
           @for (t of tabs(); track t.path) {
@@ -41,6 +43,9 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         </nav>
 
         <div class="tools">
+          <button type="button" class="guide-toggle" role="switch" [attr.aria-checked]="guide.on()" (click)="guide.toggle()" title="Show or hide the step-by-step guide">
+            <span class="guide-toggle__label">Guide</span><span class="guide-toggle__track" aria-hidden="true"><span class="guide-toggle__knob"></span></span>
+          </button>
           <div class="pop-anchor">
             <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
               <tp-icon name="bell" [size]="20" />
@@ -86,7 +91,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                     <div style="min-width:0">
                       <div class="strong">{{ p.fullName }}</div>
                       <div class="tiny" style="overflow:hidden; text-overflow:ellipsis">{{ p.email }}</div>
-                      <div class="tiny">{{ p.title ?? '' }}{{ p.title ? ' · ' : '' }}{{ p.role === 'candidate' ? 'Candidate' : p.role === 'admin' ? 'Admin' : 'Sales' }}</div>
+                      <div class="tiny">{{ p.title ?? '' }}{{ p.title ? ' · ' : '' }}{{ p.role === 'candidate' ? 'Candidate' : p.role === 'admin' ? 'Admin' : p.role === 'manager' ? 'Manager' : 'Sales' }}</div>
                     </div>
                   </div>
                   <div class="menu__group">
@@ -129,6 +134,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
       </div>
     </header>
 
+    <tp-guide />
     <main id="main"><router-outlet /></main>
   `,
   styles: [`
@@ -141,12 +147,20 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .area { margin-left: -14px; padding: 4px 8px; border-radius: var(--r-pill); background: var(--learn-bg); color: var(--learn); font: 700 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; flex: 0 0 auto; }
     .area--sales { background: var(--warn-bg); color: var(--warn); }
     @media (max-width: 720px) { .area { display: none; } }
-    .tabs { display: flex; align-items: stretch; gap: 4px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+    .guide-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px; border: none; background: none; cursor: pointer; font: 600 13px var(--font-ui); color: var(--muted); }
+    .guide-toggle__track { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--switch-off); transition: background .2s; }
+    .guide-toggle__knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
+    .guide-toggle[aria-checked='true'] { color: var(--head); }
+    .guide-toggle[aria-checked='true'] .guide-toggle__track { background: var(--switch-on); }
+    .guide-toggle[aria-checked='true'] .guide-toggle__knob { transform: translateX(16px); }
+    :host-context([data-theme='ff55']) .guide-toggle__track, :host-context([data-theme='ff55']) .guide-toggle__knob { border-radius: 0; }
+    @media (max-width: 720px) { .guide-toggle__label { display: none; } }
+    .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
-    .tab { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
+    .tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
     .tab:hover { color: var(--ink); }
     .tab.is-active { color: var(--head); }
-    .tab.is-active::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
+    .tab.is-active::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
     .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
     .view { margin-right: 6px; }
     .badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; background: var(--alert); color: #fff; border-radius: 999px; font: 700 10px/1 var(--font-ui); border: 2px solid var(--surface); }
@@ -230,8 +244,11 @@ export class ShellComponent implements OnInit, OnDestroy {
         { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
         { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
         { path: '/sales/reports', label: 'Reports', icon: 'trend' },
+        ...(this.isManager() ? [{ path: '/sales/team', label: 'Team', icon: 'users' } as Tab] : []),
       ]);
+  readonly isManager = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
 
+  readonly guide = inject(GuideService);
   private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });
 
   /** True when API calls are answered from data saved in this browser. */

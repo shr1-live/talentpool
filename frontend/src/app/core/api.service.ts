@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Activity, AdminClient, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
-  CreateRequirementResult, Dashboard, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
+  CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
   Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
@@ -74,6 +74,7 @@ export class ApiService {
   }
   profileResumeUrl(profileId: string): Observable<ResumeLink> { return this.http.get<ResumeLink>(this.url(`/api/profiles/${profileId}/resume-url`)); }
   clients(): Observable<{ id: string; name: string; location: string | null }[]> { return this.http.get<{ id: string; name: string; location: string | null }[]>(this.url('/api/clients')); }
+  team(period: '30d' | '90d' | '12m'): Observable<Team> { return this.http.get<Team>(this.url('/api/team'), { params: { period } }); }
   dashboard(period: '30d' | '90d' | '12m'): Observable<Dashboard> { return this.http.get<Dashboard>(this.url('/api/dashboard'), { params: { period } }); }
 
   // ---------------------------------------------------------------- phase 2: lifecycle, pipeline, interviews

@@ -1,6 +1,6 @@
 // Mirrors backend/src/TalentPool.Api/Contracts/Dtos.cs. Change both together.
 
-export type Role = 'candidate' | 'sales' | 'admin';
+export type Role = 'candidate' | 'sales' | 'manager' | 'admin';
 
 export interface Skill { id: number; slug: string; name: string; category: string; }
 
@@ -164,7 +164,7 @@ export const label = (key: string | null | undefined) => (key ? LABELS[key] ?? k
 
 // ---------------------------------------------------------------- resume builder
 
-export interface ResumeRole { company: string; title: string; location: string; start: string; end: string | null; bullets: string[]; }
+export interface ResumeRole { company: string; title: string; location: string; start: string; end: string | null; bullets: string[]; /** Standard format: the project name, a short description and the tech stack of this role. */ project?: string; description?: string; tech?: string[]; }
 export interface ResumeProject { name: string; tech: string[]; bullets: string[]; }
 export interface ResumeEducation { school: string; degree: string; year: string; }
 export interface ResumeData {
@@ -179,3 +179,9 @@ export interface ResumePerson { profileId: string; fullName: string; email: stri
 export interface ResumeDoc { resume: ResumeData | null; updatedAt: string | null; /** Name of the Sales person who last saved it, when it wasn't the candidate. */ editedBy?: string | null; target: ResumeTarget | null; person: ResumePerson; master: ResumeData | null; }
 export interface ResumeListItem { requirementId: string | null; title: string; client: string | null; updatedAt: string; }
 export interface ResumeAiReview { score: number; strengths: string[]; gaps: string[]; suggestions: string[]; }
+
+// ---------------------------------------------------------------- team (manager view)
+export interface TeamMember { id: string; fullName: string; role: Role; title: string | null; requirements: number; openRequirements: number; shortlisted: number; interviews: number; selected: number; joined: number; avgDaysToShortlist: number | null; lastActivity: string | null; }
+export interface CandidateTrack { id: string; fullName: string; title: string | null; interviews: number; appeared: number; noShows: number; selected: number; rejected: number; inProgress: number; rounds: number; lastInterview: string | null; lastOutcome: string | null; avgTech: number | null; avgComm: number | null; allocations: number; }
+export interface TeamTotals { members: number; openRequirements: number; interviewsInPeriod: number; selections: number; joined: number; noShows: number; selectionRate: number | null; }
+export interface Team { totals: TeamTotals; members: TeamMember[]; candidates: CandidateTrack[]; period: string; }

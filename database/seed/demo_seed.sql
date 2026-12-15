@@ -43,6 +43,7 @@ insert into profiles (email, full_name, role, title, years_experience, location,
                       project_end_date, available_since, created_at) values
   ('paul.bennett@demo.55',   'Paul Bennett',   'sales',     'Sales Lead',           9,  'London',     null, null, 0, '#FFEDA9', null, null, now() - interval '200 days'),
   ('emma.clarke@demo.55',    'Emma Clarke',    'sales',     'Account Manager',      6,  'London',     null, null, 0, '#E6E9FB', null, null, now() - interval '199 days'),
+  ('maya.fernandes@demo.55', 'Maya Fernandes', 'manager',   'Delivery Manager',    12, 'London',     null, null, 0, '#E6E9FB', null, null, now() - interval '198 days'),
   ('sarah.mitchell@demo.55', 'Sarah Mitchell', 'admin',     'Resource Manager',     11, 'London',     null, null, 0, '#F1EBFF', null, null, now() - interval '198 days'),
   ('john.carter@demo.55',    'John Carter',    'candidate', '.NET Lead',            8,  'London',     'Retail POS modernisation', 'Tech lead, API layer', 20, '#D4DBFF', current_date + 21, now() - interval '30 days', now() - interval '197 days'),
   ('james.wilson@demo.55',   'James Wilson',   'candidate', 'Full-Stack Developer', 4,  'Manchester', 'HR portal revamp', 'Developer', 16, '#E6E9FB', null, now() - interval '11 days', now() - interval '196 days'),

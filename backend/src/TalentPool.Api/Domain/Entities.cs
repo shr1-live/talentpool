@@ -7,6 +7,8 @@ public static class Roles
 {
     public const string Candidate = "candidate";
     public const string Sales = "sales";
+    /// <summary>Team lead or manager: everything Sales can do, plus the Team page.</summary>
+    public const string Manager = "manager";
     public const string Admin = "admin";
 }
 

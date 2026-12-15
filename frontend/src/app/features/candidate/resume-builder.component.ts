@@ -84,6 +84,11 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                     <label class="field">Company<input class="input" [(ngModel)]="r.company" (ngModelChange)="touch()" [name]="'rc' + i"></label>
                     <label class="field">Location<input class="input" [(ngModel)]="r.location" (ngModelChange)="touch()" [name]="'rl' + i"></label>
                   </div>
+                  <div class="grid" style="--min: 240px; gap: 12px">
+                    <label class="field">Project name <span class="field__hint">(optional)</span><input class="input" [(ngModel)]="r.project" (ngModelChange)="touch()" [name]="'rp' + i"></label>
+                    <label class="field">Tech stack <span class="field__hint">(comma separated)</span><input class="input" [ngModel]="techText(r)" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="setTech(r, $event)" [name]="'rk' + i"></label>
+                  </div>
+                  <label class="field">Project description <span class="field__hint">(one or two lines)</span><textarea class="textarea" rows="2" [(ngModel)]="r.description" (ngModelChange)="touch()" [name]="'rd' + i"></textarea></label>
                   <div class="row" style="gap: 12px; align-items: flex-end">
                     <label class="field">From<input class="input" type="month" [(ngModel)]="r.start" (ngModelChange)="touch()" [name]="'rs' + i"></label>
                     @if (r.end !== null) {<label class="field">To<input class="input" type="month" [(ngModel)]="r.end" (ngModelChange)="touch()" [name]="'re' + i"></label>}
@@ -374,7 +379,7 @@ export class ResumeBuilderComponent implements OnInit {
       ...this.d,
       links: this.d.links.filter(Boolean),
       certifications: this.d.certifications.map(c => c.trim()).filter(Boolean),
-      experience: this.d.experience.map(r => ({ ...r, bullets: r.bullets.map(b => b.trim()).filter(Boolean) })),
+      experience: this.d.experience.map(r => ({ ...r, project: r.project?.trim() ?? '', description: r.description?.trim() ?? '', tech: (r.tech ?? []).map(t => t.trim()).filter(Boolean), bullets: r.bullets.map(b => b.trim()).filter(Boolean) })),
       projects: this.d.projects.filter(p => p.name.trim()).map(p => ({ ...p, bullets: p.bullets.map(b => b.trim()).filter(Boolean) })),
       education: this.d.education.filter(e => e.school.trim() || e.degree.trim()),
     };
@@ -423,6 +428,8 @@ export class ResumeBuilderComponent implements OnInit {
   moveSkill(i: number, by: number) { this.move(this.d.skills, i, by); }
 
   // ------------------------------------------------------------ helpers
+  techText(r: ResumeRole) { return (r.tech ?? []).join(', '); }
+  setTech(r: ResumeRole, v: string) { r.tech = v.split(',').map(x => x.trim()).filter(Boolean); this.touch(); }
   addRole() {
     this.d.experience.unshift({ company: '', title: '', location: '', start: '', end: null, bullets: [''] } satisfies ResumeRole);
     this.touch();

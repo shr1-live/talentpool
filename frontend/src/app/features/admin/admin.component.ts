@@ -172,7 +172,7 @@ export class AdminComponent implements OnInit {
   private ui = inject(UiService);
   private auth = inject(AuthService);
   readonly tabs: { key: Tab; label: string }[] = [{ key: 'users', label: 'Users' }, { key: 'clients', label: 'Clients' }, { key: 'skills', label: 'Skills' }];
-  readonly roles: Role[] = ['candidate', 'sales', 'admin'];
+  readonly roles: Role[] = ['candidate', 'sales', 'manager', 'admin'];
   readonly tab = signal<Tab>('users');
   readonly users = signal<AdminUser[] | null>(null);
   readonly clients = signal<AdminClient[] | null>(null);
@@ -198,7 +198,7 @@ export class AdminComponent implements OnInit {
 
   ngOnInit() { this.load(); }
 
-  roleLabel(r: Role) { return r === 'sales' ? 'Sales' : r === 'admin' ? 'Admin' : 'Candidate'; }
+  roleLabel(r: Role) { return r === 'sales' ? 'Sales' : r === 'manager' ? 'Manager' : r === 'admin' ? 'Admin' : 'Candidate'; }
 
   setTab(t: Tab) { this.tab.set(t); this.q = ''; this.renaming.set(null); this.aliasFor.set(null); this.load(); }
 

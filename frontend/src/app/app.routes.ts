@@ -30,6 +30,7 @@ export const routes: Routes = [
       { path: 'pool', loadComponent: () => import('./features/sales/pool.component').then(m => m.PoolComponent), title: 'Talent pool · 55 TalentPool' },
       { path: 'resume/:requirementId/:profileId', loadComponent: () => import('./features/candidate/resume-builder.component').then(m => m.ResumeBuilderComponent), title: 'Build resume · 55 TalentPool' },
       { path: 'invites', loadComponent: () => import('./features/sales/invites.component').then(m => m.InvitesComponent), title: 'Shortlist and invites · 55 TalentPool' },
+      { path: 'team', canActivate: [roleGuard('manager')], loadComponent: () => import('./features/sales/team.component').then(m => m.TeamComponent), title: 'Team · 55 TalentPool' },
       { path: 'reports', loadComponent: () => import('./features/sales/reports.component').then(m => m.ReportsComponent), title: 'Reports · 55 TalentPool' },
       { path: 'admin', canActivate: [roleGuard('admin')], loadComponent: () => import('./features/admin/admin.component').then(m => m.AdminComponent), title: 'Admin · 55 TalentPool' },
       { path: 'account', loadComponent: () => import('./features/account/account.component').then(m => m.AccountComponent), title: 'Account · 55 TalentPool' },
