@@ -18,4 +18,21 @@ public class ModelTests
         var fks = db.Model.FindEntityType(typeof(ActivityLog))!.GetForeignKeys();
         Assert.Contains(fks, fk => fk.PrincipalEntityType.ClrType == typeof(Requirement));
     }
+
+    /// <summary>Registered users must never see demo data: every table that holds people, requirements or what hangs off them is scoped.</summary>
+    [Theory]
+    [InlineData(typeof(Profile))]
+    [InlineData(typeof(Requirement))]
+    [InlineData(typeof(Client))]
+    [InlineData(typeof(Interview))]
+    [InlineData(typeof(Shortlist))]
+    [InlineData(typeof(MatchScore))]
+    [InlineData(typeof(InterviewParticipant))]
+    [InlineData(typeof(ActivityLog))]
+    [InlineData(typeof(Allocation))]
+    public void Demo_scope_filters_exist(Type entity)
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql("Host=localhost;Database=none").Options);
+        Assert.NotNull(db.Model.FindEntityType(entity)!.GetQueryFilter());
+    }
 }

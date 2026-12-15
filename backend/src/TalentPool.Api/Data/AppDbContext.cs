@@ -3,8 +3,23 @@ using TalentPool.Api.Domain;
 
 namespace TalentPool.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? scope = null) : DbContext(options)
 {
+    /// <summary>Read by the query filters below (EF evaluates it per context instance, so each request filters for its own sign-in).</summary>
+    private bool? DemoScope => scope?.Demo;
+
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        // New requirements and clients made from a demo sign-in are demo data too.
+        if (scope?.Demo == true)
+            foreach (var e in ChangeTracker.Entries().Where(x => x.State == EntityState.Added))
+            {
+                if (e.Entity is Requirement r) r.IsDemo = true;
+                else if (e.Entity is Client c) c.IsDemo = true;
+            }
+        return base.SaveChangesAsync(ct);
+    }
+
     public DbSet<SkillCategory> SkillCategories => Set<SkillCategory>();
     public DbSet<Skill> Skills => Set<Skill>();
     public DbSet<Profile> Profiles => Set<Profile>();
@@ -44,6 +59,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Profile>(e =>
         {
             e.ToTable("profiles");
+            e.HasQueryFilter(x => DemoScope == null || x.IsDemo == DemoScope);
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
             e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
@@ -58,11 +74,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
 
-        b.Entity<Client>().ToTable("clients");
+        b.Entity<Client>(e =>
+        {
+            e.ToTable("clients");
+            e.HasQueryFilter(x => DemoScope == null || x.IsDemo == DemoScope);
+        });
 
         b.Entity<Requirement>(e =>
         {
             e.ToTable("requirements");
+            e.HasQueryFilter(x => DemoScope == null || x.IsDemo == DemoScope);
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId);
             e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy);
@@ -81,6 +102,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<MatchScore>(e =>
         {
             e.ToTable("match_scores");
+            e.HasQueryFilter(x => DemoScope == null || Requirements.Any(r => r.Id == x.RequirementId));
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
             e.Property(x => x.ComputedAt).HasDefaultValueSql("now()");
         });
@@ -88,6 +110,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Interest>(e =>
         {
             e.ToTable("interests");
+            e.HasQueryFilter(x => DemoScope == null || Requirements.Any(r => r.Id == x.RequirementId));
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
@@ -95,6 +118,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Shortlist>(e =>
         {
             e.ToTable("shortlists");
+            e.HasQueryFilter(x => DemoScope == null || Requirements.Any(r => r.Id == x.RequirementId));
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
             e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
@@ -104,6 +128,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Interview>(e =>
         {
             e.ToTable("interviews");
+            e.HasQueryFilter(x => DemoScope == null || Requirements.Any(r => r.Id == x.RequirementId));
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId);
             e.HasMany(x => x.Participants).WithOne(x => x.Interview).HasForeignKey(x => x.InterviewId);
@@ -117,6 +142,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<InterviewParticipant>(e =>
         {
             e.ToTable("interview_participants");
+            e.HasQueryFilter(x => DemoScope == null || Profiles.Any(p => p.Id == x.ProfileId));
             e.HasKey(x => new { x.InterviewId, x.ProfileId });
             e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
         });
@@ -132,6 +158,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ActivityLog>(e =>
         {
             e.ToTable("activity_log");
+            e.HasQueryFilter(x => DemoScope == null || x.RequirementId == null ? Profiles.Any(p => p.Id == x.ActorId) : Requirements.Any(r => r.Id == x.RequirementId));
             // Declares the FK so EF inserts the requirement before its log row (a new requirement and its log are saved together).
             e.HasOne<Requirement>().WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
@@ -140,6 +167,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Allocation>(e =>
         {
             e.ToTable("allocations");
+            e.HasQueryFilter(x => DemoScope == null || Profiles.Any(p => p.Id == x.ProfileId));
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
@@ -148,6 +176,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AvailabilityAlert>(e =>
         {
             e.ToTable("availability_alerts");
+            e.HasQueryFilter(x => DemoScope == null || Profiles.Any(p => p.Id == x.ProfileId));
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
         });
 
@@ -172,6 +201,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<ResourceRequest>(e =>
         {
             e.ToTable("resource_requests");
+            e.HasQueryFilter(x => DemoScope == null || Profiles.Any(p => p.Id == x.ProfileId));
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
             e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
             e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.SetNull);

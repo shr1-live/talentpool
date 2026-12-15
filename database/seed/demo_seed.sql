@@ -203,6 +203,12 @@ insert into resource_requests (id, profile_id, requirement_id, requested_by, hou
 insert into resource_request_links (token, request_id, approver_id, expires_at)
 values (md5(random()::text) || md5(random()::text), '11111111-0000-0000-0000-000000000901', demo_id('maya.fernandes@demo.55'), now() + interval '14 days');
 
+-- Tag everything seeded here as demo, so registered users never see it (see migrations/0013_demo_scope.sql).
+update profiles set is_demo = true where user_id is null;
+update requirements set is_demo = true where created_by in (select id from profiles where is_demo);
+update clients set is_demo = true where id in (select client_id from requirements where is_demo and client_id is not null)
+  and id not in (select client_id from requirements where not is_demo and client_id is not null);
+
 drop function demo_add_skills(text, text[], text[]);
 drop function demo_id(text);
 drop function demo_slot(int, numeric);
