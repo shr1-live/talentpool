@@ -20,6 +20,7 @@ if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
 // ---------------------------------------------------------------- data
 var connectionString = config.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is missing. See backend/README.md.");
+builder.Services.AddScoped<DataScope>();
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(connectionString, npg => npg.EnableRetryOnFailure(3))
     .UseSnakeCaseNamingConvention());
@@ -121,6 +122,14 @@ app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Demo sign-ins see only demo data; registered users see only real data (see DataScope). Public endpoints and workers see all.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.User.Identity?.IsAuthenticated == true)
+        ctx.RequestServices.GetRequiredService<DataScope>().Demo = ctx.User.FindFirst("demo")?.Value == "true";
+    await next();
+});
 
 if (app.Environment.IsDevelopment() || config.GetValue<bool>("Swagger:Enabled"))
 {

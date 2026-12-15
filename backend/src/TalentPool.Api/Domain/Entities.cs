@@ -143,6 +143,8 @@ public class Skill
 public class Profile
 {
     public Guid Id { get; set; }
+    /// <summary>Seeded demo person. Demo sign-ins see only demo data; registered users see only real data.</summary>
+    public bool IsDemo { get; set; }
     public Guid? UserId { get; set; }
     public string Email { get; set; } = "";
     public string FullName { get; set; } = "";
@@ -193,6 +195,7 @@ public class ProfileSkill
 public class Client
 {
     public Guid Id { get; set; }
+    public bool IsDemo { get; set; }
     public string Name { get; set; } = "";
     public string? Location { get; set; }
 }
@@ -200,6 +203,7 @@ public class Client
 public class Requirement
 {
     public Guid Id { get; set; }
+    public bool IsDemo { get; set; }
     public string Title { get; set; } = "";
     public string? ShortTitle { get; set; }
     public Guid? ClientId { get; set; }

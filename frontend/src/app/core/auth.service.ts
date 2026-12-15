@@ -94,8 +94,14 @@ export class AuthService {
       options: { data: { full_name: input.fullName, role: input.role, app: 'talentpool' } },
     });
     if (error) throw new Error(error.message);
-    if (!data.session) return true; // "Confirm email" is on in Supabase
-    this.token = data.session.access_token;
+    let session = data.session;
+    if (!session) {
+      // "Confirm email" is on in Supabase. While testing, TalentPool sign-ups are auto-confirmed (migration 0012), so signing in works at once.
+      // After go-live this fails with "Email not confirmed" and the person is asked to check their email.
+      session = (await this.supabase.auth.signInWithPassword({ email: input.email, password: input.password })).data.session;
+    }
+    if (!session) return true;
+    this.token = session.access_token;
     await this.loadProfile();
     if (input.skills.length && input.role === 'candidate') {
       this.profile.set(await firstValueFrom(this.api.updateProfile({ skills: input.skills })));
