@@ -10,6 +10,8 @@ import { resetLocalData } from '../core/local/local-api';
 import { UiService } from '../core/ui.service';
 import { PrefsService } from '../core/prefs.service';
 import { IconComponent } from '../shared/icon.component';
+import { GuideService } from '../core/guide.service';
+import { GuideComponent } from './guide.component';
 
 interface Tab { path: string; label: string; icon: string; }
 
@@ -21,7 +23,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
 @Component({
   selector: 'tp-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, GuideComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="sr-only" href="#main">Skip to content</a>
@@ -41,6 +43,9 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         </nav>
 
         <div class="tools">
+          <button type="button" class="guide-toggle" role="switch" [attr.aria-checked]="guide.on()" (click)="guide.toggle()" title="Show or hide the step-by-step guide">
+            <span class="guide-toggle__label">Guide</span><span class="guide-toggle__track" aria-hidden="true"><span class="guide-toggle__knob"></span></span>
+          </button>
           <div class="pop-anchor">
             <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
               <tp-icon name="bell" [size]="20" />
@@ -129,6 +134,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
       </div>
     </header>
 
+    <tp-guide />
     <main id="main"><router-outlet /></main>
   `,
   styles: [`
@@ -141,6 +147,14 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .area { margin-left: -14px; padding: 4px 8px; border-radius: var(--r-pill); background: var(--learn-bg); color: var(--learn); font: 700 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; flex: 0 0 auto; }
     .area--sales { background: var(--warn-bg); color: var(--warn); }
     @media (max-width: 720px) { .area { display: none; } }
+    .guide-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px; border: none; background: none; cursor: pointer; font: 600 13px var(--font-ui); color: var(--muted); }
+    .guide-toggle__track { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--switch-off); transition: background .2s; }
+    .guide-toggle__knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
+    .guide-toggle[aria-checked='true'] { color: var(--head); }
+    .guide-toggle[aria-checked='true'] .guide-toggle__track { background: var(--switch-on); }
+    .guide-toggle[aria-checked='true'] .guide-toggle__knob { transform: translateX(16px); }
+    :host-context([data-theme='ff55']) .guide-toggle__track, :host-context([data-theme='ff55']) .guide-toggle__knob { border-radius: 0; }
+    @media (max-width: 720px) { .guide-toggle__label { display: none; } }
     .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
@@ -234,6 +248,7 @@ export class ShellComponent implements OnInit, OnDestroy {
       ]);
   readonly isManager = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
 
+  readonly guide = inject(GuideService);
   private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });
 
   /** True when API calls are answered from data saved in this browser. */
