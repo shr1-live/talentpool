@@ -200,7 +200,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
             using var doc = JsonDocument.Parse(json);
             var role = doc.RootElement.TryGetProperty("role", out var r) ? r.GetString() : null;
             var name = doc.RootElement.TryGetProperty("full_name", out var n) ? n.GetString() : null;
-            return (role == Roles.Sales ? Roles.Sales : Roles.Candidate, name);
+            return (role is Roles.Sales or Roles.Manager ? role : Roles.Candidate, name);
         }
         catch (JsonException) { return (Roles.Candidate, null); }
     }
