@@ -3,6 +3,7 @@ using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
 using TalentPool.Api.Domain;
+using TalentPool.Api.Services;
 
 namespace TalentPool.Api.Endpoints;
 
@@ -49,7 +50,11 @@ public static class TeamEndpoints
                     sl.Count(s => s.Stage == PipelineStages.Joined), times.Count == 0 ? null : Math.Round(times.Average(), 1), lastLog.TryGetValue(o.Id, out var la) ? la : null);
             }).OrderByDescending(m => m.Requirements).ThenBy(m => m.FullName).ToArray();
 
-            var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active).Select(p => new { p.Id, p.FullName, p.Title }).ToListAsync(ct);
+            var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active)
+                .Select(p => new { p.Id, p.FullName, p.Title, p.HoursBooked, p.CurrentProject, p.ProjectEndDate, p.ProjectRole, p.YearsExperience, p.Location, p.OpenToWork, p.AvailableSince, p.Email,
+                    Skills = p.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.Skill!.Name).ToList() }).ToListAsync(ct);
+            var approval = await ApprovalService.LatestAsync(db, candidates.Select(c => c.Id).ToList(), ct);
+            var pendingApprovals = await db.ResourceRequests.CountAsync(x => x.Status == ApprovalStatus.Pending, ct);
             var allocs = (await db.Allocations.AsNoTracking().GroupBy(a => a.ProfileId).Select(x => new { Id = x.Key, N = x.Count() }).ToListAsync(ct)).ToDictionary(x => x.Id, x => x.N);
             var track = candidates.Select(c =>
             {
@@ -57,18 +62,21 @@ public static class TeamEndpoints
                 var tech = mine.Where(p => p.TechRating != null).Select(p => (double)p.TechRating!.Value).ToList();
                 var comm = mine.Where(p => p.CommRating != null).Select(p => (double)p.CommRating!.Value).ToList();
                 var last = mine.FirstOrDefault();
+                var ahead = parts.Where(p => p.ProfileId == c.Id && p.StartsAt > now).OrderBy(p => p.StartsAt).ToList();
                 return new CandidateTrackDto(c.Id, c.FullName, c.Title, mine.Count, mine.Count(p => p.Attendance == AttendanceStatus.Appeared), mine.Count(p => p.Attendance == AttendanceStatus.NoShow),
                     mine.Count(p => p.Outcome == Outcomes.Selected), mine.Count(p => p.Outcome == Outcomes.Rejected), mine.Count(p => p.Outcome is Outcomes.NextRound or Outcomes.OnHold),
                     mine.Count == 0 ? 0 : mine.Max(p => (int)p.Round), last?.StartsAt, last?.Outcome, tech.Count == 0 ? null : Math.Round(tech.Average(), 1),
-                    comm.Count == 0 ? null : Math.Round(comm.Average(), 1), allocs.GetValueOrDefault(c.Id));
-            }).Where(t => t.Interviews > 0 || t.Allocations > 0).OrderByDescending(t => t.Interviews).ThenBy(t => t.FullName).ToArray();
+                    comm.Count == 0 ? null : Math.Round(comm.Average(), 1), allocs.GetValueOrDefault(c.Id),
+                    ahead.Count, ahead.FirstOrDefault()?.StartsAt, Math.Max(40 - c.HoursBooked, 0), c.CurrentProject, c.ProjectEndDate, approval.GetValueOrDefault(c.Id),
+                    c.HoursBooked, c.ProjectRole, c.YearsExperience, c.Location, c.OpenToWork, c.Skills.ToArray(), c.AvailableSince, c.Email);
+            }).OrderByDescending(t => t.Interviews).ThenBy(t => t.FullName).ToArray();
 
             var past = inPeriod.Where(p => p.StartsAt <= now).ToList();
             var appeared = past.Count(p => p.Attendance == AttendanceStatus.Appeared);
             var selected = past.Count(p => p.Outcome == Outcomes.Selected);
             var totals = new TeamTotalsDto(owners.Count, reqs.Count(r => r.Status == "open"), interviews.Count(i => i.StartsAt <= now), selected,
                 shortlists.Count(s => s.Stage == PipelineStages.Joined), past.Count(p => p.Attendance == AttendanceStatus.NoShow), appeared == 0 ? null : Math.Round(100.0 * selected / appeared, 0));
-            return new TeamDto(totals, members, track, period);
+            return new TeamDto(totals, members, track, period, pendingApprovals);
         });
     }
 }

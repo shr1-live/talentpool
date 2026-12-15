@@ -7,6 +7,7 @@ import { Match, ResumeLink } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
+import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, SwitchComponent } from '../../shared/ui';
 import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
@@ -14,7 +15,7 @@ import { SalesState } from './sales-state.service';
 @Component({
   selector: 'tp-ranked',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -80,6 +81,7 @@ import { SalesState } from './sales-state.service';
                     <button type="button" class="btn btn--sm" [class.btn--primary]="m.shortlisted" [class.btn--secondary]="!m.shortlisted" [attr.aria-pressed]="m.shortlisted" (click)="toggleShortlist(m)">
                       <tp-icon [name]="m.shortlisted ? 'check' : 'plus'" [size]="14" />{{ m.shortlisted ? 'Shortlisted' : 'Shortlist' }}
                     </button>
+                    <button type="button" class="btn btn--sm btn--secondary" (click)="ask.set([{ profileId: m.profileId, name: m.name }])" [attr.aria-label]="'Ask a lead if ' + m.name + ' is free'"><tp-icon name="check-circle" [size]="14" />Ask lead</button>
                     <label class="check sel"><input type="checkbox" [checked]="selected().has(m.profileId)" (change)="toggleSelect(m.profileId)"> Select</label>
                     <button type="button" class="icon-btn icon-btn--sm" [attr.aria-label]="'Resume of ' + m.name" (click)="viewResume(m)"><tp-icon name="file" [size]="16" /></button>
                   </div>
@@ -111,11 +113,13 @@ import { SalesState } from './sales-state.service';
           <span class="strong">{{ selected().size }} selected</span>
           <input class="input grow" [(ngModel)]="note" name="note" placeholder="Add a personal note (optional)" aria-label="Personal note">
           <button type="button" class="btn btn--ghost" (click)="selected.set(newSet())">Clear</button>
+          <button type="button" class="btn btn--secondary" (click)="askSelected()"><tp-icon name="check-circle" [size]="15" />Ask lead</button>
           <button type="button" class="btn btn--primary" (click)="sendNote()"><tp-icon name="send" [size]="15" />Notify</button>
         </div>
       </div>
     }
     <tp-resume-viewer [link]="resumeLink()" [name]="resumeName()" (closed)="resumeLink.set(null)" />
+    <tp-ask-lead [people]="ask()" [requirementId]="reqId()" (closed)="ask.set([])" (done)="selected.set(newSet())" />
   `,
   styles: [`
     .chip--sm { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
@@ -155,6 +159,8 @@ export class RankedComponent {
   readonly reqId = computed(() => this.state.selected()?.id ?? null);
   readonly initials = initials;
   readonly badge = availabilityBadge;
+  /** People to ask a lead about; empty when the dialog is closed. */
+  readonly ask = signal<AskPerson[]>([]);
   hideBooked = false;
   learningCredit = true;
   note = '';
@@ -201,6 +207,11 @@ export class RankedComponent {
     const next = new Set(this.selected());
     if (next.has(profileId)) next.delete(profileId); else next.add(profileId);
     this.selected.set(next);
+  }
+
+  askSelected() {
+    const list = this.matches() ?? [];
+    this.ask.set(list.filter(m => this.selected().has(m.profileId)).map(m => ({ profileId: m.profileId, name: m.name })));
   }
 
   sendNote() {

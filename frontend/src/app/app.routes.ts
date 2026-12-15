@@ -1,8 +1,11 @@
-import { Routes } from '@angular/router';
-import { guestGuard, roleGuard } from './core/auth.service';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { AuthService, guestGuard, roleGuard } from './core/auth.service';
 import { ShellComponent } from './layout/shell.component';
 
 export const routes: Routes = [
+  // One-tap approval page from email or a phone: no sign-in, the token in the link says who is answering.
+  { path: 'a/:tokens', loadComponent: () => import('./features/approvals/approve-link.component').then(m => m.ApproveLinkComponent), title: 'Approve · 55 TalentPool' },
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login.component').then(m => m.LoginComponent), title: 'Sign in · 55 TalentPool' },
   {
     path: 'candidate',
@@ -25,11 +28,13 @@ export const routes: Routes = [
     canActivate: [roleGuard('sales')],
     children: [
       { path: 'dashboard', loadComponent: () => import('./features/sales/dashboard.component').then(m => m.SalesDashboardComponent), title: 'Overview · 55 TalentPool' },
-      { path: 'requirements', loadComponent: () => import('./features/sales/requirements.component').then(m => m.RequirementsComponent), title: 'Requirements · 55 TalentPool' },
+      // Requirements are posted by Sales only: managers go to Team instead.
+      { path: 'requirements', canActivate: [() => inject(AuthService).role() !== 'manager' || inject(Router).parseUrl('/sales/team')], loadComponent: () => import('./features/sales/requirements.component').then(m => m.RequirementsComponent), title: 'Requirements · 55 TalentPool' },
       { path: 'ranked', loadComponent: () => import('./features/sales/ranked.component').then(m => m.RankedComponent), title: 'Ranked profiles · 55 TalentPool' },
       { path: 'pool', loadComponent: () => import('./features/sales/pool.component').then(m => m.PoolComponent), title: 'Talent pool · 55 TalentPool' },
       { path: 'resume/:requirementId/:profileId', loadComponent: () => import('./features/candidate/resume-builder.component').then(m => m.ResumeBuilderComponent), title: 'Build resume · 55 TalentPool' },
       { path: 'invites', loadComponent: () => import('./features/sales/invites.component').then(m => m.InvitesComponent), title: 'Shortlist and invites · 55 TalentPool' },
+      { path: 'approvals', loadComponent: () => import('./features/approvals/approvals.component').then(m => m.ApprovalsComponent), title: 'Approvals · 55 TalentPool' },
       { path: 'team', canActivate: [roleGuard('manager')], loadComponent: () => import('./features/sales/team.component').then(m => m.TeamComponent), title: 'Team · 55 TalentPool' },
       { path: 'reports', loadComponent: () => import('./features/sales/reports.component').then(m => m.ReportsComponent), title: 'Reports · 55 TalentPool' },
       { path: 'admin', canActivate: [roleGuard('admin')], loadComponent: () => import('./features/admin/admin.component').then(m => m.AdminComponent), title: 'Admin · 55 TalentPool' },

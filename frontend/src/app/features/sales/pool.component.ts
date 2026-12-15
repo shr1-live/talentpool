@@ -7,11 +7,13 @@ import { PoolEntry } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, SwitchComponent, saveBlob } from '../../shared/ui';
+import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
+import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
 
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -48,7 +50,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
-                <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th><span class="sr-only">Portfolio</span></th></tr></thead>
+                <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
@@ -56,6 +58,9 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
                         <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · updated {{ ago(p.updatedAt) }}</div>
                           @if (badge(p); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
                           @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
+                          @if (p.approval === 'pending') {<span class="chip chip--sm chip--tint">Waiting for lead</span>}
+                          @else if (p.approval === 'approved') {<span class="chip chip--sm chip--good">Lead approved</span>}
+                          @else if (p.approval === 'declined') {<span class="chip chip--sm chip--warn">Lead declined</span>}
                         </div></div></td>
                       <td><div class="chips" style="min-width: 240px">
                         @for (s of p.skills.slice(0, 5); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
@@ -65,7 +70,12 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
                       <td class="small">{{ p.currentProject ?? 'Available' }}</td>
                       <td><div class="stack" style="--gap: 6px"><div class="row row--between"><span class="tiny">{{ p.hoursBooked }} h booked</span><span class="tiny strong" [style.color]="p.freeHours >= 16 ? 'var(--good)' : 'var(--warn)'">{{ p.freeHours }} h free</span></div>
                         <div class="track"><span [style.width.%]="p.hoursBooked / 40 * 100"></span></div></div></td>
-                      <td><a class="link-sm nowrap" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name">Portfolio</a></td>
+                      <td class="r num nowrap"><span class="strong">{{ p.interviewsAppeared }}</span> attended@if (p.upcomingInterviews) {<div class="tiny">{{ p.upcomingInterviews }} ahead</div>}</td>
+                      <td><div class="acts">
+                        <button type="button" class="btn btn--secondary btn--sm" [disabled]="p.approval === 'pending'" (click)="ask.set([{ profileId: p.profileId, name: p.name }])" [attr.aria-label]="'Ask a lead if ' + p.name + ' is free'">Ask lead</button>
+                        <button type="button" class="btn btn--ghost btn--sm" (click)="sched.set({ profileId: p.profileId, name: p.name })" [attr.aria-label]="'Schedule an interview for ' + p.name">Schedule</button>
+                        <a class="link-sm nowrap" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name">Portfolio</a>
+                      </div></td>
                     </tr>
                   }
                 </tbody>
@@ -84,8 +94,13 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
         } @else { <div style="padding: 20px"><tp-loading /></div> }
       </section>
     </div>
+    <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
+    <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
   `,
   styles: [`
+    .acts { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .r { text-align: right; }
+    .link-sm { font: 500 12px var(--font-ui); color: var(--link); margin-left: 4px; }
     .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--hair); }
     .chip--sm { font-size: 11px; padding: 1px 8px; margin: 4px 4px 0 0; }
     .pop-anchor { position: relative; }
@@ -96,7 +111,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, S
   `],
 })
 export class PoolComponent implements OnInit {
-  private readonly live = onLiveChange(['profiles'], () => this.load());
+  private readonly live = onLiveChange(['profiles', 'approvals', 'approval', 'invite'], () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);
   readonly stacks = ['All', 'Angular', 'React', '.NET Core', 'Java', 'Node.js', 'Python', 'Azure', 'Kubernetes', 'SQL Server'];
@@ -112,6 +127,8 @@ export class PoolComponent implements OnInit {
   readonly initials = initials;
   readonly badge = availabilityBadge;
   readonly exportOpen = signal(false);
+  readonly ask = signal<AskPerson[]>([]);
+  readonly sched = signal<SchedulePerson | null>(null);
   q = '';
   freeOnly = false;
   soon = false;

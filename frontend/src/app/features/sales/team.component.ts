@@ -1,35 +1,141 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { Team } from '../../core/models';
+import { Approval, CandidateTrack, Team } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
-import { EmptyComponent, KpiComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
+import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
+import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
+import { EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
+import { ApprovalCardComponent, Decision } from '../approvals/approval-card.component';
 
 type Period = '30d' | '90d' | '12m';
+type Filter = 'all' | 'interviewing' | 'upcoming' | 'free' | 'bench' | 'project' | 'waiting';
+type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 
-/** Team lead and manager view: how each Sales person is doing, and how every candidate is moving through interviews. */
+/**
+ * Team lead and manager console: what needs a decision now, how each Sales person is doing, and how every
+ * candidate is moving through interviews, with Schedule and Ask lead on each row.
+ */
 @Component({
   selector: 'tp-team',
   standalone: true,
-  imports: [DatePipe, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent],
+  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <tp-page-header title="Team" subtitle="Who is posting, interviewing and closing, and how each candidate is doing.">
+      <tp-page-header title="Team" subtitle="Every candidate: project, bandwidth, interviews and results. Answer availability questions from Sales.">
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
       </tp-page-header>
 
       @if (data(); as d) {
-        <div class="grid grid--stretch kpis" style="--min: 180px; gap: 16px">
-          <tp-kpi label="Team members" icon="users" [value]="d.totals.members" />
+        <div class="grid grid--stretch kpis" style="--min: 160px; gap: 14px">
+          <tp-kpi label="Waiting for you" icon="check-circle" [value]="inbox().length" [note]="inbox().length ? 'Availability questions' : 'All answered'" [tone]="inbox().length ? 'warn' : 'good'" />
           <tp-kpi label="Open requirements" icon="briefcase" [value]="d.totals.openRequirements" />
-          <tp-kpi label="Interviews held" icon="calendar" [value]="d.totals.interviewsInPeriod" />
-          <tp-kpi label="Selected" icon="check-circle" [value]="d.totals.selections" [note]="d.totals.selectionRate === null ? '' : d.totals.selectionRate + '% of appeared'" tone="good" />
+          <tp-kpi label="Interviews held" icon="calendar" [value]="d.totals.interviewsInPeriod" [note]="upcomingTotal() + ' coming up'" />
+          <tp-kpi label="Selected" icon="check-circle" [value]="d.totals.selections" [note]="d.totals.selectionRate === null ? '' : d.totals.selectionRate + '% of attended'" tone="good" />
           <tp-kpi label="No-shows" icon="clock" [value]="d.totals.noShows" />
+          <tp-kpi label="Joined" icon="users" [value]="d.totals.joined" />
         </div>
+
+        @if (inbox().length) {
+          <section class="card">
+            <div class="card__head">
+              <h2 class="h2">Needs your decision</h2>
+              <a class="btn btn--plain btn--sm" routerLink="/sales/approvals">See all {{ inbox().length }}<tp-icon name="chevron-right" [size]="14" /></a>
+            </div>
+            <div class="decide">
+              @for (a of inbox().slice(0, 3); track a.id) {
+                <tp-approval-card [item]="a" [busy]="busyId() === a.id" (decided)="decide(a, $event)" />
+              }
+            </div>
+          </section>
+        }
+
+        <section class="card">
+          <div class="card__head">
+            <h2 class="h2">Candidates</h2>
+            <span class="tiny">{{ rows().length }} of {{ d.candidates.length }}</span>
+          </div>
+          <div class="tools">
+            <span class="input-icon grow" style="flex-basis: 240px">
+              <tp-icon name="search" [size]="17" />
+              <input class="input" type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Search name, skill, project or location" aria-label="Search candidates">
+            </span>
+            <div class="row" role="group" aria-label="Show" style="gap: 6px">
+              @for (f of filters; track f.key) {<button type="button" class="pill" [attr.aria-pressed]="filter() === f.key" (click)="filter.set(f.key)">{{ f.label }} <span class="num">{{ count(f.key) }}</span></button>}
+            </div>
+            <label class="sort">Sort
+              <select class="select" [ngModel]="sort()" (ngModelChange)="sort.set($event)" aria-label="Sort candidates">
+                <option value="interviews">Most interviews</option>
+                <option value="appeared">Most attended</option>
+                <option value="next">Next interview</option>
+                <option value="free">Most free hours</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+          </div>
+          @if (rows().length) {
+            <div class="scroll-x" style="margin: 0 -24px -24px">
+              <table class="table cand">
+                <thead><tr>
+                  <th>Candidate</th><th>Project now</th><th style="width: 190px">Bandwidth</th>
+                  <th class="r" title="Interviews attended out of all interviews">Interviews</th><th class="r">Results</th><th class="r" title="Average tech and communication rating, out of 5">Rating</th>
+                  <th>Next interview</th><th><span class="sr-only">Actions</span></th>
+                </tr></thead>
+                <tbody>
+                  @for (c of rows(); track c.id) {
+                    <tr>
+                      <td>
+                        <div class="strong">{{ c.fullName }}</div>
+                        <div class="tiny">{{ c.title ?? 'Candidate' }} · {{ c.yearsExperience }} yrs@if (c.location) { · {{ c.location }}}</div>
+                        @if (c.skills?.length) {<div class="sk">@for (k of c.skills!.slice(0, 4); track k) {<span class="tag">{{ k }}</span>}@if (c.skills!.length > 4) {<span class="tiny">+{{ c.skills!.length - 4 }}</span>}</div>}
+                        <div class="sk">
+                          @if (!c.openToWork) {<span class="chip chip--sm">Not open to work</span>}
+                          @if (c.approval === 'pending') {<span class="chip chip--sm chip--tint">Waiting for lead</span>}
+                          @else if (c.approval === 'approved') {<span class="chip chip--sm chip--good">Approved</span>}
+                          @else if (c.approval === 'declined') {<span class="chip chip--sm chip--warn">Declined</span>}
+                        </div>
+                      </td>
+                      <td>
+                        @if (c.currentProject) {
+                          <div class="strong">{{ c.currentProject }}</div>
+                          <div class="tiny">{{ c.projectRole ?? '' }}@if (c.projectRole && c.projectEndDate) { · }@if (c.projectEndDate) {until {{ c.projectEndDate | date: 'd MMM y' }}}</div>
+                          @if (c.allocations) {<div class="tiny">{{ c.allocations }} allocation{{ c.allocations > 1 ? 's' : '' }}</div>}
+                        } @else {<span class="small" style="color: var(--good)">On the bench</span>}
+                      </td>
+                      <td>
+                        <div class="bw" role="img" [attr.aria-label]="c.hoursBooked + ' of 40 hours booked'"><span [style.width.%]="c.hoursBooked / 40 * 100"></span></div>
+                        <div class="tiny nowrap"><b>{{ c.hoursBooked }} h</b> booked · <b [style.color]="c.freeHours >= 20 ? 'var(--good)' : null">{{ c.freeHours }} h</b> free</div>
+                        @if (c.availableSince && c.freeHours) {<div class="tiny">Free since {{ c.availableSince | date: 'd MMM' }}</div>}
+                      </td>
+                      <td class="r num nowrap"><b>{{ c.appeared }}</b><span class="tiny"> / {{ c.interviews }}</span>@if (c.noShows) {<div class="tiny" style="color: var(--warn)">{{ c.noShows }} no-show</div>}</td>
+                      <td class="r tiny nowrap">
+                        @if (c.selected || c.rejected || c.inProgress) {
+                          <div>{{ c.selected }} selected</div><div>{{ c.rejected }} not selected</div>@if (c.inProgress) {<div>{{ c.inProgress }} in progress</div>}
+                        } @else {–}
+                        @if (c.rounds) {<div>Round {{ c.rounds }} max</div>}
+                      </td>
+                      <td class="r tiny nowrap">@if (c.avgTech !== null || c.avgComm !== null) {<div>Tech {{ c.avgTech ?? '–' }}</div><div>Comm. {{ c.avgComm ?? '–' }}</div>} @else {–}</td>
+                      <td class="tiny nowrap">
+                        @if (c.nextInterview) {<span class="strong">{{ c.nextInterview | date: 'EEE d MMM, HH:mm' }}</span>@if (c.upcoming > 1) {<div>+{{ c.upcoming - 1 }} more</div>}}
+                        @else {{{ c.lastInterview ? 'Last ' + (c.lastInterview | date: 'd MMM') : '–' }}@if (c.lastOutcome && c.lastOutcome !== 'pending') {<div>{{ outcomeLabel(c.lastOutcome) }}</div>}}
+                      </td>
+                      <td><div class="acts">
+                        <button type="button" class="btn btn--secondary btn--sm" (click)="sched.set({ profileId: c.id, name: c.fullName })" [attr.aria-label]="'Schedule an interview for ' + c.fullName"><tp-icon name="calendar" [size]="14" />Schedule</button>
+                        <a class="btn btn--ghost btn--sm" [routerLink]="['/print/portfolio', c.id]" [attr.aria-label]="'Full profile of ' + c.fullName">Profile</a>
+                      </div></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else { <tp-empty icon="calendar" title="Nobody matches" text="Try another filter or search." /> }
+        </section>
 
         <section class="card">
           <div class="card__head"><h2 class="h2">Sales team</h2><span class="tiny">{{ periodLabel() }}</span></div>
@@ -52,47 +158,98 @@ type Period = '30d' | '90d' | '12m';
             </div>
           } @else { <tp-empty icon="users" title="No Sales people yet" /> }
         </section>
-
-        <section class="card">
-          <div class="card__head"><h2 class="h2">Candidate interview tracker</h2><span class="tiny">All time</span></div>
-          @if (d.candidates.length) {
-            <div class="scroll-x" style="margin: 0 -24px -24px">
-              <table class="table">
-                <thead><tr><th>Candidate</th><th class="r">Interviews</th><th class="r">Appeared</th><th class="r">No-show</th><th class="r">Selected</th><th class="r">Not selected</th><th class="r">In progress</th><th class="r">Furthest round</th><th class="r">Tech</th><th class="r">Comm.</th><th>Last interview</th></tr></thead>
-                <tbody>
-                  @for (c of d.candidates; track c.id) {
-                    <tr>
-                      <td><div class="strong">{{ c.fullName }}</div><div class="tiny">{{ c.title ?? '' }}</div></td>
-                      <td class="r num">{{ c.interviews }}</td><td class="r num">{{ c.appeared }}</td><td class="r num">{{ c.noShows }}</td>
-                      <td class="r num">{{ c.selected }}</td><td class="r num">{{ c.rejected }}</td><td class="r num">{{ c.inProgress }}</td>
-                      <td class="r num">{{ c.rounds || '–' }}</td><td class="r num">{{ c.avgTech ?? '–' }}</td><td class="r num">{{ c.avgComm ?? '–' }}</td>
-                      <td class="tiny">{{ c.lastInterview ? (c.lastInterview | date: 'd MMM y') : '–' }}@if (c.lastOutcome && c.lastOutcome !== 'pending') {<span> · {{ outcomeLabel(c.lastOutcome) }}</span>}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else { <tp-empty icon="calendar" title="No interviews yet" /> }
-        </section>
       } @else {
         <tp-loading [height]="520" />
       }
     </div>
+    <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
+    <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
   `,
-  styles: [`@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }`],
+  styles: [`
+    .decide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+    .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+    .sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--font-ui); color: var(--muted); }
+    .sort .select { min-height: 40px; width: auto; }
+    .acts { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .chip--sm { font-size: 11px; padding: 1px 8px; }
+    .sk { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; align-items: center; }
+    .tag { font: 500 11px/1.6 var(--font-ui); padding: 0 6px; border: 1px solid var(--hair); border-radius: 4px; color: var(--ink); }
+    .bw { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-bottom: 5px; }
+    .bw span { display: block; height: 100%; background: var(--primary); }
+    .cand td { vertical-align: top; }
+    .r { text-align: right; }
+    tbody td:first-child { min-width: 210px; }
+    @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }
+  `],
 })
 export class TeamComponent implements OnInit {
   private readonly live = onLiveChange('any', () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);
   readonly periods: { key: Period; label: string }[] = [{ key: '30d', label: '30 days' }, { key: '90d', label: 'Quarter' }, { key: '12m', label: 'Year' }];
+  readonly filters: { key: Filter; label: string }[] = [
+    { key: 'all', label: 'All' }, { key: 'upcoming', label: 'Interview coming up' }, { key: 'interviewing', label: 'In progress' },
+    { key: 'free', label: 'Free 20 h+' }, { key: 'bench', label: 'On the bench' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },
+  ];
   readonly period = signal<Period>('90d');
   readonly data = signal<Team | null>(null);
+  readonly inbox = signal<Approval[]>([]);
+  readonly busyId = signal<string | null>(null);
+  readonly q = signal('');
+  readonly filter = signal<Filter>('all');
+  readonly sort = signal<Sort>('interviews');
+  readonly sched = signal<SchedulePerson | null>(null);
+  readonly ask = signal<AskPerson[]>([]);
   readonly periodLabel = computed(() => ({ '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months' })[this.period()]);
+  readonly upcomingTotal = computed(() => (this.data()?.candidates ?? []).reduce((n, c) => n + c.upcoming, 0));
+
+  readonly rows = computed(() => {
+    const term = this.q().trim().toLowerCase();
+    const list = (this.data()?.candidates ?? [])
+      .filter(c => this.matches(c, this.filter()))
+      .filter(c => !term || [c.fullName, c.title ?? '', c.currentProject ?? '', c.projectRole ?? '', c.location ?? '', ...(c.skills ?? [])].some(s => s.toLowerCase().includes(term)));
+    const by: Record<Sort, (a: CandidateTrack, b: CandidateTrack) => number> = {
+      interviews: (a, b) => b.interviews - a.interviews,
+      appeared: (a, b) => b.appeared - a.appeared,
+      next: (a, b) => (a.nextInterview ?? '9999').localeCompare(b.nextInterview ?? '9999'),
+      free: (a, b) => b.freeHours - a.freeHours,
+      name: () => 0,
+    };
+    return [...list].sort((a, b) => by[this.sort()](a, b) || a.fullName.localeCompare(b.fullName));
+  });
 
   ngOnInit() { this.load(); }
   setPeriod(p: Period) { this.period.set(p); this.load(); }
   roleLabel(r: string) { return r === 'manager' ? 'Manager' : r === 'admin' ? 'Admin' : 'Sales'; }
   outcomeLabel(o: string) { return ({ selected: 'Selected', rejected: 'Not selected', on_hold: 'On hold', next_round: 'Next round' } as Record<string, string>)[o] ?? o; }
-  load() { this.api.team(this.period()).subscribe({ next: d => this.data.set(d), error: e => this.ui.fail(this.ui.errorText(e)) }); }
+  count(f: Filter) { return (this.data()?.candidates ?? []).filter(c => this.matches(c, f)).length; }
+
+  private matches(c: CandidateTrack, f: Filter) {
+    switch (f) {
+      case 'upcoming': return c.upcoming > 0;
+      case 'interviewing': return c.inProgress > 0 || c.upcoming > 0;
+      case 'free': return c.freeHours >= 20;
+      case 'waiting': return c.approval === 'pending';
+      case 'bench': return !c.currentProject;
+      case 'project': return !!c.currentProject;
+      default: return true;
+    }
+  }
+
+  load() {
+    this.api.team(this.period()).subscribe({ next: d => this.data.set(d), error: e => this.ui.fail(this.ui.errorText(e)) });
+    this.api.approvals('inbox').subscribe({ next: a => this.inbox.set(a), error: () => this.inbox.set([]) });
+  }
+
+  decide(a: Approval, d: Decision) {
+    this.busyId.set(a.id);
+    this.api.decide(a.id, d.decision, d.note).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.inbox.update(list => list.filter(x => x.id !== a.id));
+        this.ui.say(`${d.decision === 'approved' ? 'Approved' : 'Declined'}: ${a.name}. ${a.requestedBy ?? 'Sales'} has been told.`);
+      },
+      error: e => { this.busyId.set(null); this.ui.fail(this.ui.errorText(e)); },
+    });
+  }
 }

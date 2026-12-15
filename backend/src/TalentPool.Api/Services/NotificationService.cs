@@ -28,7 +28,7 @@ public sealed class NotificationService(AppDbContext db, IHubContext<Notificatio
     public async Task<int> SendAsync(
         IEnumerable<Guid> recipientIds, string type, string title, string body,
         Guid? requirementId = null, Guid? interviewId = null, Profile? sender = null, CancellationToken ct = default,
-        Func<Profile, string?>? ics = null)
+        Func<Profile, string?>? ics = null, bool sendEmail = true)
     {
         var ids = recipientIds.Distinct().ToList();
         if (ids.Count == 0) return 0;
@@ -41,7 +41,7 @@ public sealed class NotificationService(AppDbContext db, IHubContext<Notificatio
         db.Notifications.AddRange(rows);
 
         var app = email.Value.AppUrl.TrimEnd('/');
-        foreach (var person in recipients.Where(p => p.NotifyEmail))
+        foreach (var person in recipients.Where(p => p.NotifyEmail && sendEmail))
         {
             db.EmailOutbox.Add(new EmailOutbox
             {
@@ -87,6 +87,7 @@ public sealed class NotificationService(AppDbContext db, IHubContext<Notificatio
         (Roles.Candidate, NotificationTypes.Nudge) => "/candidate/profile",
         (Roles.Candidate, _) => "/candidate/opportunities",
         (_, NotificationTypes.Rsvp or NotificationTypes.Reminder) => "/sales/invites",
+        (_, NotificationTypes.Approval) => "/sales/approvals",
         _ => "/sales/ranked",
     };
 

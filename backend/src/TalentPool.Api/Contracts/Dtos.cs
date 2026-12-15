@@ -87,7 +87,8 @@ public sealed record ActivityDto(string Message, DateTimeOffset At);
 public sealed record PoolEntryDto(
     Guid ProfileId, string Name, string? Title, decimal YearsExperience, string? CurrentProject, string AvatarHue,
     int HoursBooked, int FreeHours, bool OpenToWork, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt, bool HasResume,
-    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, int NoShows);
+    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, int NoShows,
+    int InterviewsAppeared = 0, int UpcomingInterviews = 0, string? Approval = null);
 
 public sealed record ClientDto(Guid Id, string Name, string? Location);
 
@@ -154,6 +155,26 @@ public sealed record ResumeAiReview(int Score, string[] Strengths, string[] Gaps
 public sealed record TeamMemberDto(Guid Id, string FullName, string Role, string? Title, int Requirements, int OpenRequirements, int Shortlisted, int Interviews,
     int Selected, int Joined, double? AvgDaysToShortlist, DateTimeOffset? LastActivity);
 public sealed record CandidateTrackDto(Guid Id, string FullName, string? Title, int Interviews, int Appeared, int NoShows, int Selected, int Rejected, int InProgress,
-    int Rounds, DateTimeOffset? LastInterview, string? LastOutcome, double? AvgTech, double? AvgComm, int Allocations);
+    int Rounds, DateTimeOffset? LastInterview, string? LastOutcome, double? AvgTech, double? AvgComm, int Allocations,
+    int Upcoming = 0, DateTimeOffset? NextInterview = null, int FreeHours = 0, string? CurrentProject = null, DateOnly? ProjectEndDate = null,
+    string? Approval = null, int HoursBooked = 0, string? ProjectRole = null, decimal YearsExperience = 0, string? Location = null,
+    bool OpenToWork = true, string[]? Skills = null, DateTimeOffset? AvailableSince = null, string? Email = null);
 public sealed record TeamTotalsDto(int Members, int OpenRequirements, int InterviewsInPeriod, int Selections, int Joined, int NoShows, double? SelectionRate);
-public sealed record TeamDto(TeamTotalsDto Totals, TeamMemberDto[] Members, CandidateTrackDto[] Candidates, string Period);
+public sealed record TeamDto(TeamTotalsDto Totals, TeamMemberDto[] Members, CandidateTrackDto[] Candidates, string Period, int PendingApprovals = 0);
+
+// ---------------------------------------------------------------- resource approvals (Sales asks a lead: is this person free?)
+/// <summary>One question to a lead, with what the lead needs to answer without opening anything else.</summary>
+public sealed record ApprovalDto(
+    Guid Id, Guid ProfileId, string Name, string? Title, string AvatarHue, Guid? RequirementId, string? RequirementTitle, string? Client,
+    string? RequestedBy, string? Approver, int HoursPerWeek, DateOnly? StartDate, string? Note, string Status, string? DecisionNote,
+    string? DecidedBy, string? DecidedVia, DateTimeOffset? DecidedAt, DateTimeOffset CreatedAt,
+    int FreeHours, int HoursBooked, string? CurrentProject, DateOnly? ProjectEndDate, int UpcomingInterviews, int OtherPending, bool CanDecide,
+    string? MyLink = null); // the viewer's own one-tap token (leads only), to open the phone view
+/// <summary>ApproverId null asks every manager; the first answer wins. Hours and start date default from the requirement.</summary>
+public sealed record CreateApprovalRequest(Guid[] ProfileIds, Guid? RequirementId, Guid? ApproverId = null, int? HoursPerWeek = null, DateOnly? StartDate = null, string? Note = null);
+public sealed record DecideApprovalRequest(string Decision, string? Note = null, string? Via = null);
+public sealed record DecideManyRequest(Guid[] Ids, string Decision, string? Note = null);
+public sealed record ApproverDto(Guid Id, string FullName, string? Title, int Pending);
+public sealed record ApprovalSummaryDto(int ToDecide, int Waiting);
+/// <summary>The one-tap page (no sign-in): the request and who the link belongs to.</summary>
+public sealed record ApprovalLinkDto(ApprovalDto Request, string ApproverName, string Token);

@@ -98,3 +98,23 @@ Server → client messages:
 - `changed` (`string` topic, e.g. `interviews`): refetch that data.
 
 Shapes are defined in `backend/src/TalentPool.Api/Contracts/Dtos.cs` and `frontend/src/app/core/models.ts`. Try requests with `backend/TalentPool.http` (VS Code REST Client).
+
+## Resource approvals
+
+Sales asks a team lead to confirm a person is free. Leads answer in one tap from the app, the email, the Teams card or a phone. Approving adds the person to the requirement's shortlist.
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/approvals?box=inbox\|sent\|all&status=` | Sales, manager, admin | Requests with what a lead needs to answer (free hours, current project, interviews ahead) |
+| GET | `/api/approvals/summary` | Sales, manager, admin | `{ toDecide, waiting }` for the nav badge |
+| GET | `/api/approvals/approvers` | Sales, manager, admin | Leads who can answer |
+| POST | `/api/approvals` | Sales, manager, admin | Ask about one or more people. Hours and start date default from the requirement. A second ask for the same person and requirement returns the open one |
+| POST | `/api/approvals/{id}/decision` | Manager, admin | `{ decision: approved\|declined, note?, via? }` |
+| POST | `/api/approvals/decisions` | Manager, admin | Approve or decline several at once |
+| POST | `/api/approvals/{id}/remind` | Sales | Ask again (at most every two hours) |
+| DELETE | `/api/approvals/{id}` | Asker or manager | Withdraw an open request |
+| GET, POST | `/api/approval-links/{token[,token…]}` | No sign-in | The one-tap page behind email buttons. The token says which lead is answering. Opening it never answers; the POST does |
+
+Requirements: `POST /api/requirements`, `PUT /api/requirements/{id}`, `PUT …/status`, `POST …/close` and `POST …/reopen` are refused for managers (403). Sales posts requirements.
+
+`GET /api/team` now lists every active candidate with project, role, hours booked and free, skills, interviews attended and ahead, next interview and latest approval. `GET /api/profiles` adds `interviewsAppeared`, `upcomingInterviews` and `approval`.

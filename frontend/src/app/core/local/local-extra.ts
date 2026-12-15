@@ -1,6 +1,7 @@
 // Portfolio, reports and admin for the local data source. Mirrors ReportService, MeEndpoints.PortfolioAsync
 // and AdminEndpoints in the .NET API. Helpers that live in local-api.ts are passed in to avoid a circular import.
 import { HttpRequest } from '@angular/common/http';
+import { latestApproval, nextInterviewOf, upcomingOf } from './local-approvals';
 import { AdminClient, AdminSkill, AdminUser, CandidateTrack, CountRow, Portfolio, Profile, Report, Team, TeamMember } from '../models';
 import { normalise as normaliseText } from './engine';
 import { Db, DbProfile } from './seed';
@@ -276,8 +277,12 @@ export function team(db: Db, periodIn: string): Team {
       rounds: mine.length ? Math.max(...mine.map(f => f.round)) : 0, lastInterview: last ? new Date(last.at).toISOString() : null, lastOutcome: last?.outcome ?? null,
       avgTech: avg(mine.filter(f => f.techRating != null).map(f => f.techRating!)), avgComm: avg(mine.filter(f => f.commRating != null).map(f => f.commRating!)),
       allocations: db.allocations.filter(a => a.profileId === c.id).length,
+      upcoming: upcomingOf(db, c.id), nextInterview: nextInterviewOf(db, c.id), freeHours: Math.max(40 - c.hoursBooked, 0),
+      currentProject: c.currentProject, projectEndDate: c.projectEndDate, approval: latestApproval(db, c.id),
+      hoursBooked: c.hoursBooked, projectRole: c.projectRole, yearsExperience: c.yearsExperience, location: c.location, openToWork: c.openToWork,
+      skills: c.has.map(id => db.skills.find(s => s.id === id)?.name ?? '').filter(Boolean), availableSince: c.availableSince, email: c.email,
     };
-  }).filter(t => t.interviews > 0 || t.allocations > 0).sort((a, b) => b.interviews - a.interviews || a.fullName.localeCompare(b.fullName));
+  }).sort((a, b) => b.interviews - a.interviews || a.fullName.localeCompare(b.fullName));
 
   const past = inPeriod.filter(f => f.at <= now);
   const appeared = past.filter(f => f.attendance === 'appeared').length;
@@ -289,6 +294,6 @@ export function team(db: Db, periodIn: string): Team {
       selections: selected, joined: db.shortlists.filter(s => s.stage === 'joined').length, noShows: past.filter(f => f.attendance === 'no_show').length,
       selectionRate: appeared ? Math.round(100 * selected / appeared) : null,
     },
-    members, candidates,
+    members, candidates, pendingApprovals: (db.approvals ?? []).filter(a => a.status === 'pending').length,
   };
 }

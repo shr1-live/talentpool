@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
@@ -8,16 +8,17 @@ import { RealtimeService } from '../core/realtime.service';
 import { isLocal } from '../core/local/data-source';
 import { resetLocalData } from '../core/local/local-api';
 import { UiService } from '../core/ui.service';
+import { ApiService } from '../core/api.service';
 import { PrefsService } from '../core/prefs.service';
 import { IconComponent } from '../shared/icon.component';
 import { GuideService } from '../core/guide.service';
 import { GuideComponent } from './guide.component';
 
-interface Tab { path: string; label: string; icon: string; }
+interface Tab { path: string; label: string; icon: string; badge?: number; }
 
 const NOTE_ICON: Record<AppNotification['type'], string> = {
   match: 'target', note: 'mail', invite: 'calendar', reschedule: 'clock', interest: 'sparkle', system: 'info',
-  available: 'users', reminder: 'bell', result: 'check-circle', rsvp: 'send', nudge: 'user', closed: 'briefcase',
+  available: 'users', reminder: 'bell', result: 'check-circle', rsvp: 'send', nudge: 'user', closed: 'briefcase', approval: 'check-circle',
 };
 
 @Component({
@@ -37,7 +38,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
         <nav class="tabs" aria-label="Main">
           @for (t of tabs(); track t.path) {
             <a [routerLink]="t.path" routerLinkActive="is-active" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null" class="tab">
-              <tp-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>
+              <tp-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>@if (t.badge) {<span class="tab__badge" [attr.aria-label]="t.badge + ' waiting'">{{ t.badge > 9 ? '9+' : t.badge }}</span>}
             </a>
           }
         </nav>
@@ -100,7 +101,8 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                       <a role="menuitem" class="menu__item" routerLink="/candidate/resume" (click)="open.set(null)"><tp-icon name="file" [size]="16" />My resume</a>
                       <a role="menuitem" class="menu__item" routerLink="/print/portfolio/me" (click)="open.set(null)"><tp-icon name="download" [size]="16" />Download portfolio</a>
                     } @else {
-                      <a role="menuitem" class="menu__item" routerLink="/sales/requirements" (click)="open.set(null)"><tp-icon name="briefcase" [size]="16" />My requirements</a>
+                      @if (auth.role() === 'manager') {<a role="menuitem" class="menu__item" routerLink="/sales/team" (click)="open.set(null)"><tp-icon name="users" [size]="16" />Team and candidates</a>}
+                      @else {<a role="menuitem" class="menu__item" routerLink="/sales/requirements" (click)="open.set(null)"><tp-icon name="briefcase" [size]="16" />My requirements</a>}
                       <a role="menuitem" class="menu__item" routerLink="/sales/reports" (click)="open.set(null)"><tp-icon name="trend" [size]="16" />Reports and exports</a>
                     }
                     @if (p.role === 'admin') {
@@ -157,6 +159,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     @media (max-width: 720px) { .guide-toggle__label { display: none; } }
     .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
+    .tab__badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: var(--on-primary, #fff); font: 700 11px/18px var(--font-ui); text-align: center; }
     .tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
     .tab:hover { color: var(--ink); }
     .tab.is-active { color: var(--head); }
@@ -193,6 +196,9 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .menu__theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 10px; font: 500 14px var(--font-ui); color: var(--ink); }
     .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
     .menu__item:hover { background: var(--surface-2); }
+    /* Sales and managers have seven or eight tabs: they get their own row so none is hidden behind the edge. */
+    .top__in:has(.tab:nth-child(7)) { flex-wrap: wrap; }
+    .top__in:has(.tab:nth-child(7)) .tabs { order: 3; flex: 1 0 100%; min-height: 46px; border-top: 1px solid var(--hair); }
     @media (max-width: 1080px) {
       .top__in { flex-wrap: wrap; padding: 0 16px; }
       .tabs { order: 3; flex: 1 0 100%; min-height: 46px; margin: 0 -8px; border-top: 1px solid var(--hair); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
@@ -221,6 +227,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   /** Each account sees only its own area: candidates theirs, Sales and admins the Sales area. Sign out to switch. */
   private prefs = inject(PrefsService);
+  private api = inject(ApiService);
   /** Sales can hide some kinds of notification from the bell in Account → Notifications. */
   readonly bellList = computed(() => {
     const muted = this.auth.role() === 'candidate' ? [] : this.prefs.sales().mutedTypes;
@@ -239,14 +246,22 @@ export class ShellComponent implements OnInit, OnDestroy {
       ]
     : [
         { path: '/sales/dashboard', label: 'Overview', icon: 'overview' },
-        { path: '/sales/requirements', label: 'Requirements', icon: 'briefcase' },
+        ...(this.auth.role() === 'manager' ? [] : [{ path: '/sales/requirements', label: 'Requirements', icon: 'briefcase' }]),
         { path: '/sales/ranked', label: 'Ranked', icon: 'ranking' },
         { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
         { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
+        { path: '/sales/approvals', label: 'Approvals', icon: 'check-circle', badge: this.approvalBadge() },
         { path: '/sales/reports', label: 'Reports', icon: 'trend' },
         ...(this.isManager() ? [{ path: '/sales/team', label: 'Team', icon: 'users' } as Tab] : []),
       ]);
   readonly isManager = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
+  /** Leads: requests waiting for their answer. Sales: their own questions still open. */
+  readonly approvalBadge = signal(0);
+  private approvalSub = this.rt.changed$.subscribe(topic => { if (topic === 'approvals' || topic === 'approval') this.loadApprovals(); });
+  private loadApprovals() {
+    if (this.auth.role() === 'candidate' || !this.auth.role()) return;
+    this.api.approvalSummary().subscribe({ next: s => this.approvalBadge.set(this.isManager() ? s.toDecide : s.waiting), error: () => this.approvalBadge.set(0) });
+  }
 
   readonly guide = inject(GuideService);
   private sub = this.router.events.subscribe(() => { this.url.set(this.router.url); this.open.set(null); });
@@ -255,13 +270,14 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly local = isLocal();
 
   ngOnInit() { this.rt.start(); }
+  private approvalWatch = effect(() => { if (this.auth.role()) untracked(() => this.loadApprovals()); });
 
   resetData() {
     if (!confirm('Reset all demo data in this browser? Your local changes and accounts are removed.')) return;
     resetLocalData();
     location.reload();
   }
-  ngOnDestroy() { this.sub.unsubscribe(); this.rt.stop(); }
+  ngOnDestroy() { this.sub.unsubscribe(); this.approvalSub.unsubscribe(); this.rt.stop(); }
 
   @HostListener('document:click', ['$event'])
   onDocClick(e: MouseEvent) {
@@ -289,6 +305,7 @@ export class ShellComponent implements OnInit, OnDestroy {
         default: return '/candidate/opportunities';
       }
     }
+    if (n.type === 'approval') return '/sales/approvals';
     return n.type === 'rsvp' || n.type === 'reminder' ? '/sales/invites' : '/sales/ranked';
   }
 

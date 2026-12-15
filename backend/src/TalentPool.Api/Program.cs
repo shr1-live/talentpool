@@ -33,6 +33,7 @@ builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<ResumeService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<ApprovalService>();
 
 // Email (queued, sent in the background) and the Sales channel in Teams. Both are off until configured.
 builder.Services.Configure<EmailOptions>(config.GetSection("Email"));
@@ -168,6 +169,7 @@ app.MapMe();
 app.MapSales();
 app.MapAdmin();
 app.MapTeam();
+app.MapApprovals();
 app.MapResumes();
 app.MapResumeAi();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();

@@ -23,6 +23,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AvailabilityAlert> AvailabilityAlerts => Set<AvailabilityAlert>();
     public DbSet<Resume> Resumes => Set<Resume>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
+    public DbSet<ResourceRequest> ResourceRequests => Set<ResourceRequest>();
+    public DbSet<ResourceRequestLink> ResourceRequestLinks => Set<ResourceRequestLink>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -164,6 +166,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("email_outbox");
             e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<ResourceRequest>(e =>
+        {
+            e.ToTable("resource_requests");
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.HasOne(x => x.Profile).WithMany().HasForeignKey(x => x.ProfileId);
+            e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Requester).WithMany().HasForeignKey(x => x.RequestedBy).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<ResourceRequestLink>(e =>
+        {
+            e.ToTable("resource_request_links");
+            e.HasKey(x => x.Token);
+            e.HasOne(x => x.Request).WithMany().HasForeignKey(x => x.RequestId);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         });
     }

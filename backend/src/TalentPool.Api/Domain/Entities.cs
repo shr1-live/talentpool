@@ -98,6 +98,27 @@ public static class NotificationTypes
     public const string Rsvp = "rsvp";
     public const string Nudge = "nudge";
     public const string Closed = "closed";
+    public const string Approval = "approval";
+}
+
+/// <summary>A Sales person's question to a team lead: "is this person free for this requirement?"</summary>
+public static class ApprovalStatus
+{
+    public const string Pending = "pending";
+    public const string Approved = "approved";
+    public const string Declined = "declined";
+    public const string Cancelled = "cancelled";
+    public static readonly string[] Decisions = { Approved, Declined };
+}
+
+/// <summary>Where a lead answered from.</summary>
+public static class ApprovalChannels
+{
+    public const string App = "app";
+    public const string Email = "email";
+    public const string Teams = "teams";
+    public const string Mobile = "mobile";
+    public static readonly string[] All = { App, Email, Teams, Mobile };
 }
 
 public class SkillCategory
@@ -359,4 +380,39 @@ public class EmailOutbox
     public string? LastError { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+}
+
+/// <summary>Sales asks a lead to confirm a person is free. One tap to approve or decline (resource_requests).</summary>
+public class ResourceRequest
+{
+    public Guid Id { get; set; }
+    public Guid ProfileId { get; set; }
+    public Profile? Profile { get; set; }
+    public Guid? RequirementId { get; set; }
+    public Requirement? Requirement { get; set; }
+    public Guid? RequestedBy { get; set; }
+    public Profile? Requester { get; set; }
+    /// <summary>A named lead; null means any manager can answer.</summary>
+    public Guid? ApproverId { get; set; }
+    public short HoursPerWeek { get; set; } = 40;
+    public DateOnly? StartDate { get; set; }
+    public string? Note { get; set; }
+    public string Status { get; set; } = ApprovalStatus.Pending;
+    public string? DecisionNote { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecidedVia { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public DateTimeOffset? RemindedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A one-tap link for one approver (resource_request_links). Works until the request is decided or it expires.</summary>
+public class ResourceRequestLink
+{
+    public string Token { get; set; } = "";
+    public Guid RequestId { get; set; }
+    public ResourceRequest? Request { get; set; }
+    public Guid ApproverId { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

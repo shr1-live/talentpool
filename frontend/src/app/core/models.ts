@@ -94,7 +94,7 @@ export interface PipelineEntry {
 export interface Allocation { id: string; project: string; hoursPerWeek: number; startDate: string; endDate: string | null; createdAt: string; }
 
 export interface AppNotification {
-  id: string; type: 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system' | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
+  id: string; type: 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system' | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed' | 'approval';
   title: string; body: string;
   requirementId: string | null; interviewId: string | null; from: string | null; read: boolean; createdAt: string;
 }
@@ -105,6 +105,8 @@ export interface PoolEntry {
   profileId: string; name: string; title: string | null; yearsExperience: number; currentProject: string | null; avatarHue: string;
   hoursBooked: number; freeHours: number; openToWork: boolean; skills: string[]; learning: string[]; updatedAt: string; hasResume: boolean;
   projectEndDate: string | null; availableSince: string | null; noShows: number;
+  /** Interviews attended, interviews still ahead, and the latest lead approval ('pending', 'approved', 'declined' or null). */
+  interviewsAppeared: number; upcomingInterviews: number; approval: ApprovalStatus | null;
 }
 
 export interface Kpis {
@@ -159,12 +161,13 @@ export const LABELS: Record<string, string> = {
   shortlisted: 'Shortlisted', interview: 'Interview', selected: 'Selected', joined: 'Joined', released: 'Released',
   pending: 'Pending', accepted: 'Accepted', declined: 'Declined', reschedule_requested: 'New time requested',
   rejected: 'Not selected', on_hold: 'On hold', next_round: 'Next round', appeared: 'Attended', no_show: 'No-show',
+  approved: 'Approved', app: 'TalentPool', email: 'Email', teams: 'Teams', mobile: 'Phone',
 };
 export const label = (key: string | null | undefined) => (key ? LABELS[key] ?? key.replace(/_/g, ' ') : '');
 
 // ---------------------------------------------------------------- resume builder
 
-export interface ResumeRole { company: string; title: string; location: string; start: string; end: string | null; bullets: string[]; /** Standard format: the project name, a short description and the tech stack of this role. */ project?: string; description?: string; tech?: string[]; }
+export interface ResumeRole { company: string; title: string; location: string; start: string; end: string | null; bullets: string[]; /** Standard format: the project name, a short description, the team size and the tech stack of this role. */ project?: string; description?: string; teamSize?: string; tech?: string[]; }
 export interface ResumeProject { name: string; tech: string[]; bullets: string[]; }
 export interface ResumeEducation { school: string; degree: string; year: string; }
 export interface ResumeData {
@@ -182,6 +185,25 @@ export interface ResumeAiReview { score: number; strengths: string[]; gaps: stri
 
 // ---------------------------------------------------------------- team (manager view)
 export interface TeamMember { id: string; fullName: string; role: Role; title: string | null; requirements: number; openRequirements: number; shortlisted: number; interviews: number; selected: number; joined: number; avgDaysToShortlist: number | null; lastActivity: string | null; }
-export interface CandidateTrack { id: string; fullName: string; title: string | null; interviews: number; appeared: number; noShows: number; selected: number; rejected: number; inProgress: number; rounds: number; lastInterview: string | null; lastOutcome: string | null; avgTech: number | null; avgComm: number | null; allocations: number; }
+export interface CandidateTrack { id: string; fullName: string; title: string | null; interviews: number; appeared: number; noShows: number; selected: number; rejected: number; inProgress: number; rounds: number; lastInterview: string | null; lastOutcome: string | null; avgTech: number | null; avgComm: number | null; allocations: number;
+  upcoming: number; nextInterview: string | null; freeHours: number; currentProject: string | null; projectEndDate: string | null; approval: ApprovalStatus | null;
+  hoursBooked: number; projectRole: string | null; yearsExperience: number; location: string | null; openToWork: boolean; skills: string[] | null; availableSince: string | null; email: string | null; }
 export interface TeamTotals { members: number; openRequirements: number; interviewsInPeriod: number; selections: number; joined: number; noShows: number; selectionRate: number | null; }
-export interface Team { totals: TeamTotals; members: TeamMember[]; candidates: CandidateTrack[]; period: string; }
+export interface Team { totals: TeamTotals; members: TeamMember[]; candidates: CandidateTrack[]; period: string; pendingApprovals: number; }
+
+// ---------------------------------------------------------------- resource approvals
+export type ApprovalStatus = 'pending' | 'approved' | 'declined' | 'cancelled';
+export type ApprovalChannel = 'app' | 'email' | 'teams' | 'mobile';
+/** Sales asks a lead "is this person free?". Carries what the lead needs to answer in one tap. */
+export interface Approval {
+  id: string; profileId: string; name: string; title: string | null; avatarHue: string; requirementId: string | null; requirementTitle: string | null; client: string | null;
+  requestedBy: string | null; approver: string | null; hoursPerWeek: number; startDate: string | null; note: string | null; status: ApprovalStatus; decisionNote: string | null;
+  decidedBy: string | null; decidedVia: ApprovalChannel | null; decidedAt: string | null; createdAt: string;
+  freeHours: number; hoursBooked: number; currentProject: string | null; projectEndDate: string | null; upcomingInterviews: number; otherPending: number; canDecide: boolean;
+  /** The viewer's own one-tap token (leads only): opens the phone view at /a/{token}. */
+  myLink?: string | null;
+}
+export interface CreateApproval { profileIds: string[]; requirementId: string | null; approverId?: string | null; hoursPerWeek?: number | null; startDate?: string | null; note?: string | null; }
+export interface Approver { id: string; fullName: string; title: string | null; pending: number; }
+export interface ApprovalSummary { toDecide: number; waiting: number; }
+export interface ApprovalLink { request: Approval; approverName: string; /** The token this item came from, to answer it on its own. */ token: string; }

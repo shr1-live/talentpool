@@ -14,6 +14,7 @@ import { buildCsv, buildIcs, overlaps } from './formats';
 import { NO_MATCH, adminRoutes, team, isFail, portfolio, report, sinceFor } from './local-extra';
 import { addScalePeople, removeScalePeople, scaleCount } from './local-scale';
 import { findResume, resumeMeRoutes, resumeSalesRoutes, resumeTarget } from './local-resume';
+import { appearedOf, approvalLinkRoutes, approvalRoutes, latestApproval, upcomingOf } from './local-approvals';
 import { coverage, normaliseResume } from '../../features/candidate/resume-tools';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
 import {
@@ -156,7 +157,7 @@ function poolDto(db: Db, p: DbProfile): PoolEntry {
     profileId: p.id, name: p.fullName, title: p.title, yearsExperience: p.yearsExperience, currentProject: p.currentProject, avatarHue: p.avatarHue,
     hoursBooked: p.hoursBooked, freeHours: freeHours(p), openToWork: p.openToWork, skills: names(db, p.has), learning: names(db, p.learning),
     updatedAt: p.updatedAt, hasResume: !!p.resumeFileName, projectEndDate: p.projectEndDate, availableSince: p.availableSince,
-    noShows: noShowsOf(db, p.id),
+    noShows: noShowsOf(db, p.id), interviewsAppeared: appearedOf(db, p.id), upcomingInterviews: upcomingOf(db, p.id), approval: latestApproval(db, p.id),
   };
 }
 function notificationDto(db: Db, n: DbNotification): AppNotification {
@@ -679,6 +680,12 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     .sort((a, b) => a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName)).slice(0, 20)
     .map(p => ({ email: p.email, fullName: p.fullName, role: p.role, title: p.title }));
 
+  // One-tap approval links work without signing in (the token says who is answering).
+  if (path.startsWith('/api/approval-links/')) {
+    const answered = approvalLinkRoutes(db, req, path, { save, emit, send, log });
+    if (answered !== NO_MATCH) return answered;
+  }
+
   const self = me(db, req);
 
   // ---------------------------------------------------------------- me
@@ -1097,6 +1104,14 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     return team(db, q('period') ?? '30d');
   }
   if (path === '/api/dashboard' && m === 'GET') return dashboard(db, q('period') ?? '30d');
+
+  // Requirements are posted and changed by Sales only (SalesPostsRequirements in the API).
+  if (self.role === 'manager' && ((path === '/api/requirements' && m === 'POST')
+    || (/^\/api\/requirements\/[^/]+(\/(status|close|reopen))?$/.test(path) && (m === 'PUT' || m === 'POST'))))
+    throw new HttpFail(403, { error: 'Requirements are posted by Sales. Ask a Sales colleague to post or change it.' });
+
+  const approvals = approvalRoutes(db, req, path, self, { save, emit, send, log });
+  if (approvals !== NO_MATCH) return approvals;
 
   const extra = salesRoutes(db, req, path, self);
   if (extra !== NO_MATCH) return extra;

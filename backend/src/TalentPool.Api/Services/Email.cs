@@ -115,6 +115,32 @@ public sealed class EmailWorker(IServiceScopeFactory scopes, IEmailSender sender
 /// <summary>Simple, readable HTML email in the TalentPool look. No images, so it renders everywhere.</summary>
 public static class EmailTemplates
 {
+    /// <summary>An availability question for a lead: one block per person with Approve and Decline buttons that work without signing in.</summary>
+    public static string Approval(string title, string intro, IEnumerable<(string Person, string Details, string ApproveUrl, string DeclineUrl)> rows, string? allUrl, string openUrl)
+    {
+        static string H(string s) => WebUtility.HtmlEncode(s);
+        static string Btn(string label, string url, string bg) =>
+            $"<a href=\"{H(url)}\" style=\"background:{bg};color:#fff;padding:10px 18px;text-decoration:none;font-weight:600;display:inline-block;margin:0 8px 8px 0;min-width:96px;text-align:center\">{H(label)}</a>";
+        var blocks = string.Concat(rows.Select(r => $"""
+            <div style="border:1px solid #d9d9e3;padding:14px 16px;margin:0 0 12px">
+              <div style="font-weight:700;font-size:15px">{H(r.Person)}</div>
+              <div style="font-size:13px;color:#444;margin:4px 0 12px;line-height:1.5">{H(r.Details)}</div>
+              {Btn("Approve", r.ApproveUrl, "#0a7d3b")}{Btn("Decline", r.DeclineUrl, "#a3271f")}
+            </div>
+            """));
+        var all = allUrl is null ? "" : $"<p style=\"margin:16px 0 0\">{Btn("Approve all", allUrl, "#000090")}</p>";
+        return $"""
+            <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1a1a1a">
+              <div style="font-weight:700;font-size:15px;color:#000090;margin-bottom:20px">TalentPool</div>
+              <h1 style="font-size:20px;line-height:1.3;margin:0 0 12px">{H(title)}</h1>
+              <p style="font-size:15px;line-height:1.55;margin:0 0 16px">{H(intro)}</p>
+              {blocks}{all}
+              <p style="font-size:13px;margin-top:20px"><a href="{H(openUrl)}" style="color:#000090">Open in TalentPool</a></p>
+              <p style="font-size:12px;color:#6b6b6b;margin-top:24px">The buttons work from any device without signing in. They are for you only, so please don't forward this email.</p>
+            </div>
+            """;
+    }
+
     public static string Wrap(string title, string body, string? actionLabel, string? actionUrl)
     {
         static string H(string s) => WebUtility.HtmlEncode(s);
@@ -141,9 +167,16 @@ public sealed class TeamsOptions
     /// Leave empty to turn Teams posts off.
     /// </summary>
     public string WebhookUrl { get; set; } = "";
+    /// <summary>
+    /// Optional second webhook for the team leads' channel. Availability questions go here, with Approve and Decline
+    /// buttons on the card. Empty: they go to <see cref="WebhookUrl"/>.
+    /// </summary>
+    public string ApprovalsWebhookUrl { get; set; } = "";
 }
 
-public sealed record TeamsMessage(string Title, string Text, string? Url);
+public sealed record TeamsAction(string Title, string Url);
+public sealed record TeamsFact(string Title, string Value);
+public sealed record TeamsMessage(string Title, string Text, string? Url, TeamsAction[]? Actions = null, TeamsFact[]? Facts = null, bool Leads = false);
 
 /// <summary>
 /// Posts Sales events to one Teams channel as adaptive cards. Messages are queued in memory and sent by a
@@ -155,6 +188,15 @@ public sealed class TeamsNotifier(IOptions<TeamsOptions> options, IOptions<Email
         System.Threading.Channels.Channel.CreateBounded<TeamsMessage>(new System.Threading.Channels.BoundedChannelOptions(500) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest });
 
     public bool Enabled => !string.IsNullOrWhiteSpace(options.Value.WebhookUrl);
+    private string? LeadsUrl => string.IsNullOrWhiteSpace(options.Value.ApprovalsWebhookUrl) ? (Enabled ? options.Value.WebhookUrl : null) : options.Value.ApprovalsWebhookUrl;
+
+    /// <summary>Posts a card to the leads' channel with one-tap buttons. Paths are app paths, e.g. /sales/approvals.</summary>
+    public void PostToLeads(string title, string text, TeamsFact[] facts, params (string Title, string Path)[] actions)
+    {
+        if (LeadsUrl is null) return;
+        var app = email.Value.AppUrl.TrimEnd('/');
+        _queue.Writer.TryWrite(new TeamsMessage(title, text, null, actions.Select(a => new TeamsAction(a.Title, app + a.Path)).ToArray(), facts, Leads: true));
+    }
 
     /// <param name="path">App path for the "Open" button, e.g. /sales/ranked.</param>
     public void Post(string title, string text, string? path = null)
@@ -171,7 +213,9 @@ public sealed class TeamsNotifier(IOptions<TeamsOptions> options, IOptions<Email
             {
                 using var client = http.CreateClient("teams");
                 client.Timeout = TimeSpan.FromSeconds(10);
-                var res = await client.PostAsJsonAsync(options.Value.WebhookUrl, Card(m), stop);
+                var url = m.Leads ? LeadsUrl : options.Value.WebhookUrl;
+                if (string.IsNullOrWhiteSpace(url)) continue;
+                var res = await client.PostAsJsonAsync(url, Card(m), stop);
                 if (!res.IsSuccessStatusCode) log.LogWarning("Teams webhook answered {Status}", (int)res.StatusCode);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "Teams post failed"); }
@@ -195,8 +239,10 @@ public sealed class TeamsNotifier(IOptions<TeamsOptions> options, IOptions<Email
                     {
                         new { type = "TextBlock", text = m.Title, weight = "Bolder", size = "Medium", wrap = true },
                         new { type = "TextBlock", text = m.Text, wrap = true },
-                    },
-                    ["actions"] = m.Url is null ? Array.Empty<object>() : new object[] { new { type = "Action.OpenUrl", title = "Open TalentPool", url = m.Url } },
+                    }.Concat(m.Facts is { Length: > 0 } f ? new object[] { new { type = "FactSet", facts = f.Select(x => new { title = x.Title, value = x.Value }).ToArray() } } : Array.Empty<object>()).ToArray(),
+                    ["actions"] = m.Actions is { Length: > 0 } a
+                        ? a.Select(x => (object)new { type = "Action.OpenUrl", title = x.Title, url = x.Url }).ToArray()
+                        : m.Url is null ? Array.Empty<object>() : new object[] { new { type = "Action.OpenUrl", title = "Open TalentPool", url = m.Url } },
                 },
             },
         },
