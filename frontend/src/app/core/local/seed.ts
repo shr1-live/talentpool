@@ -6,7 +6,7 @@ import { SKILL_SEED } from './skills.data';
 import { DEMO_RESUMES, ResumeData } from './resumes.data';
 
 export type NotificationType = 'match' | 'note' | 'invite' | 'reschedule' | 'interest' | 'system'
-  | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed';
+  | 'available' | 'reminder' | 'result' | 'rsvp' | 'nudge' | 'closed' | 'approval';
 
 export interface DbProfile {
   id: string; email: string; fullName: string; role: 'candidate' | 'sales' | 'manager' | 'admin'; title: string | null; yearsExperience: number;
@@ -51,6 +51,14 @@ export interface DbNotification {
   id: string; profileId: string; type: NotificationType; title: string; body: string; requirementId: string | null;
   interviewId: string | null; senderId: string | null; readAt: string | null; createdAt: string;
 }
+/** Sales asks a lead "is this person free?" (resource_requests). */
+export interface DbApproval {
+  id: string; profileId: string; requirementId: string | null; requestedBy: string | null; approverId: string | null; hoursPerWeek: number;
+  startDate: string | null; note: string | null; status: 'pending' | 'approved' | 'declined' | 'cancelled'; decisionNote: string | null;
+  decidedBy: string | null; decidedVia: 'app' | 'email' | 'teams' | 'mobile' | null; decidedAt: string | null; remindedAt: string | null; createdAt: string;
+}
+/** One-tap link for one approver (resource_request_links). */
+export interface DbApprovalLink { token: string; requestId: string; approverId: string; expiresAt: string; }
 export interface DbResume { profileId: string; requirementId: string | null; data: ResumeData; createdAt: string; updatedAt: string; /** Sales person who last saved it; null when the candidate did. */ updatedBy?: string | null; }
 export interface Db {
   version: number;
@@ -67,9 +75,12 @@ export interface Db {
   availabilityAlerts: { requirementId: string; profileId: string; alertedAt: string }[];
   /** Resume builder: one master resume per person (requirementId null) and one tailored copy per requirement. */
   resumes: DbResume[];
+  /** Resource approvals and their one-tap links. */
+  approvals: DbApproval[];
+  approvalLinks: DbApprovalLink[];
 }
 
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 /** Brings data saved by an older version up to date, keeping everything people added. */
 export function migrateDb(db: Db): Db {
@@ -97,6 +108,8 @@ export function migrateDb(db: Db): Db {
   db.allocations ??= [];
   db.availabilityAlerts ??= [];
   db.resumes ??= [];
+  db.approvals ??= [];
+  db.approvalLinks ??= [];
   db.version = DB_VERSION;
   return db;
 }
@@ -309,10 +322,23 @@ export function createSeed(now = new Date()): Db {
   resumes.push({ profileId: john.id, requirementId: dotnet.id, data: structuredClone(master(john)), createdAt: at(-8), updatedAt: at(-7), updatedBy: null });
   resumes.push({ profileId: sophie.id, requirementId: react.id, data: structuredClone(master(sophie)), createdAt: at(-3), updatedAt: at(-3), updatedBy: emma.id });
 
+  // Resource approvals: Paul is waiting on a lead for Shivanshu; Maya approved Sophie from Teams three days ago.
+  const maya = who('maya.fernandes');
+  const approval = (a: Partial<DbApproval> & Pick<DbApproval, 'profileId' | 'requirementId' | 'requestedBy' | 'createdAt'>): DbApproval => ({
+    id: newId(), approverId: null, hoursPerWeek: 40, startDate: dateOnly(28), note: null, status: 'pending', decisionNote: null,
+    decidedBy: null, decidedVia: null, decidedAt: null, remindedAt: null, ...a,
+  });
+  const approvals: DbApproval[] = [
+    approval({ profileId: shivanshu.id, requirementId: dotnet.id, requestedBy: paul.id, hoursPerWeek: 24, note: 'Client wants a second .NET profile by Friday.', createdAt: at(0, -5) }),
+    approval({ profileId: sophie.id, requirementId: react.id, requestedBy: emma.id, hoursPerWeek: 20, status: 'approved', decisionNote: 'Free from the 1st, go ahead.',
+      decidedBy: maya.id, decidedVia: 'teams', decidedAt: at(-3, -2), createdAt: at(-4) }),
+  ];
+
   return {
     version: DB_VERSION, skills, profiles, clients,
     requirements: [spark, node, angular, qa, dotnet, react, dataAi], shortlists,
     interests: [{ requirementId: dotnet.id, profileId: john.id, createdAt: at(-8) }, { requirementId: react.id, profileId: sophie.id, createdAt: at(-4) }],
-    interviews, notifications, allocations, availabilityAlerts: [], resumes, activity,
+    interviews, notifications, allocations, availabilityAlerts: [], resumes, activity, approvals,
+    approvalLinks: [{ token: (newId() + newId()).replace(/-/g, ''), requestId: approvals[0].id, approverId: maya.id, expiresAt: at(14) }],
   };
 }

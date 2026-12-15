@@ -56,3 +56,11 @@ requirements 1─* activity_log
 | Avg time to shortlist | average of `shortlists.created_at − requirements.created_at` in the period |
 | Demand (tech) | open requirements with the skill as a must-have |
 | Supply (tech) | candidates who have the skill |
+
+## resource_requests and resource_request_links (0010)
+
+`resource_requests`: Sales asks a lead whether a candidate is free. `profile_id`, `requirement_id` (null = general), `requested_by`, `approver_id` (null = any manager), `hours_per_week`, `start_date`, `note`, `status` (pending, approved, declined, cancelled), `decision_note`, `decided_by`, `decided_via` (app, email, teams, mobile), `decided_at`, `reminded_at`. Only one pending request per person and requirement.
+
+`resource_request_links`: one secret token per lead per request for the one-tap page. Expires after 14 days and stops working once the request is answered.
+
+`notifications.type` adds `approval`.

@@ -602,6 +602,59 @@ end $$;
 
 set search_path = talentpool, public;
 
+-- =============================================================== migrations/0010_resource_approvals.sql
+-- Resource approvals: Sales asks a team lead "is this person free for this requirement?" and the lead
+-- answers with one tap, from the app, an email, a Teams card or a phone. Safe to run more than once.
+set search_path = talentpool, public;
+
+create table if not exists resource_requests (
+  id              uuid primary key default gen_random_uuid(),
+  profile_id      uuid not null references profiles(id) on delete cascade,      -- the candidate asked for
+  requirement_id  uuid references requirements(id) on delete set null,          -- null = general availability check
+  requested_by    uuid references profiles(id) on delete set null,              -- the Sales person
+  approver_id     uuid references profiles(id) on delete set null,              -- a named lead; null = any manager
+  hours_per_week  smallint not null default 40 check (hours_per_week between 1 and 40),
+  start_date      date,
+  note            text check (char_length(note) <= 500),
+  status          text not null default 'pending' check (status in ('pending', 'approved', 'declined', 'cancelled')),
+  decision_note   text check (char_length(decision_note) <= 500),
+  decided_by      uuid references profiles(id) on delete set null,
+  decided_via     text check (decided_via in ('app', 'email', 'teams', 'mobile')),
+  decided_at      timestamptz,
+  reminded_at     timestamptz,
+  created_at      timestamptz not null default now()
+);
+create index if not exists resource_requests_status_idx on resource_requests (status, created_at desc);
+create index if not exists resource_requests_profile_idx on resource_requests (profile_id);
+create index if not exists resource_requests_requirement_idx on resource_requests (requirement_id);
+create index if not exists resource_requests_requested_by_idx on resource_requests (requested_by);
+-- One open question per person and requirement, so a double click never asks twice.
+create unique index if not exists resource_requests_one_pending
+  on resource_requests (profile_id, coalesce(requirement_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  where status = 'pending';
+
+-- One-tap links: one secret token per approver per request, so a lead can answer from email or a phone
+-- without signing in, and we still know who answered. Tokens stop working once the request is decided.
+create table if not exists resource_request_links (
+  token        text primary key check (char_length(token) between 32 and 100),
+  request_id   uuid not null references resource_requests(id) on delete cascade,
+  approver_id  uuid not null references profiles(id) on delete cascade,
+  expires_at   timestamptz not null,
+  created_at   timestamptz not null default now()
+);
+create index if not exists resource_request_links_request_idx on resource_request_links (request_id);
+
+alter table notifications drop constraint if exists notifications_type_check;
+alter table notifications add constraint notifications_type_check
+  check (type in ('match', 'note', 'invite', 'reschedule', 'interest', 'system',
+                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed', 'approval'));
+
+-- Deny by default; the API reads and writes with its own connection.
+alter table resource_requests enable row level security;
+alter table resource_request_links enable row level security;
+
+set search_path = talentpool, public;
+
 -- =============================================================== seed/demo_seed.sql
 -- Demo data for 55 TalentPool: one small team and one connected story. Safe to re-run: it clears demo rows first.
 -- Same data as frontend/src/app/core/local/seed.ts. Walk-through: docs/DEMO-DATA.md.
@@ -614,6 +667,7 @@ begin;
 
 set local search_path = talentpool, public;
 
+delete from resource_requests;
 delete from resumes where profile_id in (select id from profiles where user_id is null);
 delete from activity_log;
 delete from availability_alerts;
@@ -798,6 +852,15 @@ from (values
   ('sophie.taylor@demo.55', '11111111-0000-0000-0000-000000000002', $json${"headline": "Front-End Engineer", "summary": "Front-end engineer with 6 years in React and TypeScript, most recently leading the UI of a marketing analytics product. Cares about fast charts, clean state management and good tests.", "phone": "+44 7700 900671", "links": ["github.com/sophietaylor"], "skills": ["React", "TypeScript", "Redux", "Next.js", "Node.js", "AWS", "Jest"], "experience": [{"company": "FiftyFive Technologies", "title": "Front-End Lead", "location": "Edinburgh", "start": "2021-02", "end": null, "bullets": ["Lead front end for a martech dashboard in React, TypeScript and Redux Toolkit used by 2,000 campaign managers.", "Rebuilt charting with virtualised series; dashboards with 50k points now render in under 300 ms.", "Own the Node.js backend-for-frontend that aggregates REST and GraphQL sources.", "Set up Jest and React Testing Library; 80% coverage on shared components."]}, {"company": "Thistle Media", "title": "JavaScript Developer", "location": "Edinburgh", "start": "2018-08", "end": "2021-01", "bullets": ["Built Next.js marketing sites and a React content editor.", "Moved hosting to AWS (S3, CloudFront, Lambda), halving hosting cost."]}], "projects": [], "education": [{"school": "University of Edinburgh", "degree": "MA Informatics", "year": "2018"}], "certifications": ["AWS Certified Cloud Practitioner"]}$json$, interval '3 days', interval '3 days', 'emma.clarke@demo.55')
 ) as v(email, rid, data, created, updated, by);
 
+-- resource approvals: Paul is waiting on a lead for Shivanshu; Maya approved Sophie from Teams three days ago
+insert into resource_requests (id, profile_id, requirement_id, requested_by, hours_per_week, start_date, note, status, decision_note, decided_by, decided_via, decided_at, created_at) values
+  ('11111111-0000-0000-0000-000000000901', demo_id('shivanshu@demo.55'), '11111111-0000-0000-0000-000000000001', demo_id('paul.bennett@demo.55'), 24, current_date + 28,
+   'Client wants a second .NET profile by Friday.', 'pending', null, null, null, null, now() - interval '5 hours'),
+  ('11111111-0000-0000-0000-000000000902', demo_id('sophie.taylor@demo.55'), '11111111-0000-0000-0000-000000000002', demo_id('emma.clarke@demo.55'), 20, current_date + 28,
+   null, 'approved', 'Free from the 1st, go ahead.', demo_id('maya.fernandes@demo.55'), 'teams', now() - interval '3 days 2 hours', now() - interval '4 days');
+insert into resource_request_links (token, request_id, approver_id, expires_at)
+values (md5(random()::text) || md5(random()::text), '11111111-0000-0000-0000-000000000901', demo_id('maya.fernandes@demo.55'), now() + interval '14 days');
+
 drop function demo_add_skills(text, text[], text[]);
 drop function demo_id(text);
 drop function demo_slot(int, numeric);
@@ -809,7 +872,7 @@ commit;
 
 set search_path = talentpool, public;
 
--- Check: should list 18 tables, 94 skills and the demo people.
+-- Check: should list 20 tables, 94 skills and the demo people.
 select (select count(*) from pg_tables where schemaname = 'talentpool') as tables,
        (select count(*) from talentpool.skills) as skills,
        (select count(*) from talentpool.profiles) as profiles;

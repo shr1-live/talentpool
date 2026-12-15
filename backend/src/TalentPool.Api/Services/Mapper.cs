@@ -52,9 +52,9 @@ public static class Mapper
         r.Skills.Where(s => s.Source == "jd").Select(s => s.Skill?.Name ?? "").ToArray(),
         r.Creator?.FullName, r.CreatedAt, topScore, notified, interviews, shortlistCount, r.ClosedReason, r.ClosedAt);
 
-    public static PoolEntryDto ToPoolDto(this Profile p, int noShows = 0) => new(
+    public static PoolEntryDto ToPoolDto(this Profile p, int noShows = 0, int appeared = 0, int upcoming = 0, string? approval = null) => new(
         p.Id, p.FullName, p.Title, p.YearsExperience, p.CurrentProject, p.AvatarHue, p.HoursBooked, p.FreeHours(), p.OpenToWork,
         p.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.Skill?.Name ?? "").OrderBy(n => n).ToArray(),
         p.Skills.Where(s => s.Kind == SkillKinds.Learning).Select(s => s.Skill?.Name ?? "").OrderBy(n => n).ToArray(),
-        p.UpdatedAt, p.ResumePath is not null, p.ProjectEndDate, p.AvailableSince, noShows);
+        p.UpdatedAt, p.ResumePath is not null, p.ProjectEndDate, p.AvailableSince, noShows, appeared, upcoming, approval);
 }

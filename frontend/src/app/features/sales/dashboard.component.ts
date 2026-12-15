@@ -1,3 +1,4 @@
+import { AuthService } from '../../core/auth.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -22,7 +23,8 @@ type Period = '30d' | '90d' | '12m';
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
-        <a class="btn btn--primary" routerLink="/sales/requirements"><tp-icon name="plus" [size]="16" />New requirement</a>
+        @if (auth.role() === 'manager') {<a class="btn btn--primary" routerLink="/sales/team"><tp-icon name="users" [size]="16" />Team and candidates</a>}
+        @else {<a class="btn btn--primary" routerLink="/sales/requirements"><tp-icon name="plus" [size]="16" />New requirement</a>}
       </tp-page-header>
 
       @if (data(); as d) {
@@ -115,6 +117,7 @@ type Period = '30d' | '90d' | '12m';
   `],
 })
 export class SalesDashboardComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly live = onLiveChange('any', () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);

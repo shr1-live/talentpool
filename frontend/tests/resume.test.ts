@@ -61,3 +61,25 @@ test('draft from profile uses only profile facts', () => {
 test('file names are safe', () => {
   assert.equal(fileSafe('../John Carter: CV?'), 'John_Carter_CV');
 });
+
+// ---------------------------------------------------------------- client resume format
+import { enhanceLine, skillRows, titleLine } from '../src/app/features/candidate/resume-format';
+
+test('enhanceLine starts with a strong verb, fixes tech casing and ends with a full stop', () => {
+  assert.equal(enhanceLine('responsible for building rest apis in .net core and angular'), 'Owned building REST APIs in .NET Core and Angular.');
+  assert.equal(enhanceLine('- developing power bi reports', ['Power BI']), 'Developed Power BI reports.');
+  assert.equal(enhanceLine('Led a team of 5.'), 'Led a team of 5.');
+});
+
+test('skillRows sorts skills into the client rows and keeps "Label: items" rows', () => {
+  const rows = skillRows(['C#', 'Angular', 'SQL Server', 'Azure Functions', 'Tools: Postman, Swagger']);
+  assert.deepEqual(rows.map(r => r.name), ['Languages', 'Azure & Messaging', 'Databases & Caching', 'Frontend', 'Tools']);
+  assert.deepEqual(rows.find(r => r.name === 'Tools')!.items, ['Postman', 'Swagger']);
+});
+
+test('titleLine adds years of experience once', () => {
+  const p = { profileId: '1', fullName: 'A', email: '', location: null, title: 'Engineer', yearsExperience: 4.5, skills: [] };
+  const d = { headline: 'Software Engineer | C#/.NET', summary: '', phone: '', links: [], skills: [], experience: [], projects: [], education: [], certifications: [] };
+  assert.equal(titleLine(d, p), 'Software Engineer | C#/.NET | 4+ Years of Experience');
+  assert.equal(titleLine({ ...d, headline: 'Dev | 5+ Years of Experience' }, p), 'Dev | 5+ Years of Experience');
+});

@@ -20,6 +20,7 @@ services:
       - ./database/migrations/0007_integrations.sql:/docker-entrypoint-initdb.d/02e_integrations.sql:ro
       - ./database/migrations/0008_scale_indexes.sql:/docker-entrypoint-initdb.d/02f_scale_indexes.sql:ro
       - ./database/migrations/0009_manager_role.sql:/docker-entrypoint-initdb.d/02g_manager_role.sql:ro
+      - ./database/migrations/0010_resource_approvals.sql:/docker-entrypoint-initdb.d/02h_resource_approvals.sql:ro
       - ./database/seed/demo_seed.sql:/docker-entrypoint-initdb.d/03_demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d talentpool"]

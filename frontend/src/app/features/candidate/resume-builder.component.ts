@@ -8,7 +8,8 @@ import { ago } from '../../core/format';
 import { Opportunity, ResumeAiReview, ResumeData, ResumeDoc, ResumeKeyword, ResumeListItem, ResumeRole } from '../../core/models';
 import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, saveBlob } from '../../shared/ui';
-import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile } from './resume-tools';
+import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor } from './resume-tools';
+import { RESUME_LOGO, clientWordFile, enhanceAll, enhanceLine } from './resume-format';
 
 /**
  * Resume builder. The master resume holds everything; a tailored copy per requirement puts the role's skills first,
@@ -58,7 +59,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
             </section>
 
             <section class="card">
-              <div class="card__head"><h2 class="h2">Skills</h2><span class="tiny">First ones are read first</span></div>
+              <div class="card__head"><h2 class="h2">Skills</h2><span class="tiny">Grouped into rows on the resume. Type "Label: a, b" for your own row.</span></div>
               <ul class="skills" aria-label="Skills on the resume">
                 @for (s of d.skills; track s; let i = $index) {
                   <li class="chip" [class.chip--good]="isKeyword(s)">
@@ -76,7 +77,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
             </section>
 
             <section class="card">
-              <div class="card__head"><h2 class="h2">Experience</h2><button type="button" class="btn btn--ghost btn--sm" (click)="addRole()"><tp-icon name="plus" [size]="15" />Add role</button></div>
+              <div class="card__head"><h2 class="h2">Major projects</h2><div class="row" style="gap: 6px"><button type="button" class="btn btn--ghost btn--sm" (click)="enhance()"><tp-icon name="sparkle" [size]="15" />Enhance all</button><button type="button" class="btn btn--ghost btn--sm" (click)="addRole()"><tp-icon name="plus" [size]="15" />Add project</button></div></div>
               @for (r of d.experience; track $index; let i = $index) {
                 <div class="block">
                   <div class="grid" style="--min: 200px; gap: 12px">
@@ -86,6 +87,7 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                   </div>
                   <div class="grid" style="--min: 240px; gap: 12px">
                     <label class="field">Project name <span class="field__hint">(optional)</span><input class="input" [(ngModel)]="r.project" (ngModelChange)="touch()" [name]="'rp' + i"></label>
+                    <label class="field">Team size<input class="input" [(ngModel)]="r.teamSize" (ngModelChange)="touch()" [name]="'rz' + i" placeholder="e.g. 17"></label>
                     <label class="field">Tech stack <span class="field__hint">(comma separated)</span><input class="input" [ngModel]="techText(r)" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="setTech(r, $event)" [name]="'rk' + i"></label>
                   </div>
                   <label class="field">Project description <span class="field__hint">(one or two lines)</span><textarea class="textarea" rows="2" [(ngModel)]="r.description" (ngModelChange)="touch()" [name]="'rd' + i"></textarea></label>
@@ -104,7 +106,10 @@ import { coverage, draftFromProfile, fileSafe, normaliseResume, tailor, wordFile
                         <button type="button" class="icon-btn icon-btn--sm" (click)="r.bullets.splice(j, 1); touch()" aria-label="Remove bullet"><tp-icon name="x" [size]="14" /></button>
                       </div>
                     }
-                    <button type="button" class="btn btn--plain btn--sm" style="align-self:flex-start" (click)="r.bullets.push(''); touch()"><tp-icon name="plus" [size]="14" />Add bullet</button>
+                    <div class="row" style="gap: 6px">
+                      <button type="button" class="btn btn--plain btn--sm" (click)="r.bullets.push(''); touch()"><tp-icon name="plus" [size]="14" />Add bullet</button>
+                      <button type="button" class="btn btn--plain btn--sm" (click)="enhanceRole(r)"><tp-icon name="sparkle" [size]="14" />Enhance responsibilities</button>
+                    </div>
                   </div>
                   <div class="row block__acts">
                     @if (i > 0) {<button type="button" class="btn btn--ghost btn--sm" (click)="move(d.experience, i, -1)">Move up</button>}
@@ -405,9 +410,12 @@ export class ResumeBuilderComponent implements OnInit {
     this.ui.say('Rebuilt from your master resume. Save to keep it.');
   }
 
+  enhance() { const n = enhanceAll(this.d); this.touch(); this.ui.say(n ? `${n} responsibilities polished. Check them, then save.` : 'Responsibilities already read well.'); }
+  enhanceRole(r: ResumeRole) { r.bullets = r.bullets.map(b => b.trim() ? enhanceLine(b, r.tech ?? []) : b); this.touch(); }
+
   word() {
     const p = this.doc()!.person;
-    saveBlob(wordFile(this.d, p.fullName, p.email, p.location), `${p.fullName.replace(/\s+/g, '_')}_Resume${this.doc()!.target ? '_' + fileSafe(this.doc()!.target!.title) : ''}.doc`);
+    saveBlob(clientWordFile(this.d, p, new URL(RESUME_LOGO, document.baseURI).href), `${p.fullName.replace(/\s+/g, '_')}_Resume${this.doc()!.target ? '_' + fileSafe(this.doc()!.target!.title) : ''}.doc`);
   }
 
   // ------------------------------------------------------------ skills

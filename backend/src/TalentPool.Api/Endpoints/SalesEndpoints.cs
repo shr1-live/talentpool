@@ -68,14 +68,14 @@ public static class SalesEndpoints
 
             var dto = (await RequirementQuery(db).FirstAsync(x => x.Id == r.Id, ct)).ToDto(ranked.FirstOrDefault()?.Total, notifiedCount > 0, false, 0);
             return Results.Created($"/api/requirements/{r.Id}", new CreateRequirementResult(dto, ranked.Count, notifiedCount));
-        });
+        }).AddEndpointFilter(new SalesPostsRequirements());
 
         g.MapPut("/requirements/{id:guid}/status", async (Guid id, StatusBody body, AppDbContext db, CancellationToken ct) =>
         {
             if (body.Status is not ("open" or "on_hold")) return Results.BadRequest(new { error = "Use open or on_hold here; close a requirement with POST /close." });
             var n = await db.Requirements.Where(r => r.Id == id && r.Status != "closed").ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, body.Status), ct);
             return n == 0 ? Results.NotFound() : Results.NoContent();
-        });
+        }).AddEndpointFilter(new SalesPostsRequirements());
 
         // Edit: same fields as posting. Re-ranks, and notifies anyone newly in the top N (once per person, as on create).
         g.MapPut("/requirements/{id:guid}", async (Guid id, CreateRequirementRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, RankingService ranking, CancellationToken ct) =>
@@ -114,7 +114,7 @@ public static class SalesEndpoints
             var notifiedCount = r.AutoNotify && r.Status == "open" ? await ranking.AutoNotifyAsync(loaded, ranked, me, ct) : 0;
             var dto = (await RequirementQuery(db).FirstAsync(x => x.Id == r.Id, ct)).ToDto(ranked.FirstOrDefault()?.Total, notifiedCount > 0, false, 0);
             return Results.Ok(new CreateRequirementResult(dto, ranked.Count, notifiedCount));
-        });
+        }).AddEndpointFilter(new SalesPostsRequirements());
 
         // Close with a reason. Everyone still in the pipeline who wasn't selected is released and told.
         g.MapPost("/requirements/{id:guid}/close", async (Guid id, CloseRequirementRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
@@ -144,7 +144,7 @@ public static class SalesEndpoints
                     "Thanks for your time on this one. You're back in the pool for new roles.", r.Id, null, me, ct);
             await notify.PingAsync(release.Select(s => s.ProfileId), "interviews", ct);
             return Results.Ok(new CloseRequirementResult(release.Count));
-        });
+        }).AddEndpointFilter(new SalesPostsRequirements());
 
         g.MapPost("/requirements/{id:guid}/reopen", async (Guid id, CurrentUser cu, AppDbContext db, CancellationToken ct) =>
         {
@@ -159,7 +159,7 @@ public static class SalesEndpoints
             db.ActivityLog.Add(new ActivityLog { ActorId = me.Id, RequirementId = id, Message = $"Requirement reopened: {r.Title}", CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
-        });
+        }).AddEndpointFilter(new SalesPostsRequirements());
 
         // ---------------------------------------------------------------- ranking
         g.MapGet("/requirements/{id:guid}/matches", async (Guid id, bool? learningCredit, bool? hideBooked, int? top, AppDbContext db, RankingService ranking, CancellationToken ct) =>
@@ -551,8 +551,12 @@ public static class SalesEndpoints
                     || p.Skills.Any(ps => ps.Skill!.Name.ToLower().Contains(term)));
             }
             var list = await query.OrderBy(p => p.HoursBooked).ThenBy(p => p.FullName).Take(2000).ToListAsync(ct);
-            var noShows = await NoShowsAsync(db, list.Select(p => p.Id).ToList(), ct);
-            return list.Select(p => p.ToPoolDto(noShows.GetValueOrDefault(p.Id))).ToArray();
+            var ids = list.Select(p => p.Id).ToList();
+            var noShows = await NoShowsAsync(db, ids, ct);
+            var appeared = await ApprovalService.AppearedAsync(db, ids, ct);
+            var upcoming = await ApprovalService.UpcomingAsync(db, ids, ct);
+            var approval = await ApprovalService.LatestAsync(db, ids, ct);
+            return list.Select(p => p.ToPoolDto(noShows.GetValueOrDefault(p.Id), appeared.GetValueOrDefault(p.Id), upcoming.GetValueOrDefault(p.Id), approval.GetValueOrDefault(p.Id))).ToArray();
         });
 
         g.MapGet("/profiles/{id:guid}/resume-url", async (Guid id, AppDbContext db, ResumeService resumes, CancellationToken ct) =>
@@ -706,4 +710,14 @@ public static class SalesEndpoints
 public static class Limits
 {
     public const int Name = 100, Title = 200, Description = 20_000, Skills = 30, Skill = 60, Text = 200;
+}
+
+/// <summary>Requirements are posted and changed by Sales only. Managers see everything but do not post (admins still can, to fix data).</summary>
+public sealed class SalesPostsRequirements : IEndpointFilter
+{
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var me = await ctx.HttpContext.RequestServices.GetRequiredService<CurrentUser>().GetAsync(ctx.HttpContext.RequestAborted);
+        return me.Role == Roles.Manager ? Results.Json(new { error = "Requirements are posted by Sales. Ask a Sales colleague to post or change it." }, statusCode: 403) : await next(ctx);
+    }
 }

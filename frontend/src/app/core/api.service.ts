@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  Activity, AdminClient, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
+  Activity, AdminClient, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
   Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
@@ -126,6 +126,25 @@ export class ApiService {
   report(period: '30d' | '90d' | '12m'): Observable<Report> { return this.http.get<Report>(this.url('/api/reports'), { params: { period } }); }
   export(kind: 'pool' | 'pipeline' | 'interviews', period = '90d'): Observable<Blob> {
     return this.http.get(this.url(`/api/exports/${kind}.csv`), { params: { period }, responseType: 'blob' });
+  }
+
+  // ---------------------------------------------------------------- resource approvals
+  approvals(box: 'inbox' | 'sent' | 'all', status = 'all'): Observable<Approval[]> { return this.http.get<Approval[]>(this.url('/api/approvals'), { params: { box, status } }); }
+  approvalSummary(): Observable<ApprovalSummary> { return this.http.get<ApprovalSummary>(this.url('/api/approvals/summary')); }
+  approvers(): Observable<Approver[]> { return this.http.get<Approver[]>(this.url('/api/approvals/approvers')); }
+  askApproval(body: CreateApproval): Observable<Approval[]> { return this.http.post<Approval[]>(this.url('/api/approvals'), body); }
+  decide(id: string, decision: 'approved' | 'declined', note?: string | null, via?: string | null): Observable<Approval> {
+    return this.http.post<Approval>(this.url(`/api/approvals/${id}/decision`), { decision, note: note || null, via: via || null });
+  }
+  decideMany(ids: string[], decision: 'approved' | 'declined', note?: string | null): Observable<{ decided: number; skipped: number }> {
+    return this.http.post<{ decided: number; skipped: number }>(this.url('/api/approvals/decisions'), { ids, decision, note: note || null });
+  }
+  remindApproval(id: string): Observable<void> { return this.http.post<void>(this.url(`/api/approvals/${id}/remind`), {}); }
+  withdrawApproval(id: string): Observable<void> { return this.http.delete<void>(this.url(`/api/approvals/${id}`)); }
+  /** One-tap links: no sign-in, the tokens say who is answering. */
+  approvalLink(tokens: string): Observable<ApprovalLink[]> { return this.http.get<ApprovalLink[]>(this.url(`/api/approval-links/${tokens}`)); }
+  answerLink(tokens: string, decision: 'approved' | 'declined', note?: string | null, via?: string | null): Observable<ApprovalLink[]> {
+    return this.http.post<ApprovalLink[]>(this.url(`/api/approval-links/${tokens}`), { decision, note: note || null, via: via || null });
   }
 
   // ---------------------------------------------------------------- admin
