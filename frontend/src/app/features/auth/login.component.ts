@@ -349,13 +349,15 @@ export class LoginComponent implements OnInit {
   readonly showPw = signal(false);
   readonly demo = signal<DemoAccount[]>([]);
   readonly catalog = signal<string[]>([]);
-  /** Every demo person, grouped by what they sign in to: Sales and admin see the Sales area, candidates their own. */
+  /** Every demo person, grouped by role: candidate, sales, manager, admin. */
   readonly demoPicks = computed(() => this.demo());
   readonly demoGroups = computed(() => {
     const list = this.demo();
     return [
-      { label: 'Sales', people: list.filter(d => d.role === 'sales' || d.role === 'manager' || d.role === 'admin') },
-      { label: 'Candidates', people: list.filter(d => d.role === 'candidate') },
+      { label: 'Candidate', people: list.filter(d => d.role === 'candidate') },
+      { label: 'Sales', people: list.filter(d => d.role === 'sales') },
+      { label: 'Manager', people: list.filter(d => d.role === 'manager') },
+      { label: 'Admin', people: list.filter(d => d.role === 'admin') },
     ].filter(g => g.people.length);
   });
   readonly local = isLocal();
