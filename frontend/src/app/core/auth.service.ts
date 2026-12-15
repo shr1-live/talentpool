@@ -79,7 +79,7 @@ export class AuthService {
   }
 
   /** Returns true when the account needs email confirmation before signing in. */
-  async register(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<boolean> {
+  async register(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales' | 'manager'; skills: string[] }): Promise<boolean> {
     const weak = passwordError(input.password, { email: input.email, name: input.fullName });
     if (weak) throw new Error(weak);
     if (!this.supabase) {

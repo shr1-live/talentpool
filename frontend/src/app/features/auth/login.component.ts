@@ -50,6 +50,11 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
                   <span class="role__text"><b>Sales</b><span>Requirements, shortlists</span></span>
                   <span class="role__tick"><tp-icon name="check" [size]="14" /></span>
                 </button>
+                <button type="button" role="radio" class="role" [attr.aria-checked]="role() === 'manager'" (click)="role.set('manager')">
+                  <span class="role__icon"><tp-icon name="users" [size]="18" /></span>
+                  <span class="role__text"><b>Manager</b><span>Team lead, approvals</span></span>
+                  <span class="role__tick"><tp-icon name="check" [size]="14" /></span>
+                </button>
               </div>
               <label class="field">Full name
                 <span class="input-icon"><tp-icon name="user" [size]="17" /><input class="input" name="name" [ngModel]="fullName" (ngModelChange)="fullName = $event; nameSig.set($event)" maxlength="100" autocomplete="name" placeholder="e.g. John Carter"></span>
@@ -205,7 +210,8 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; color: var(--faint); cursor: pointer; border-radius: 999px; }
     .pw-eye:hover { color: var(--ink); background: var(--surface-2); }
     .input-icon #pw { padding-right: 44px; }
-    .roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 480px) { .roles { grid-template-columns: 1fr; } }
     .role { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; text-align: left; border: 1.5px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
     .role:hover { border-color: var(--input-border); }
     .role[aria-checked='true'] { border-color: var(--primary); background: var(--tint); }
@@ -344,7 +350,7 @@ export class LoginComponent implements OnInit {
     return { level, label: ['', 'Not yet', 'Fair', 'Good', 'Strong'][level] };
   });
   remember = true;
-  readonly role = signal<'candidate' | 'sales'>('candidate');
+  readonly role = signal<'candidate' | 'sales' | 'manager'>('candidate');
   readonly error = signal<string | null>(null);
   readonly showPw = signal(false);
   readonly demo = signal<DemoAccount[]>([]);

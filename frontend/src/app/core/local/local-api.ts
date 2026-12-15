@@ -622,7 +622,7 @@ export async function localChangePassword(email: string, current: string, next: 
   save(db);
 }
 
-export async function localRegister(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales'; skills: string[] }): Promise<void> {
+export async function localRegister(input: { fullName: string; email: string; password: string; role: 'candidate' | 'sales' | 'manager'; skills: string[] }): Promise<void> {
   const email = input.email.trim().toLowerCase();
   const problem = nameError(input.fullName) ?? emailError(email) ?? passwordError(input.password, { email, name: input.fullName });
   if (problem) throw new Error(problem);
