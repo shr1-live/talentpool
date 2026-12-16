@@ -51,9 +51,10 @@ public static class TeamEndpoints
             }).OrderByDescending(m => m.Requirements).ThenBy(m => m.FullName).ToArray();
 
             var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active)
-                .Select(p => new { p.Id, p.FullName, p.Title, p.HoursBooked, p.CurrentProject, p.ProjectEndDate, p.ProjectRole, p.YearsExperience, p.Location, p.OpenToWork, p.AvailableSince, p.Email,
+                .Select(p => new { p.Id, p.FullName, p.Title, p.HoursBooked, p.CurrentProject, p.ProjectEndDate, p.ProjectRole, p.YearsExperience, p.Location, p.OpenToWork, p.AvailableSince, p.Email, p.ManagerId, p.ProjectId,
                     Skills = p.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.Skill!.Name).ToList() }).ToListAsync(ct);
             var approval = await ApprovalService.LatestAsync(db, candidates.Select(c => c.Id).ToList(), ct);
+            var managerNames = owners.ToDictionary(o => o.Id, o => o.FullName);
             var pendingApprovals = await db.ResourceRequests.CountAsync(x => x.Status == ApprovalStatus.Pending, ct);
             var allocs = (await db.Allocations.AsNoTracking().GroupBy(a => a.ProfileId).Select(x => new { Id = x.Key, N = x.Count() }).ToListAsync(ct)).ToDictionary(x => x.Id, x => x.N);
             var track = candidates.Select(c =>
@@ -68,7 +69,8 @@ public static class TeamEndpoints
                     mine.Count == 0 ? 0 : mine.Max(p => (int)p.Round), last?.StartsAt, last?.Outcome, tech.Count == 0 ? null : Math.Round(tech.Average(), 1),
                     comm.Count == 0 ? null : Math.Round(comm.Average(), 1), allocs.GetValueOrDefault(c.Id),
                     ahead.Count, ahead.FirstOrDefault()?.StartsAt, Math.Max(40 - c.HoursBooked, 0), c.CurrentProject, c.ProjectEndDate, approval.GetValueOrDefault(c.Id),
-                    c.HoursBooked, c.ProjectRole, c.YearsExperience, c.Location, c.OpenToWork, c.Skills.ToArray(), c.AvailableSince, c.Email);
+                    c.HoursBooked, c.ProjectRole, c.YearsExperience, c.Location, c.OpenToWork, c.Skills.ToArray(), c.AvailableSince, c.Email,
+                    c.ManagerId, c.ManagerId is { } mid ? managerNames.GetValueOrDefault(mid) : null, c.ProjectId);
             }).OrderByDescending(t => t.Interviews).ThenBy(t => t.FullName).ToArray();
 
             var past = inPeriod.Where(p => p.StartsAt <= now).ToList();

@@ -10,7 +10,7 @@ import { EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHead
 type Period = '30d' | '90d' | '12m';
 type Kind = 'pool' | 'pipeline' | 'interviews';
 
-/** Operational numbers that don't belong on the dashboard: reasons, bench time, no-shows, exports. */
+/** Operational numbers that don't belong on the dashboard: reasons, time without a project, no-shows, exports. */
 @Component({
   selector: 'tp-reports',
   standalone: true,
@@ -55,7 +55,7 @@ type Kind = 'pool' | 'pipeline' | 'interviews';
                 <li><span class="avatar avatar--sm" style="background: var(--tint)">{{ initials(p.name) }}</span>
                   <div class="grow"><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.freeHours }} h free</div></div>
                   <span class="chip num" [class.chip--warn]="p.days >= 30">{{ p.days }} days</span></li>
-              } @empty { <li class="small">Nobody on the bench.</li> }
+              } @empty { <li class="small">Everyone is on a project.</li> }
             </ul>
           </section>
           <section class="card">

@@ -39,7 +39,7 @@ export const toLocalInput = (d: Date) => {
 
 export const splitList = (text: string) => text.split(',').map(s => s.trim()).filter(Boolean);
 
-/** Short availability badge: "Free in 9 days" for a project ending soon, "Available 23 days" for someone on the bench. */
+/** Short availability badge: "Free in 9 days" for a project ending soon, "Available 23 days" for someone not on a project. */
 export function availabilityBadge(p: { freeHours: number; projectEndDate: string | null; availableSince: string | null }): { text: string; tone: 'good' | 'tint' | 'warn' } | null {
   const day = 86400_000;
   if (p.projectEndDate) {

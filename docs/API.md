@@ -118,3 +118,14 @@ Sales asks a team lead to confirm a person is free. Leads answer in one tap from
 Requirements: `POST /api/requirements`, `PUT /api/requirements/{id}`, `PUT …/status`, `POST …/close` and `POST …/reopen` are refused for managers (403). Sales posts requirements.
 
 `GET /api/team` now lists every active candidate with project, role, hours booked and free, skills, interviews attended and ahead, next interview and latest approval. `GET /api/profiles` adds `interviewsAppeared`, `upcomingInterviews` and `approval`.
+
+## Reporting lines and projects
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/directory/managers` | Anyone signed in | Managers and team leads to report to, with team size |
+| GET | `/api/directory/projects` | Anyone signed in | Active projects to pick from |
+| PUT | `/api/me/profile` | Anyone | Also takes `managerId`, `projectId` ("" clears) and `newProjectName` (creates the project and picks it) |
+| GET, POST | `/api/team/projects` | Manager, admin | All projects with owner, people and hours booked; add one |
+| PUT | `/api/team/projects/{id}` | Manager, admin | Rename, change client, owner or status (active, closed) |
+| PUT | `/api/team/candidates/{id}` | Manager, admin | Edit a candidate: manager, project, role, hours booked, end date, open to work. The candidate is notified |

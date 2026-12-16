@@ -10,6 +10,8 @@ export interface Profile {
   openToWork: boolean; notifyInApp: boolean; notifyEmail: boolean; resumeFileName: string | null; resumeUpdatedAt: string | null;
   avatarHue: string; skills: string[]; learning: string[]; updatedAt: string;
   projectEndDate: string | null; availableSince: string | null;
+  /** Who the person reports to, and the project they are on (ids from the directory lists). */
+  managerId?: string | null; projectId?: string | null;
 }
 
 export interface UpdateProfile {
@@ -17,6 +19,10 @@ export interface UpdateProfile {
   hoursBooked?: number; openToWork?: boolean; notifyInApp?: boolean; notifyEmail?: boolean; skills?: string[]; learning?: string[];
   /** 'yyyy-mm-dd' to set, '' to clear, omit to leave as is. */
   projectEndDate?: string;
+  /** Manager or project id; '' clears; omit to leave as is. */
+  managerId?: string; projectId?: string;
+  /** A project that isn't listed yet: created and chosen. */
+  newProjectName?: string;
 }
 
 export interface ResumeParseResult { fileName: string; skillsFound: string[]; skillsAdded: string[]; yearsDetected: number | null; profile: Profile; }
@@ -187,7 +193,8 @@ export interface ResumeAiReview { score: number; strengths: string[]; gaps: stri
 export interface TeamMember { id: string; fullName: string; role: Role; title: string | null; requirements: number; openRequirements: number; shortlisted: number; interviews: number; selected: number; joined: number; avgDaysToShortlist: number | null; lastActivity: string | null; }
 export interface CandidateTrack { id: string; fullName: string; title: string | null; interviews: number; appeared: number; noShows: number; selected: number; rejected: number; inProgress: number; rounds: number; lastInterview: string | null; lastOutcome: string | null; avgTech: number | null; avgComm: number | null; allocations: number;
   upcoming: number; nextInterview: string | null; freeHours: number; currentProject: string | null; projectEndDate: string | null; approval: ApprovalStatus | null;
-  hoursBooked: number; projectRole: string | null; yearsExperience: number; location: string | null; openToWork: boolean; skills: string[] | null; availableSince: string | null; email: string | null; }
+  hoursBooked: number; projectRole: string | null; yearsExperience: number; location: string | null; openToWork: boolean; skills: string[] | null; availableSince: string | null; email: string | null;
+  managerId: string | null; managerName: string | null; projectId: string | null; }
 export interface TeamTotals { members: number; openRequirements: number; interviewsInPeriod: number; selections: number; joined: number; noShows: number; selectionRate: number | null; }
 export interface Team { totals: TeamTotals; members: TeamMember[]; candidates: CandidateTrack[]; period: string; pendingApprovals: number; }
 
@@ -207,3 +214,10 @@ export interface CreateApproval { profileIds: string[]; requirementId: string | 
 export interface Approver { id: string; fullName: string; title: string | null; pending: number; }
 export interface ApprovalSummary { toDecide: number; waiting: number; }
 export interface ApprovalLink { request: Approval; approverName: string; /** The token this item came from, to answer it on its own. */ token: string; }
+
+// ---------------------------------------------------------------- reporting lines and projects
+export interface ManagerOption { id: string; fullName: string; title: string | null; teamSize: number; }
+export interface ProjectInfo { id: string; name: string; client: string | null; managerId: string | null; managerName: string | null; status: 'active' | 'closed'; members: number; hoursBooked: number; }
+export interface SaveProject { name: string; client?: string | null; managerId?: string | null; status?: 'active' | 'closed'; }
+/** A manager edits a candidate. For managerId, projectId and projectEndDate: '' clears, omit to leave as is. */
+export interface EditCandidate { managerId?: string; projectId?: string; projectRole?: string; hoursBooked?: number; projectEndDate?: string; title?: string; openToWork?: boolean; }

@@ -363,7 +363,7 @@ table{border-collapse:collapse;width:100%}
           </div>
         </section>
         <section style="{{S.card}}">
-          <div><h2 style="{{S.h2}}">Bench and bandwidth</h2><p style="{{S.help}}">Free hours per week across all {{orgProfiles}} registered profiles.</p></div>
+          <div><h2 style="{{S.h2}}">Availability and bandwidth</h2><p style="{{S.help}}">Free hours per week across all {{orgProfiles}} registered profiles.</p></div>
           <div aria-hidden="true" style="display: flex; height: 22px; border-radius: {{t.pillS}}; overflow: hidden; gap: 2px;">
             <sc-for list="{{bench}}" as="b" hint-placeholder-count="4"><div style="{{b.seg}}"></div></sc-for>
           </div>
@@ -634,7 +634,7 @@ const THEMES = {
 const PEOPLE = [
   { id: 'john', name: 'John Carter', role: '.NET Lead', exp: 8, initials: 'VS', hue: '#D4DBFF' },
   { id: 'james', name: 'James Wilson', role: 'Full-Stack Developer', exp: 4, skills: ['Angular', '.NET Core', 'SQL Server'], learning: ['Azure'], hours: 16, project: 'HR portal revamp', initials: 'KS', hue: '#E3FFF0' },
-  { id: 'olivia', name: 'Olivia Brown', role: 'Angular Developer', exp: 5, skills: ['Angular', 'TypeScript', 'RxJS', 'NgRx', 'SQL Server'], learning: ['.NET Core'], hours: 0, project: 'bench', initials: 'SK', hue: '#FFEDA9' },
+  { id: 'olivia', name: 'Olivia Brown', role: 'Angular Developer', exp: 5, skills: ['Angular', 'TypeScript', 'RxJS', 'NgRx', 'SQL Server'], learning: ['.NET Core'], hours: 0, project: 'Internal tools', initials: 'SK', hue: '#FFEDA9' },
   { id: 'michael', name: 'Michael Turner', role: 'Senior .NET Engineer', exp: 10, skills: ['.NET Core', 'C#', 'SQL Server', 'Azure', 'Azure DevOps'], learning: ['Angular'], hours: 32, project: 'Fintech API platform', initials: 'RV', hue: '#D4DBFF' },
   { id: 'sophie', name: 'Sophie Taylor', role: 'Front-End Engineer', exp: 6, skills: ['React', 'TypeScript', 'Node.js', 'AWS'], learning: ['Angular'], hours: 10, project: 'Martech dashboard', initials: 'PN', hue: '#E3FFF0' },
   { id: 'daniel', name: 'Daniel Harris', role: 'Data Engineer', exp: 7, skills: ['Python', 'Spark', 'SQL', 'Airflow'], learning: ['LLM agents'], hours: 20, project: 'Warehouse migration', initials: 'AM', hue: '#FFEDA9' },
@@ -955,7 +955,7 @@ class Component extends DCLogic {
     const sw2 = (label, c) => ({ label, swatch: `display:inline-block;width:10px;height:10px;border-radius:${isFF ? '0' : '3px'};background:${c}`, text: `font:500 13px/1 ${t.ui};color:${t.muted}` });
     const fn = [['Matched automatically', Math.round(312 * P.f)], ['Notified', Math.round(96 * P.f)], ['Interested', Math.round(71 * P.f)], ['Shortlisted', Math.round(64 * P.f)], ['Appeared for interview', k.app], ['Selected', k.sel]];
     const funnel = fn.map((x, i) => Object.assign({ label: x[0], value: x[1].toLocaleString('en-IN'), labelStyle: `font:500 14px/1.3 ${t.ui};color:${t.ink}`, valStyle: `font:700 14px/1 ${t.ui};color:${t.ink};text-align:right;font-variant-numeric:tabular-nums` }, bar(x[1] / fn[0][1], i === fn.length - 1 ? t.c3 : t.c1)));
-    const benchData = [['Fully booked', 41, t.c1], ['1–15 h free', 29, t.c2], ['16–31 h free', 24, t.c4], ['32 h+ free (bench)', 34, t.c3]];
+    const benchData = [['Fully booked', 41, t.c1], ['1–15 h free', 29, t.c2], ['16–31 h free', 24, t.c4], ['32 h+ free', 34, t.c3]];
     const bench = benchData.map((b) => ({ label: b[0], value: `${b[1]} people`, hair: t.hair,
       seg: `flex:${b[1]} 1 0;background:${b[2]}`, swatch: `display:inline-block;width:12px;height:12px;border-radius:${isFF ? '0' : '3px'};background:${b[2]}`,
       text: `font:500 14px/1.3 ${t.ui};color:${t.ink}`, valStyle: `font:700 14px/1 ${t.ui};color:${t.ink}` }));

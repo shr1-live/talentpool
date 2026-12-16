@@ -179,6 +179,7 @@ app.MapSales();
 app.MapAdmin();
 app.MapTeam();
 app.MapApprovals();
+app.MapProjects();
 app.MapResumes();
 app.MapResumeAi();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();

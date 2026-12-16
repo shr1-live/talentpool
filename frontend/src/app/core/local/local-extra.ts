@@ -281,6 +281,7 @@ export function team(db: Db, periodIn: string): Team {
       currentProject: c.currentProject, projectEndDate: c.projectEndDate, approval: latestApproval(db, c.id),
       hoursBooked: c.hoursBooked, projectRole: c.projectRole, yearsExperience: c.yearsExperience, location: c.location, openToWork: c.openToWork,
       skills: c.has.map(id => db.skills.find(s => s.id === id)?.name ?? '').filter(Boolean), availableSince: c.availableSince, email: c.email,
+      managerId: c.managerId ?? null, managerName: db.profiles.find(m => m.id === c.managerId)?.fullName ?? null, projectId: c.projectId ?? null,
     };
   }).sort((a, b) => b.interviews - a.interviews || a.fullName.localeCompare(b.fullName));
 

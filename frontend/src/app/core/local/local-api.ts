@@ -14,6 +14,7 @@ import { buildCsv, buildIcs, overlaps } from './formats';
 import { NO_MATCH, adminRoutes, team, isFail, portfolio, report, sinceFor } from './local-extra';
 import { addScalePeople, removeScalePeople, scaleCount } from './local-scale';
 import { findResume, resumeMeRoutes, resumeSalesRoutes, resumeTarget } from './local-resume';
+import { applyLinks, projectRoutes } from './local-projects';
 import { appearedOf, approvalLinkRoutes, approvalRoutes, latestApproval, upcomingOf } from './local-approvals';
 import { coverage, normaliseResume } from '../../features/candidate/resume-tools';
 import { CandidateInput, MATCHING, MatchResult, RequirementInput, SkillCatalog, extractYears, normalise, rank, score, selectForAutoNotify } from './engine';
@@ -142,7 +143,7 @@ function profileDto(db: Db, p: DbProfile): Profile {
     currentProject: p.currentProject, projectRole: p.projectRole, hoursBooked: p.hoursBooked, freeHours: freeHours(p), openToWork: p.openToWork,
     notifyInApp: p.notifyInApp, notifyEmail: p.notifyEmail, resumeFileName: p.resumeFileName, resumeUpdatedAt: p.resumeUpdatedAt,
     avatarHue: p.avatarHue, skills: names(db, p.has), learning: names(db, p.learning), updatedAt: p.updatedAt,
-    projectEndDate: p.projectEndDate, availableSince: p.availableSince,
+    projectEndDate: p.projectEndDate, availableSince: p.availableSince, managerId: p.managerId ?? null, projectId: p.projectId ?? null,
   };
 }
 const noShowsOf = (db: Db, profileId: string) =>
@@ -716,6 +717,8 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
       if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw invalid('projectEndDate', 'Use a valid date.');
       self.projectEndDate = end || null;
     }
+    const linkError = applyLinks(db, self, b['managerId'], b['projectId'], b['newProjectName'], self.id);
+    if (linkError) throw invalid('projectId', linkError);
     if (Array.isArray(b['skills'])) self.has = resolveOrCreate(db, b['skills'] as string[]);
     if (Array.isArray(b['learning'])) self.learning = resolveOrCreate(db, b['learning'] as string[]);
     if (Array.isArray(b['skills']) || Array.isArray(b['learning'])) self.learning = self.learning.filter(id => !self.has.includes(id));
@@ -1109,6 +1112,9 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if (self.role === 'manager' && ((path === '/api/requirements' && m === 'POST')
     || (/^\/api\/requirements\/[^/]+(\/(status|close|reopen))?$/.test(path) && (m === 'PUT' || m === 'POST'))))
     throw new HttpFail(403, { error: 'Requirements are posted by Sales. Ask a Sales colleague to post or change it.' });
+
+  const projects = projectRoutes(db, req, path, self, { save, emit, send, profileDto });
+  if (projects !== NO_MATCH) return projects;
 
   const approvals = approvalRoutes(db, req, path, self, { save, emit, send, log });
   if (approvals !== NO_MATCH) return approvals;
