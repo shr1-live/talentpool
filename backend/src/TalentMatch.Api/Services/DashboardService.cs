@@ -136,7 +136,7 @@ public sealed class DashboardService(AppDbContext db)
             new BenchBucketDto("Fully booked", candidates.Count(c => c.HoursBooked >= 40)),
             new BenchBucketDto("1–15 h free", candidates.Count(c => 40 - c.HoursBooked is >= 1 and <= 15)),
             new BenchBucketDto("16–31 h free", candidates.Count(c => 40 - c.HoursBooked is >= 16 and <= 31)),
-            new BenchBucketDto("32 h+ free (bench)", candidates.Count(c => 40 - c.HoursBooked >= 32)),
+            new BenchBucketDto("32 h+ free", candidates.Count(c => 40 - c.HoursBooked >= 32)),
         };
 
         return new DashboardDto(period, kpis, trend.ToArray(), funnel, techRows, clients, bench);

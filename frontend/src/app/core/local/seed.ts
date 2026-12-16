@@ -21,6 +21,9 @@ export interface DbProfile {
   availableSince: string | null;
   active: boolean;
   lastNudgedAt: string | null;
+  /** Who the person reports to, and the project they are on now. */
+  managerId?: string | null;
+  projectId?: string | null;
 }
 export interface DbClient { id: string; name: string; location: string | null; }
 export interface DbRequirement {
@@ -59,6 +62,8 @@ export interface DbApproval {
 }
 /** One-tap link for one approver (resource_request_links). */
 export interface DbApprovalLink { token: string; requestId: string; approverId: string; expiresAt: string; }
+/** A real project (projects table). */
+export interface DbProject { id: string; name: string; client: string | null; managerId: string | null; status: 'active' | 'closed'; createdAt: string; }
 export interface DbResume { profileId: string; requirementId: string | null; data: ResumeData; createdAt: string; updatedAt: string; /** Sales person who last saved it; null when the candidate did. */ updatedBy?: string | null; }
 export interface Db {
   version: number;
@@ -78,9 +83,11 @@ export interface Db {
   /** Resource approvals and their one-tap links. */
   approvals: DbApproval[];
   approvalLinks: DbApprovalLink[];
+  /** Projects people are on; profiles point at them with projectId. */
+  projects: DbProject[];
 }
 
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 
 /** Brings data saved by an older version up to date, keeping everything people added. */
 export function migrateDb(db: Db): Db {
@@ -110,6 +117,7 @@ export function migrateDb(db: Db): Db {
   db.resumes ??= [];
   db.approvals ??= [];
   db.approvalLinks ??= [];
+  db.projects ??= projectsFrom(db.profiles, null);
   db.version = DB_VERSION;
   return db;
 }
@@ -334,11 +342,31 @@ export function createSeed(now = new Date()): Db {
       decidedBy: maya.id, decidedVia: 'teams', decidedAt: at(-3, -2), createdAt: at(-4) }),
   ];
 
+  // Projects and reporting lines: every candidate reports to Maya, who owns their projects.
+  for (const p of profiles) if (p.role === 'candidate') p.managerId = maya.id;
+  const projects = projectsFrom(profiles, maya.id);
+  projects.push({ id: newId(), name: 'Internal tools', client: null, managerId: maya.id, status: 'active', createdAt: at(-30) });
+
   return {
+    projects,
     version: DB_VERSION, skills, profiles, clients,
     requirements: [spark, node, angular, qa, dotnet, react, dataAi], shortlists,
     interests: [{ requirementId: dotnet.id, profileId: john.id, createdAt: at(-8) }, { requirementId: react.id, profileId: sophie.id, createdAt: at(-4) }],
     interviews, notifications, allocations, availabilityAlerts: [], resumes, activity, approvals,
     approvalLinks: [{ token: (newId() + newId()).replace(/-/g, ''), requestId: approvals[0].id, approverId: maya.id, expiresAt: at(14) }],
   };
+}
+
+/** Turns the free-text current projects into real projects and links people to them. */
+export function projectsFrom(profiles: DbProfile[], managerId: string | null): DbProject[] {
+  const out: DbProject[] = [];
+  for (const p of profiles) {
+    p.managerId ??= null;
+    const name = p.currentProject?.trim();
+    if (!name) { p.projectId ??= null; continue; }
+    let pr = out.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!pr) out.push(pr = { id: newId(), name, client: null, managerId, status: 'active', createdAt: new Date().toISOString() });
+    p.projectId = pr.id;
+  }
+  return out;
 }

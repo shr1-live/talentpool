@@ -12,7 +12,7 @@ public static class Mapper
         p.AvatarHue,
         p.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.Skill?.Name ?? "").Where(n => n.Length > 0).OrderBy(n => n).ToArray(),
         p.Skills.Where(s => s.Kind == SkillKinds.Learning).Select(s => s.Skill?.Name ?? "").Where(n => n.Length > 0).OrderBy(n => n).ToArray(),
-        p.UpdatedAt, p.ProjectEndDate, p.AvailableSince);
+        p.UpdatedAt, p.ProjectEndDate, p.AvailableSince, p.ManagerId, p.ProjectId);
 
     /// <summary>Interview must be loaded with Requirement.Client and Participants.Profile.</summary>
     public static InterviewDto ToDto(this Interview i) => new(

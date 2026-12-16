@@ -10,13 +10,16 @@ public sealed record ProfileDto(
     string? CurrentProject, string? ProjectRole, int HoursBooked, int FreeHours, bool OpenToWork,
     bool NotifyInApp, bool NotifyEmail, string? ResumeFileName, DateTimeOffset? ResumeUpdatedAt,
     string AvatarHue, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt,
-    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince);
+    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, Guid? ManagerId = null, Guid? ProjectId = null);
 
 public sealed record UpdateProfileRequest(
     string? FullName, string? Title, decimal? YearsExperience, string? Location, string? CurrentProject,
     string? ProjectRole, int? HoursBooked, bool? OpenToWork, bool? NotifyInApp, bool? NotifyEmail,
     string[]? Skills, string[]? Learning,
-    string? ProjectEndDate = null); // "yyyy-MM-dd" to set, "" to clear, null to leave as is
+    string? ProjectEndDate = null, // "yyyy-MM-dd" to set, "" to clear, null to leave as is
+    string? ManagerId = null,      // a manager's id to set, "" to clear, null to leave as is
+    string? ProjectId = null,      // a project's id to set, "" for no project, null to leave as is
+    string? NewProjectName = null); // a project that isn't listed yet: created and chosen
 
 public sealed record ResumeParseResult(string FileName, string[] SkillsFound, string[] SkillsAdded, decimal? YearsDetected, ProfileDto Profile);
 
@@ -158,7 +161,8 @@ public sealed record CandidateTrackDto(Guid Id, string FullName, string? Title, 
     int Rounds, DateTimeOffset? LastInterview, string? LastOutcome, double? AvgTech, double? AvgComm, int Allocations,
     int Upcoming = 0, DateTimeOffset? NextInterview = null, int FreeHours = 0, string? CurrentProject = null, DateOnly? ProjectEndDate = null,
     string? Approval = null, int HoursBooked = 0, string? ProjectRole = null, decimal YearsExperience = 0, string? Location = null,
-    bool OpenToWork = true, string[]? Skills = null, DateTimeOffset? AvailableSince = null, string? Email = null);
+    bool OpenToWork = true, string[]? Skills = null, DateTimeOffset? AvailableSince = null, string? Email = null,
+    Guid? ManagerId = null, string? ManagerName = null, Guid? ProjectId = null);
 public sealed record TeamTotalsDto(int Members, int OpenRequirements, int InterviewsInPeriod, int Selections, int Joined, int NoShows, double? SelectionRate);
 public sealed record TeamDto(TeamTotalsDto Totals, TeamMemberDto[] Members, CandidateTrackDto[] Candidates, string Period, int PendingApprovals = 0);
 
@@ -178,3 +182,11 @@ public sealed record ApproverDto(Guid Id, string FullName, string? Title, int Pe
 public sealed record ApprovalSummaryDto(int ToDecide, int Waiting);
 /// <summary>The one-tap page (no sign-in): the request and who the link belongs to.</summary>
 public sealed record ApprovalLinkDto(ApprovalDto Request, string ApproverName, string Token);
+
+// ---------------------------------------------------------------- reporting lines and projects
+public sealed record ManagerOptionDto(Guid Id, string FullName, string? Title, int TeamSize);
+public sealed record ProjectDto(Guid Id, string Name, string? Client, Guid? ManagerId, string? ManagerName, string Status, int Members, int HoursBooked);
+public sealed record SaveProjectRequest(string Name, string? Client = null, Guid? ManagerId = null, string? Status = null);
+/// <summary>A manager edits a candidate. For ManagerId, ProjectId and ProjectEndDate: "" clears, null leaves as is.</summary>
+public sealed record EditCandidateRequest(string? ManagerId = null, string? ProjectId = null, string? ProjectRole = null, int? HoursBooked = null,
+    string? ProjectEndDate = null, string? Title = null, bool? OpenToWork = null);

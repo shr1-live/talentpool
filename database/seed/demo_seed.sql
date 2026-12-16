@@ -10,6 +10,7 @@ begin;
 set local search_path = talentpool, public;
 
 delete from resource_requests;
+delete from projects;
 delete from resumes where profile_id in (select id from profiles where user_id is null);
 delete from activity_log;
 delete from availability_alerts;
@@ -208,6 +209,16 @@ update profiles set is_demo = true where user_id is null;
 update requirements set is_demo = true where created_by in (select id from profiles where is_demo);
 update clients set is_demo = true where id in (select client_id from requirements where is_demo and client_id is not null)
   and id not in (select client_id from requirements where not is_demo and client_id is not null);
+
+-- projects and reporting lines: every demo candidate reports to Maya; their current projects are real projects she owns
+insert into projects (name, client_name, manager_id, is_demo)
+select distinct trim(current_project), null::text, demo_id('maya.fernandes@demo.55'), true
+from profiles where role = 'candidate' and coalesce(trim(current_project), '') <> ''
+on conflict do nothing;
+insert into projects (name, client_name, manager_id, is_demo) values ('Internal tools', null, demo_id('maya.fernandes@demo.55'), true) on conflict do nothing;
+update profiles p set project_id = pr.id from projects pr
+where p.role = 'candidate' and pr.is_demo and lower(trim(p.current_project)) = lower(pr.name);
+update profiles set manager_id = demo_id('maya.fernandes@demo.55') where role = 'candidate' and user_id is null;
 
 drop function demo_add_skills(text, text[], text[]);
 drop function demo_id(text);

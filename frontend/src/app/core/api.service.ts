@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  Activity, AdminClient, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
+  Activity, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
   Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
@@ -146,6 +146,14 @@ export class ApiService {
   answerLink(tokens: string, decision: 'approved' | 'declined', note?: string | null, via?: string | null): Observable<ApprovalLink[]> {
     return this.http.post<ApprovalLink[]>(this.url(`/api/approval-links/${tokens}`), { decision, note: note || null, via: via || null });
   }
+
+  // ---------------------------------------------------------------- reporting lines and projects
+  managers(): Observable<ManagerOption[]> { return this.http.get<ManagerOption[]>(this.url('/api/directory/managers')); }
+  activeProjects(): Observable<ProjectInfo[]> { return this.http.get<ProjectInfo[]>(this.url('/api/directory/projects')); }
+  teamProjects(): Observable<ProjectInfo[]> { return this.http.get<ProjectInfo[]>(this.url('/api/team/projects')); }
+  createProject(body: SaveProject): Observable<ProjectInfo> { return this.http.post<ProjectInfo>(this.url('/api/team/projects'), body); }
+  updateProject(id: string, body: SaveProject): Observable<ProjectInfo> { return this.http.put<ProjectInfo>(this.url(`/api/team/projects/${id}`), body); }
+  editCandidate(id: string, body: EditCandidate): Observable<Profile> { return this.http.put<Profile>(this.url(`/api/team/candidates/${id}`), body); }
 
   // ---------------------------------------------------------------- admin
   adminUsers(q = ''): Observable<AdminUser[]> { return this.http.get<AdminUser[]>(this.url('/api/admin/users'), { params: { q } }); }

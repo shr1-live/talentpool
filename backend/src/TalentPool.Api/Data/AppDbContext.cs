@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
             {
                 if (e.Entity is Requirement r) r.IsDemo = true;
                 else if (e.Entity is Client c) c.IsDemo = true;
+                else if (e.Entity is Project pr) pr.IsDemo = true;
             }
         return base.SaveChangesAsync(ct);
     }
@@ -39,6 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
     public DbSet<Resume> Resumes => Set<Resume>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<ResourceRequest> ResourceRequests => Set<ResourceRequest>();
+    public DbSet<Project> Projects => Set<Project>();
     public DbSet<ResourceRequestLink> ResourceRequestLinks => Set<ResourceRequestLink>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -207,6 +209,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
             e.HasOne(x => x.Requirement).WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Requester).WithMany().HasForeignKey(x => x.RequestedBy).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        });
+
+        b.Entity<Project>(e =>
+        {
+            e.ToTable("projects");
+            e.HasQueryFilter(x => DemoScope == null || x.IsDemo == DemoScope);
+            e.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()");
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+            e.Property(x => x.UpdatedAt).HasDefaultValueSql("now()");
         });
 
         b.Entity<ResourceRequestLink>(e =>

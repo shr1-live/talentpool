@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ago, availability, initials } from '../../core/format';
-import { ResumeLink } from '../../core/models';
+import { ResumeLink, ManagerOption, ProjectInfo } from '../../core/models';
 import { UiService } from '../../core/ui.service';
 import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
 import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchComponent, busyFlag } from '../../shared/ui';
@@ -45,9 +45,24 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
           </section>
 
           <section class="card">
-            <h2 class="h2">Current project</h2>
+            <h2 class="h2">Manager and project</h2>
             <div class="grid" style="--min: 220px; gap: 14px">
-              <label class="field">Project<input class="input" [(ngModel)]="form.currentProject" (ngModelChange)="touch()" name="project" placeholder="e.g. Retail POS modernisation"></label>
+              <label class="field">Your manager or team lead
+                <select class="select" [(ngModel)]="managerId" (ngModelChange)="touch()" name="manager">
+                  <option value="">Not set</option>
+                  @for (m of managers(); track m.id) {<option [value]="m.id">{{ m.fullName }}{{ m.title ? ' · ' + m.title : '' }}</option>}
+                </select>
+              </label>
+              <label class="field">Project you're on
+                <select class="select" [(ngModel)]="projectId" (ngModelChange)="pickProject($event)" name="project">
+                  <option value="">Not on a project</option>
+                  @for (pr of projects(); track pr.id) {<option [value]="pr.id">{{ pr.name }}{{ pr.client ? ' · ' + pr.client : '' }}{{ pr.managerName ? ' (' + pr.managerName + ')' : '' }}</option>}
+                  <option value="new">Not listed: add a project</option>
+                </select>
+              </label>
+              @if (projectId === 'new') {
+                <label class="field">New project name<input class="input" [(ngModel)]="newProject" (ngModelChange)="touch()" name="newProject" maxlength="120" placeholder="e.g. Retail POS modernisation"></label>
+              }
               <label class="field">Your role<input class="input" [(ngModel)]="form.projectRole" (ngModelChange)="touch()" name="projectRole" placeholder="e.g. Tech lead, API layer"></label>
               <label class="field">Project ends <span class="field__hint">(optional, so Sales knows when you're free)</span><input class="input" type="date" [(ngModel)]="form.projectEndDate" (ngModelChange)="touch()" name="projectEnd"></label>
             </div>
@@ -141,10 +156,24 @@ export class CandidateProfileComponent implements OnInit {
   form = { fullName: '', title: '', yearsExperience: 0, location: '', currentProject: '', projectRole: '', hoursBooked: 0, openToWork: true, notifyInApp: true, notifyEmail: true, projectEndDate: '' };
   skills: string[] = [];
   learning: string[] = [];
+  readonly managers = signal<ManagerOption[]>([]);
+  readonly projects = signal<ProjectInfo[]>([]);
+  managerId = '';
+  projectId = '';
+  newProject = '';
+
+  pickProject(id: string) {
+    this.touch();
+    // A project owned by a manager fills in the manager when none is chosen yet.
+    const owner = this.projects().find(p => p.id === id)?.managerId;
+    if (!this.managerId && owner) this.managerId = owner;
+  }
   readonly resumeLink = signal<ResumeLink | null>(null);
 
   ngOnInit() {
     this.api.skills().subscribe({ next: s => this.catalog.set(s.map(x => x.name)), error: () => {} });
+    this.api.managers().subscribe({ next: m => this.managers.set(m), error: () => {} });
+    this.api.activeProjects().subscribe({ next: p => this.projects.set(p), error: () => {} });
     this.reset();
     this.auth.loadProfile().then(() => this.reset()).catch(() => {});
   }
@@ -161,13 +190,20 @@ export class CandidateProfileComponent implements OnInit {
     };
     this.skills = [...p.skills];
     this.learning = [...p.learning];
+    this.managerId = p.managerId ?? '';
+    this.projectId = p.projectId ?? '';
+    this.newProject = '';
     this.dirty.set(false);
   }
 
   async save() {
     await this.flag.run(async () => {
       try {
-        const p = await firstValueFrom(this.api.updateProfile({ ...this.form, yearsExperience: Number(this.form.yearsExperience), hoursBooked: Number(this.form.hoursBooked), skills: this.skills, learning: this.learning }));
+        if (this.projectId === 'new' && !this.newProject.trim()) { this.ui.fail('Type the new project name, or pick one from the list.'); return; }
+        const { currentProject: _free, ...rest } = this.form;
+        const project = this.projectId === 'new' ? { newProjectName: this.newProject.trim() } : { projectId: this.projectId };
+        const p = await firstValueFrom(this.api.updateProfile({ ...rest, yearsExperience: Number(this.form.yearsExperience), hoursBooked: Number(this.form.hoursBooked), skills: this.skills, learning: this.learning, managerId: this.managerId, ...project }));
+        if (this.projectId === 'new') this.api.activeProjects().subscribe({ next: list => this.projects.set(list) });
         this.auth.profile.set(p);
         this.reset();
         this.ui.say('Saved. Sales sees your changes now.');

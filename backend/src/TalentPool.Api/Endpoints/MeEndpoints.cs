@@ -52,6 +52,11 @@ public static class MeEndpoints
             if (req.NotifyInApp is { } ia) me.NotifyInApp = ia;
             if (req.NotifyEmail is { } em) me.NotifyEmail = em;
             if (req.ProjectEndDate is not null) me.ProjectEndDate = endDate;
+            if (req.ManagerId is not null || req.ProjectId is not null || !string.IsNullOrWhiteSpace(req.NewProjectName))
+            {
+                var linkError = await ProjectEndpoints.ApplyAsync(db, me, req.ManagerId, req.ProjectId, req.NewProjectName, me.Id, ct);
+                if (linkError is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["projectId"] = new[] { linkError } });
+            }
 
             if (req.Skills is not null || req.Learning is not null)
             {

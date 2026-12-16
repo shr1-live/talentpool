@@ -167,6 +167,10 @@ public class Profile
     public DateTimeOffset? AvailableSince { get; set; }
     public bool Active { get; set; } = true;
     public DateTimeOffset? LastNudgedAt { get; set; }
+    /// <summary>The manager or team lead this person reports to.</summary>
+    public Guid? ManagerId { get; set; }
+    /// <summary>The project the person is on now; CurrentProject keeps its name.</summary>
+    public Guid? ProjectId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -419,4 +423,18 @@ public class ResourceRequestLink
     public Guid ApproverId { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A real project (projects): a name, an optional client and the manager who owns it.</summary>
+public class Project
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? ClientName { get; set; }
+    public Guid? ManagerId { get; set; }
+    public string Status { get; set; } = "active";
+    public bool IsDemo { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }

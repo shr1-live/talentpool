@@ -10,9 +10,12 @@ import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
 import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
 import { EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
 import { ApprovalCardComponent, Decision } from '../approvals/approval-card.component';
+import { AuthService } from '../../core/auth.service';
+import { EditCandidateComponent } from './edit-candidate.component';
+import { ProjectsCardComponent } from './projects-card.component';
 
 type Period = '30d' | '90d' | '12m';
-type Filter = 'all' | 'interviewing' | 'upcoming' | 'free' | 'bench' | 'project' | 'waiting';
+type Filter = 'mine' | 'all' | 'interviewing' | 'upcoming' | 'free' | 'noproject' | 'project' | 'waiting';
 type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 
 /**
@@ -22,7 +25,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 @Component({
   selector: 'tp-team',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent],
+  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -93,6 +96,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
                       <td>
                         <div class="strong">{{ c.fullName }}</div>
                         <div class="tiny">{{ c.title ?? 'Candidate' }} · {{ c.yearsExperience }} yrs@if (c.location) { · {{ c.location }}}</div>
+                        <div class="tiny">Reports to <b>{{ c.managerId === myId() ? 'you' : c.managerName ?? 'nobody yet' }}</b></div>
                         @if (c.skills?.length) {<div class="sk">@for (k of c.skills!.slice(0, 4); track k) {<span class="tag">{{ k }}</span>}@if (c.skills!.length > 4) {<span class="tiny">+{{ c.skills!.length - 4 }}</span>}</div>}
                         <div class="sk">
                           @if (!c.openToWork) {<span class="chip chip--sm">Not open to work</span>}
@@ -106,7 +110,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
                           <div class="strong">{{ c.currentProject }}</div>
                           <div class="tiny">{{ c.projectRole ?? '' }}@if (c.projectRole && c.projectEndDate) { · }@if (c.projectEndDate) {until {{ c.projectEndDate | date: 'd MMM y' }}}</div>
                           @if (c.allocations) {<div class="tiny">{{ c.allocations }} allocation{{ c.allocations > 1 ? 's' : '' }}</div>}
-                        } @else {<span class="small" style="color: var(--good)">On the bench</span>}
+                        } @else {<span class="small" style="color: var(--good)">Not on a project</span>}
                       </td>
                       <td>
                         <div class="bw" role="img" [attr.aria-label]="c.hoursBooked + ' of 40 hours booked'"><span [style.width.%]="c.hoursBooked / 40 * 100"></span></div>
@@ -127,7 +131,8 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
                       </td>
                       <td><div class="acts">
                         <button type="button" class="btn btn--secondary btn--sm" (click)="sched.set({ profileId: c.id, name: c.fullName })" [attr.aria-label]="'Schedule an interview for ' + c.fullName"><tp-icon name="calendar" [size]="14" />Schedule</button>
-                        <a class="btn btn--ghost btn--sm" [routerLink]="['/print/portfolio', c.id]" [attr.aria-label]="'Full profile of ' + c.fullName">Profile</a>
+                        <button type="button" class="btn btn--ghost btn--sm" (click)="editing.set(c)" [attr.aria-label]="'Edit ' + c.fullName">Edit</button>
+                        <a class="btn btn--plain btn--sm" [routerLink]="['/print/portfolio', c.id]" [attr.aria-label]="'Full profile of ' + c.fullName">Profile</a>
                       </div></td>
                     </tr>
                   }
@@ -136,6 +141,8 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
             </div>
           } @else { <tp-empty icon="calendar" title="Nobody matches" text="Try another filter or search." /> }
         </section>
+
+        <tp-projects-card (changed)="load()" />
 
         <section class="card">
           <div class="card__head"><h2 class="h2">Sales team</h2><span class="tiny">{{ periodLabel() }}</span></div>
@@ -164,6 +171,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     </div>
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
     <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
+    <tp-edit-candidate [person]="editing()" (closed)="editing.set(null)" (saved)="load()" />
   `,
   styles: [`
     .decide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
@@ -188,8 +196,8 @@ export class TeamComponent implements OnInit {
   private ui = inject(UiService);
   readonly periods: { key: Period; label: string }[] = [{ key: '30d', label: '30 days' }, { key: '90d', label: 'Quarter' }, { key: '12m', label: 'Year' }];
   readonly filters: { key: Filter; label: string }[] = [
-    { key: 'all', label: 'All' }, { key: 'upcoming', label: 'Interview coming up' }, { key: 'interviewing', label: 'In progress' },
-    { key: 'free', label: 'Free 20 h+' }, { key: 'bench', label: 'On the bench' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },
+    { key: 'mine', label: 'My team' }, { key: 'all', label: 'All' }, { key: 'upcoming', label: 'Interview coming up' }, { key: 'interviewing', label: 'In progress' },
+    { key: 'free', label: 'Free 20 h+' }, { key: 'noproject', label: 'Not on a project' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },
   ];
   readonly period = signal<Period>('90d');
   readonly data = signal<Team | null>(null);
@@ -200,6 +208,9 @@ export class TeamComponent implements OnInit {
   readonly sort = signal<Sort>('interviews');
   readonly sched = signal<SchedulePerson | null>(null);
   readonly ask = signal<AskPerson[]>([]);
+  readonly editing = signal<CandidateTrack | null>(null);
+  private auth = inject(AuthService);
+  readonly myId = computed(() => this.auth.profile()?.id ?? null);
   readonly periodLabel = computed(() => ({ '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months' })[this.period()]);
   readonly upcomingTotal = computed(() => (this.data()?.candidates ?? []).reduce((n, c) => n + c.upcoming, 0));
 
@@ -230,7 +241,8 @@ export class TeamComponent implements OnInit {
       case 'interviewing': return c.inProgress > 0 || c.upcoming > 0;
       case 'free': return c.freeHours >= 20;
       case 'waiting': return c.approval === 'pending';
-      case 'bench': return !c.currentProject;
+      case 'noproject': return !c.currentProject;
+      case 'mine': return c.managerId === this.myId();
       case 'project': return !!c.currentProject;
       default: return true;
     }

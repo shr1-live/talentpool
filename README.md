@@ -58,7 +58,7 @@ All demo accounts use the password **`Test@1234`** in browser-data mode (the sig
 | `john.carter@demo.55` | Candidate | Selected for the .NET + Angular role, waiting to be allocated |
 | `james.wilson@demo.55` | Candidate | Through to round 2 of the same role, interview in 2 days |
 | `sophie.taylor@demo.55` | Candidate | Interested in the React role; Emma built her resume; interview tomorrow |
-| `chloe.adams@demo.55` | Candidate | On the bench 41 days; asked to reschedule the React interview |
+| `chloe.adams@demo.55` | Candidate | Not on a project for 41 days; asked to reschedule the React interview |
 | `daniel.harris@demo.55` | Candidate | On a project ending in 12 days; just notified about the AI data role |
 
 The full story is in [docs/DEMO-DATA.md](docs/DEMO-DATA.md). To see the app at company size (300 people, 120 available), run `database/seed/scale_seed.sql`, or in browser mode sign in as Sales and use **Account → Data and exports → Add 300**.

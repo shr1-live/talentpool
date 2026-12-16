@@ -64,3 +64,7 @@ requirements 1─* activity_log
 `resource_request_links`: one secret token per lead per request for the one-tap page. Expires after 14 days and stops working once the request is answered.
 
 `notifications.type` adds `approval`.
+
+## projects, profiles.manager_id, profiles.project_id (0014)
+
+`projects`: `name` (unique, case-insensitive), `client_name`, `manager_id` (owner), `status` (active, closed). `profiles.manager_id` is who a person reports to; `profiles.project_id` is the project they are on, and `current_project` keeps its name. The migration turns existing free-text projects into rows and links people to them.
