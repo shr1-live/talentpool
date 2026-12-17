@@ -1,21 +1,22 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { AddResourceComponent } from './add-resource.component';
 import { ago, availabilityBadge, initials, today } from '../../core/format';
-import { PoolEntry } from '../../core/models';
+import { Match, PoolEntry } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
-import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, SwitchComponent, saveBlob } from '../../shared/ui';
+import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, SwitchComponent, saveBlob } from '../../shared/ui';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
 import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
+import { SalesState } from './sales-state.service';
 
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent],
+  imports: [FormsModule, RouterLink, RingComponent, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -38,6 +39,12 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
             <tp-icon name="search" [size]="17" />
             <input class="input" type="search" [(ngModel)]="q" (ngModelChange)="debounced()" placeholder="Search people or skills" aria-label="Search people or skills">
           </span>
+          @if (state.requirements().length) {
+            <label class="rq"><span class="tiny">Match score for</span>
+              <select class="select" name="matchReq" [ngModel]="state.selected()?.id" (ngModelChange)="state.selectedId.set($event)" aria-label="Show match score for requirement">
+                @for (r of state.requirements(); track r.id) {<option [value]="r.id">{{ r.title }}{{ r.client ? ' — ' + r.client : '' }}</option>}
+              </select></label>
+          }
           <div><tp-switch label="Only 20 h+ free" [(checked)]="freeOnly" (changed)="load()" [compact]="true" /></div>
           <div><tp-switch label="Free within 30 days" [(checked)]="soon" (changed)="load()" [compact]="true" /></div>
         </div>
@@ -53,7 +60,7 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
-                <thead><tr><th>Person</th><th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Person</th>@if (hasScores()) {<th class="r" title="Match for the selected requirement">Match</th>}<th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
@@ -65,6 +72,9 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
                           @else if (p.approval === 'approved') {<span class="chip chip--sm chip--good">Lead approved</span>}
                           @else if (p.approval === 'declined') {<span class="chip chip--sm chip--warn">Lead declined</span>}
                         </div></div></td>
+                      @if (hasScores()) {
+                        <td class="r">@if (scoreOf(p.profileId); as m) {<div class="ms" [attr.data-fit]="m.total >= 80 ? 'high' : m.total >= 60 ? 'mid' : 'low'"><tp-ring [value]="m.total" [size]="52" /><span class="tiny">{{ m.mustHit.length }}/{{ m.mustHit.length + m.missing.length }} must-have</span></div>} @else {<span class="tiny">–</span>}</td>
+                      }
                       <td><div class="chips" style="min-width: 240px">
                         @for (s of p.skills.slice(0, 5); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
                         @if (p.skills.length > 5) {<span class="chip">+{{ p.skills.length - 5 }}</span>}
@@ -102,6 +112,8 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
   `,
   styles: [`
+    .rq { display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
+    .ms { white-space: nowrap; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
     .acts { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
     .r { text-align: right; }
     .link-sm { font: 500 12px var(--font-ui); color: var(--link); margin-left: 4px; }
@@ -123,7 +135,22 @@ export class PoolComponent implements OnInit {
   readonly addingResource = signal(false);
   readonly stacks = ['All', 'Angular', 'React', '.NET Core', 'Java', 'Node.js', 'Python', 'Azure', 'Kubernetes', 'SQL Server'];
   readonly tech = signal('All');
-  readonly list = signal<PoolEntry[] | null>(null);
+  readonly state = inject(SalesState);
+  private readonly raw = signal<PoolEntry[] | null>(null);
+  private readonly scores = signal<Map<string, Match>>(new Map());
+  readonly hasScores = computed(() => this.scores().size > 0);
+  scoreOf(id: string) { return this.scores().get(id); }
+  /** With a requirement chosen, the best match comes first. */
+  readonly list = computed(() => {
+    const rows = this.raw(); const sc = this.scores();
+    if (!rows || !sc.size) return rows;
+    return [...rows].sort((a, b) => (sc.get(b.profileId)?.total ?? -1) - (sc.get(a.profileId)?.total ?? -1));
+  });
+  private readonly scoreFx = effect(() => {
+    const id = this.state.selected()?.id;
+    if (!id) { this.scores.set(new Map()); return; }
+    this.api.matches(id).subscribe({ next: ms => this.scores.set(new Map(ms.map(m => [m.profileId, m]))), error: () => this.scores.set(new Map()) });
+  }, { allowSignalWrites: true });
   /** 25 rows a page keeps the table quick and readable at company size (300+ people). */
   readonly size = 25;
   readonly page = signal(0);
@@ -141,13 +168,13 @@ export class PoolComponent implements OnInit {
   soon = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  ngOnInit() { this.load(); }
+  ngOnInit() { this.state.ensureLoaded(); this.load(); }
 
   debounced() { clearTimeout(this.timer); this.timer = setTimeout(() => this.load(), 300); }
 
   load() {
     this.api.pool({ q: this.q.trim(), skill: this.tech() === 'All' ? undefined : this.tech(), minFreeHours: this.freeOnly ? 20 : undefined, availableSoon: this.soon })
-      .subscribe({ next: l => { this.list.set(l); this.page.set(0); }, error: e => this.ui.fail(this.ui.errorText(e)) });
+      .subscribe({ next: l => { this.raw.set(l); this.page.set(0); }, error: e => this.ui.fail(this.ui.errorText(e)) });
   }
 
   printParams() {
