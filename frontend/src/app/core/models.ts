@@ -225,3 +225,5 @@ export interface EditCandidate { managerId?: string; projectId?: string; project
   fullName?: string; yearsExperience?: number; location?: string; skills?: string[]; learning?: string[]; }
 /** Someone a manager can edit: a candidate from the tracker, or a Sales person or manager from the team table. */
 export type EditablePerson = (CandidateTrack & { kind: 'candidate' }) | { kind: 'member'; id: string; fullName: string; title: string | null; managerId: string | null; location: string | null; yearsExperience: number };
+
+export interface UnassignedPerson { id: string; fullName: string; role: Role; title: string | null; email: string | null; location: string | null; yearsExperience: number; }

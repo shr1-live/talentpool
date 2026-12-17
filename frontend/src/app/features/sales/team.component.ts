@@ -12,6 +12,7 @@ import { EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHead
 import { ApprovalCardComponent, Decision } from '../approvals/approval-card.component';
 import { AuthService } from '../../core/auth.service';
 import { EditCandidateComponent } from './edit-candidate.component';
+import { AddMembersComponent } from './add-members.component';
 import { ProjectsCardComponent } from './projects-card.component';
 
 type Period = '30d' | '90d' | '12m';
@@ -25,11 +26,12 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 @Component({
   selector: 'tp-team',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent],
+  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <tp-page-header title="Team" subtitle="Every candidate: project, bandwidth, interviews and results. Answer availability questions from Sales.">
+      <tp-page-header title="Team" subtitle="Your reporting structure, and every candidate: project, bandwidth, interviews and results.">
+        <button type="button" class="btn btn--primary" (click)="adding.set(true)"><tp-icon name="plus" [size]="16" /> Add people</button>
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
@@ -49,6 +51,23 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           <section class="card">
             <h2 class="h2">Nobody reports to you yet</h2>
             <p class="small" style="margin:0">Your Team page shows the people who report to you. Candidates choose their manager on their profile, and Sales people and managers choose theirs on the Account page. Ask your team to pick you, and they appear here.</p>
+          </section>
+        }
+
+        @if (tree().length > 1) {
+          <section class="card">
+            <div class="card__head"><h2 class="h2">Reporting structure</h2><span class="tiny">{{ tree().length - 1 }} {{ tree().length === 2 ? 'person' : 'people' }} below you</span></div>
+            <ul class="org" aria-label="Reporting structure">
+              @for (n of tree(); track n.id) {
+                <li [style.padding-left.px]="n.depth * 26">
+                  <span class="org__dot" [attr.data-role]="n.role" aria-hidden="true"></span>
+                  <span class="strong">{{ n.name }}@if (n.id === myId()) { (you)}</span>
+                  <span class="chip chip--sm">{{ roleLabel(n.role) }}</span>
+                  @if (n.title) {<span class="tiny">{{ n.title }}</span>}
+                  @if (n.direct) {<span class="tiny">· {{ n.direct }} direct report{{ n.direct > 1 ? 's' : '' }}</span>}
+                </li>
+              }
+            </ul>
           </section>
         }
 
@@ -179,6 +198,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     </div>
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
     <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
+    <tp-add-members [open]="adding()" (closed)="adding.set(false)" (changed)="load()" />
     <tp-edit-candidate [person]="editing()" (closed)="editing.set(null)" (saved)="load()" />
   `,
   styles: [`
@@ -192,6 +212,11 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     .tag { font: 500 11px/1.6 var(--font-ui); padding: 0 6px; border: 1px solid var(--hair); border-radius: 4px; color: var(--ink); }
     .bw { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-bottom: 5px; }
     .bw span { display: block; height: 100%; background: var(--primary); }
+    .org { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .org li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 36px; border-left: 2px solid var(--hair); margin-left: 6px; padding-left: 10px; }
+    .org__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); flex: none; margin-left: -16px; }
+    .org__dot[data-role='candidate'] { background: var(--good); }
+    .org__dot[data-role='sales'] { background: var(--warn); }
     .cand td { vertical-align: top; }
     .r { text-align: right; }
     tbody td:first-child { min-width: 210px; }
@@ -216,6 +241,35 @@ export class TeamComponent implements OnInit {
   readonly sort = signal<Sort>('interviews');
   readonly sched = signal<SchedulePerson | null>(null);
   readonly ask = signal<AskPerson[]>([]);
+  readonly adding = signal(false);
+  /** The reporting tree as indented rows: the manager first, then everyone below, managers before Sales before candidates. */
+  readonly tree = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    type N = { id: string; name: string; role: string; title: string | null; managerId: string | null; depth: number; direct: number };
+    const all: N[] = [
+      ...d.members.map(m => ({ id: m.id, name: m.fullName, role: m.role as string, title: m.title, managerId: m.managerId ?? null, depth: 0, direct: 0 })),
+      ...d.candidates.map(c => ({ id: c.id, name: c.fullName, role: 'candidate', title: c.title, managerId: c.managerId, depth: 0, direct: 0 })),
+    ];
+    const ids = new Set(all.map(n => n.id));
+    const kids = new Map<string, N[]>();
+    for (const n of all) if (n.managerId && ids.has(n.managerId)) kids.set(n.managerId, [...(kids.get(n.managerId) ?? []), n]);
+    const rank: Record<string, number> = { admin: 0, manager: 1, sales: 2, candidate: 3 };
+    const order = (a: N, b: N) => (rank[a.role] ?? 9) - (rank[b.role] ?? 9) || a.name.localeCompare(b.name);
+    const out: N[] = [];
+    const seen = new Set<string>();
+    const walk = (n: N, depth: number) => {
+      if (seen.has(n.id)) return;
+      seen.add(n.id);
+      const list = (kids.get(n.id) ?? []).sort(order);
+      out.push({ ...n, depth, direct: list.length });
+      for (const k of list) walk(k, depth + 1);
+    };
+    const mine = this.myId();
+    const roots = all.filter(n => !n.managerId || !ids.has(n.managerId)).sort((a, b) => (a.id === mine ? -1 : b.id === mine ? 1 : order(a, b)));
+    for (const r of roots) walk(r, 0);
+    return out;
+  });
   readonly editing = signal<EditablePerson | null>(null);
   asCandidate(c: CandidateTrack): EditablePerson { return { ...c, kind: 'candidate' }; }
   readonly auth = inject(AuthService);
@@ -240,7 +294,7 @@ export class TeamComponent implements OnInit {
 
   ngOnInit() { this.load(); }
   setPeriod(p: Period) { this.period.set(p); this.load(); }
-  roleLabel(r: string) { return r === 'manager' ? 'Manager' : r === 'admin' ? 'Admin' : 'Sales'; }
+  roleLabel(r: string) { return r === 'manager' ? 'Manager' : r === 'admin' ? 'Admin' : r === 'candidate' ? 'Candidate' : 'Sales'; }
   outcomeLabel(o: string) { return ({ selected: 'Selected', rejected: 'Not selected', on_hold: 'On hold', next_round: 'Next round' } as Record<string, string>)[o] ?? o; }
   count(f: Filter) { return (this.data()?.candidates ?? []).filter(c => this.matches(c, f)).length; }
 
