@@ -153,7 +153,7 @@ export class ApiService {
   teamProjects(): Observable<ProjectInfo[]> { return this.http.get<ProjectInfo[]>(this.url('/api/team/projects')); }
   createProject(body: SaveProject): Observable<ProjectInfo> { return this.http.post<ProjectInfo>(this.url('/api/team/projects'), body); }
   updateProject(id: string, body: SaveProject): Observable<ProjectInfo> { return this.http.put<ProjectInfo>(this.url(`/api/team/projects/${id}`), body); }
-  editCandidate(id: string, body: EditCandidate): Observable<Profile> { return this.http.put<Profile>(this.url(`/api/team/candidates/${id}`), body); }
+  editCandidate(id: string, body: EditCandidate): Observable<Profile> { return this.http.put<Profile>(this.url(`/api/team/members/${id}`), body); }
 
   // ---------------------------------------------------------------- admin
   adminUsers(q = ''): Observable<AdminUser[]> { return this.http.get<AdminUser[]>(this.url('/api/admin/users'), { params: { q } }); }

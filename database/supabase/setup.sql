@@ -995,7 +995,8 @@ on conflict do nothing;
 insert into projects (name, client_name, manager_id, is_demo) values ('Internal tools', null, demo_id('maya.fernandes@demo.55'), true) on conflict do nothing;
 update profiles p set project_id = pr.id from projects pr
 where p.role = 'candidate' and pr.is_demo and lower(trim(p.current_project)) = lower(pr.name);
-update profiles set manager_id = demo_id('maya.fernandes@demo.55') where role = 'candidate' and user_id is null;
+update profiles set manager_id = demo_id('maya.fernandes@demo.55') where role in ('candidate', 'sales') and user_id is null;
+update profiles set manager_id = (select id from profiles where role = 'admin' and is_demo limit 1) where email = 'maya.fernandes@demo.55';
 
 drop function demo_add_skills(text, text[], text[]);
 drop function demo_id(text);

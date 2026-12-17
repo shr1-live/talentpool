@@ -14,19 +14,26 @@ public static class TeamEndpoints
     {
         var g = app.MapGroup("/api/team").RequireAuthorization().AddEndpointFilter(new RequireManager()).WithTags("Team");
 
-        g.MapGet("", async (string? period, AppDbContext db, CancellationToken ct) =>
+        g.MapGet("", async (string? period, CurrentUser cu, AppDbContext db, CancellationToken ct) =>
         {
+            var me = await cu.GetAsync(ct);
+            var scope = await TeamScope.VisibleAsync(db, me, ct); // null = admin: everyone
             period = period is "90d" or "12m" ? period : "30d";
             var now = DateTimeOffset.UtcNow;
             var since = period switch { "90d" => now.AddDays(-90), "12m" => now.AddMonths(-12), _ => now.AddDays(-30) };
 
-            var owners = await db.Profiles.AsNoTracking().Where(p => p.Active && (p.Role == Roles.Sales || p.Role == Roles.Manager || p.Role == Roles.Admin))
-                .Select(p => new { p.Id, p.FullName, p.Role, p.Title }).ToListAsync(ct);
-            var reqs = await db.Requirements.AsNoTracking().Select(r => new { r.Id, r.CreatedBy, r.Status, r.CreatedAt }).ToListAsync(ct);
+            var owners = (await db.Profiles.AsNoTracking().Where(p => p.Active && (p.Role == Roles.Sales || p.Role == Roles.Manager || p.Role == Roles.Admin))
+                .Select(p => new { p.Id, p.FullName, p.Role, p.Title, p.ManagerId, p.Location, p.YearsExperience, p.Email }).ToListAsync(ct))
+                .Where(p => scope is null || scope.Contains(p.Id)).ToList();
+            var reqs = (await db.Requirements.AsNoTracking().Select(r => new { r.Id, r.CreatedBy, r.Status, r.CreatedAt }).ToListAsync(ct))
+                .Where(r => scope is null || (r.CreatedBy != null && scope.Contains(r.CreatedBy.Value))).ToList();
             var reqOwner = reqs.Where(r => r.CreatedBy != null).ToDictionary(r => r.Id, r => r.CreatedBy!.Value);
-            var shortlists = await db.Shortlists.AsNoTracking().Select(s => new { s.RequirementId, s.AddedBy, s.Stage, s.CreatedAt }).ToListAsync(ct);
-            var interviews = await db.Interviews.AsNoTracking().Where(i => i.Status != InterviewStatuses.Cancelled && i.StartsAt >= since)
-                .Select(i => new { i.Id, i.RequirementId, i.CreatedBy, i.StartsAt }).ToListAsync(ct);
+            var reqIds = reqs.Select(r => r.Id).ToHashSet();
+            var shortlists = (await db.Shortlists.AsNoTracking().Select(s => new { s.RequirementId, s.AddedBy, s.Stage, s.CreatedAt }).ToListAsync(ct))
+                .Where(s => reqIds.Contains(s.RequirementId)).ToList();
+            var interviews = (await db.Interviews.AsNoTracking().Where(i => i.Status != InterviewStatuses.Cancelled && i.StartsAt >= since)
+                .Select(i => new { i.Id, i.RequirementId, i.CreatedBy, i.StartsAt }).ToListAsync(ct))
+                .Where(i => scope is null || (i.CreatedBy != null && scope.Contains(i.CreatedBy.Value))).ToList();
             var parts = await db.InterviewParticipants.AsNoTracking()
                 .Where(p => p.Interview!.Status != InterviewStatuses.Cancelled)
                 .Select(p => new { p.ProfileId, p.InterviewId, p.Attendance, p.Outcome, p.TechRating, p.CommRating, StartsAt = p.Interview!.StartsAt, Round = p.Interview.Round, p.Interview.RequirementId })
@@ -37,6 +44,7 @@ public static class TeamEndpoints
             var inPeriod = parts.Where(p => p.StartsAt >= since && p.StartsAt <= now.AddDays(60)).ToList();
             var ivOwner = interviews.Where(i => i.CreatedBy != null).ToDictionary(i => i.Id, i => i.CreatedBy!.Value);
 
+            var managerNames = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Manager || p.Role == Roles.Admin).ToDictionaryAsync(p => p.Id, p => p.FullName, ct);
             var members = owners.Select(o =>
             {
                 var mine = reqs.Where(r => r.CreatedBy == o.Id).ToList();
@@ -47,14 +55,14 @@ public static class TeamEndpoints
                 var ivs = interviews.Count(i => ivOwner.TryGetValue(i.Id, out var ow) && ow == o.Id);
                 var sel = inPeriod.Count(p => reqOwner.TryGetValue(p.RequirementId, out var ow) && ow == o.Id && p.Outcome == Outcomes.Selected);
                 return new TeamMemberDto(o.Id, o.FullName, o.Role, o.Title, mine.Count, mine.Count(r => r.Status == "open"), sl.Count, ivs, sel,
-                    sl.Count(s => s.Stage == PipelineStages.Joined), times.Count == 0 ? null : Math.Round(times.Average(), 1), lastLog.TryGetValue(o.Id, out var la) ? la : null);
+                    sl.Count(s => s.Stage == PipelineStages.Joined), times.Count == 0 ? null : Math.Round(times.Average(), 1), lastLog.TryGetValue(o.Id, out var la) ? la : null,
+                    o.ManagerId, o.ManagerId is { } omid ? managerNames.GetValueOrDefault(omid) : null, o.Location, o.YearsExperience, o.Email);
             }).OrderByDescending(m => m.Requirements).ThenBy(m => m.FullName).ToArray();
 
-            var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active)
+            var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active && (scope == null || scope.Contains(p.Id)))
                 .Select(p => new { p.Id, p.FullName, p.Title, p.HoursBooked, p.CurrentProject, p.ProjectEndDate, p.ProjectRole, p.YearsExperience, p.Location, p.OpenToWork, p.AvailableSince, p.Email, p.ManagerId, p.ProjectId,
                     Skills = p.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.Skill!.Name).ToList() }).ToListAsync(ct);
             var approval = await ApprovalService.LatestAsync(db, candidates.Select(c => c.Id).ToList(), ct);
-            var managerNames = owners.ToDictionary(o => o.Id, o => o.FullName);
             var pendingApprovals = await db.ResourceRequests.CountAsync(x => x.Status == ApprovalStatus.Pending, ct);
             var allocs = (await db.Allocations.AsNoTracking().GroupBy(a => a.ProfileId).Select(x => new { Id = x.Key, N = x.Count() }).ToListAsync(ct)).ToDictionary(x => x.Id, x => x.N);
             var track = candidates.Select(c =>

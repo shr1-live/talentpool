@@ -99,9 +99,13 @@ export function projectRoutes(db: Db, req: HttpRequest<unknown>, path: string, s
     deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
     return projectList(db).find(x => x.id === p.id);
   }
-  if ((seg = path.match(/^\/api\/team\/candidates\/([^/]+)$/)) && m === 'PUT') {
-    const c = db.profiles.find(p => p.id === seg![1] && p.role === 'candidate');
+  if ((seg = path.match(/^\/api\/team\/(?:candidates|members)\/([^/]+)$/)) && m === 'PUT') {
+    const c = db.profiles.find(p => p.id === seg![1] && p.role !== 'admin');
     if (!c) throw failWith(404, 'Not found.');
+    if (c.id === self.id) throw failWith(400, 'Edit your own details from your profile or account page.');
+    if (typeof b['fullName'] === 'string' && (b['fullName'] as string).trim()) c.fullName = (b['fullName'] as string).trim();
+    if (typeof b['location'] === 'string') c.location = (b['location'] as string).trim();
+    if (typeof b['yearsExperience'] === 'number') c.yearsExperience = Math.min(50, Math.max(0, b['yearsExperience'] as number));
     const hours = b['hoursBooked'];
     if (typeof hours === 'number' && (hours < 0 || hours > 40)) throw failWith(400, 'Hours booked must be between 0 and 40.');
     const error = applyLinks(db, c, b['managerId'], b['projectId'], undefined, self.id);

@@ -156,7 +156,8 @@ public sealed record ResumeAiReview(int Score, string[] Strengths, string[] Gaps
 
 // ---------------------------------------------------------------- team (manager view)
 public sealed record TeamMemberDto(Guid Id, string FullName, string Role, string? Title, int Requirements, int OpenRequirements, int Shortlisted, int Interviews,
-    int Selected, int Joined, double? AvgDaysToShortlist, DateTimeOffset? LastActivity);
+    int Selected, int Joined, double? AvgDaysToShortlist, DateTimeOffset? LastActivity,
+    Guid? ManagerId = null, string? ManagerName = null, string? Location = null, decimal YearsExperience = 0, string? Email = null);
 public sealed record CandidateTrackDto(Guid Id, string FullName, string? Title, int Interviews, int Appeared, int NoShows, int Selected, int Rejected, int InProgress,
     int Rounds, DateTimeOffset? LastInterview, string? LastOutcome, double? AvgTech, double? AvgComm, int Allocations,
     int Upcoming = 0, DateTimeOffset? NextInterview = null, int FreeHours = 0, string? CurrentProject = null, DateOnly? ProjectEndDate = null,
@@ -189,4 +190,5 @@ public sealed record ProjectDto(Guid Id, string Name, string? Client, Guid? Mana
 public sealed record SaveProjectRequest(string Name, string? Client = null, Guid? ManagerId = null, string? Status = null);
 /// <summary>A manager edits a candidate. For ManagerId, ProjectId and ProjectEndDate: "" clears, null leaves as is.</summary>
 public sealed record EditCandidateRequest(string? ManagerId = null, string? ProjectId = null, string? ProjectRole = null, int? HoursBooked = null,
-    string? ProjectEndDate = null, string? Title = null, bool? OpenToWork = null);
+    string? ProjectEndDate = null, string? Title = null, bool? OpenToWork = null,
+    string? FullName = null, decimal? YearsExperience = null, string? Location = null, string[]? Skills = null, string[]? Learning = null);

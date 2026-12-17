@@ -56,6 +56,19 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
                     @if (p.role === 'candidate') {<a class="btn btn--ghost" routerLink="/candidate/profile">Skills, project and hours</a>}
                   </div>
                 </section>
+                @if (p.role === 'sales' || p.role === 'manager') {
+                  <section class="card">
+                    <h2 class="h2">Who you report to</h2>
+                    <p class="help" style="margin-top:-8px">Choose your manager or team lead. You then show up in their Team page, and they can help keep your details up to date.</p>
+                    <label class="field">Reports to
+                      <select class="select" [(ngModel)]="managerId" name="reports-to">
+                        <option value="">Nobody yet</option>
+                        @for (m of managerChoices(); track m.id) {<option [value]="m.id">{{ m.fullName }}{{ m.title ? ' · ' + m.title : '' }}</option>}
+                      </select>
+                    </label>
+                    <div class="card__foot"><button type="button" class="btn btn--primary" [disabled]="busy()" (click)="saveManager()">Save</button></div>
+                  </section>
+                }
                 <section class="card card--tight">
                   <div class="facts">
                     <div><span class="tiny">Role</span><b>{{ roleLabel() }}</b></div>
@@ -379,6 +392,8 @@ export class AccountComponent implements OnInit {
     if (p) {
       this.name = p.fullName; this.title = p.title ?? ''; this.location = p.location ?? ''; this.inApp = p.notifyInApp; this.email = p.notifyEmail;
       this.hours = p.hoursBooked; this.openToWork = p.openToWork; this.projectEnd = p.projectEndDate ?? '';
+      this.managerId = p.managerId ?? '';
+      if (p.role === 'sales' || p.role === 'manager') this.api.managers().subscribe({ next: m => this.managerChoices.set(m.filter(x => x.id !== p.id)), error: () => {} });
     }
     this.route.queryParamMap.subscribe(q => {
       const s = q.get('s') as Section | null;
@@ -394,6 +409,10 @@ export class AccountComponent implements OnInit {
     catch (e) { this.ui.fail(this.ui.errorText(e)); }
     finally { this.busy.set(false); }
   }
+
+  managerId = this.auth.profile()?.managerId ?? '';
+  readonly managerChoices = signal<{ id: string; fullName: string; title: string | null }[]>([]);
+  saveManager() { this.update({ managerId: this.managerId }, this.managerId ? 'Saved. You now report to them.' : 'Saved.'); }
 
   saveDetails() { this.update({ fullName: this.name.trim(), title: this.title.trim(), location: this.location.trim() }, 'Details saved.'); }
   saveNotify() { this.update({ notifyInApp: this.inApp, notifyEmail: this.email }, 'Notification settings saved.'); }

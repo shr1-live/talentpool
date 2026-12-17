@@ -3,7 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { Approval, CandidateTrack, Team } from '../../core/models';
+import { Approval, CandidateTrack, EditablePerson, Team } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
@@ -44,6 +44,13 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           <tp-kpi label="No-shows" icon="clock" [value]="d.totals.noShows" />
           <tp-kpi label="Joined" icon="users" [value]="d.totals.joined" />
         </div>
+
+        @if (!d.candidates.length && d.members.length <= 1 && auth.role() === 'manager') {
+          <section class="card">
+            <h2 class="h2">Nobody reports to you yet</h2>
+            <p class="small" style="margin:0">Your Team page shows the people who report to you. Candidates choose their manager on their profile, and Sales people and managers choose theirs on the Account page. Ask your team to pick you, and they appear here.</p>
+          </section>
+        }
 
         @if (inbox().length) {
           <section class="card">
@@ -131,7 +138,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
                       </td>
                       <td><div class="acts">
                         <button type="button" class="btn btn--secondary btn--sm" (click)="sched.set({ profileId: c.id, name: c.fullName })" [attr.aria-label]="'Schedule an interview for ' + c.fullName"><tp-icon name="calendar" [size]="14" />Schedule</button>
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="editing.set(c)" [attr.aria-label]="'Edit ' + c.fullName">Edit</button>
+                        <button type="button" class="btn btn--ghost btn--sm" (click)="editing.set(asCandidate(c))" [attr.aria-label]="'Edit ' + c.fullName">Edit</button>
                         <a class="btn btn--plain btn--sm" [routerLink]="['/print/portfolio', c.id]" [attr.aria-label]="'Full profile of ' + c.fullName">Profile</a>
                       </div></td>
                     </tr>
@@ -149,15 +156,16 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           @if (d.members.length) {
             <div class="scroll-x" style="margin: 0 -24px -24px">
               <table class="table">
-                <thead><tr><th>Person</th><th class="r">Requirements</th><th class="r">Open</th><th class="r">Shortlisted</th><th class="r">Interviews</th><th class="r">Selected</th><th class="r">Joined</th><th class="r">Days to shortlist</th><th>Last active</th></tr></thead>
+                <thead><tr><th>Person</th><th class="r">Requirements</th><th class="r">Open</th><th class="r">Shortlisted</th><th class="r">Interviews</th><th class="r">Selected</th><th class="r">Joined</th><th class="r">Days to shortlist</th><th>Last active</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (m of d.members; track m.id) {
                     <tr>
-                      <td><div class="strong">{{ m.fullName }}</div><div class="tiny">{{ m.title ?? '' }}{{ m.title ? ' · ' : '' }}{{ roleLabel(m.role) }}</div></td>
+                      <td><div class="strong">{{ m.fullName }}</div><div class="tiny">{{ m.title ?? '' }}{{ m.title ? ' · ' : '' }}{{ roleLabel(m.role) }}</div>@if (m.id !== myId()) {<div class="tiny">Reports to <b>{{ m.managerId === myId() ? 'you' : m.managerName ?? 'nobody yet' }}</b></div>}</td>
                       <td class="r num">{{ m.requirements }}</td><td class="r num">{{ m.openRequirements }}</td><td class="r num">{{ m.shortlisted }}</td>
                       <td class="r num">{{ m.interviews }}</td><td class="r num">{{ m.selected }}</td><td class="r num">{{ m.joined }}</td>
                       <td class="r num">{{ m.avgDaysToShortlist ?? '–' }}</td>
                       <td class="tiny">{{ m.lastActivity ? (m.lastActivity | date: 'd MMM') : 'No activity yet' }}</td>
+                      <td>@if (m.id !== myId() && m.role !== 'admin') {<button type="button" class="btn btn--ghost btn--sm" (click)="editing.set({ kind: 'member', id: m.id, fullName: m.fullName, title: m.title, managerId: m.managerId ?? null, location: m.location ?? null, yearsExperience: m.yearsExperience ?? 0 })" [attr.aria-label]="'Edit ' + m.fullName">Edit</button>}</td>
                     </tr>
                   }
                 </tbody>
@@ -208,8 +216,9 @@ export class TeamComponent implements OnInit {
   readonly sort = signal<Sort>('interviews');
   readonly sched = signal<SchedulePerson | null>(null);
   readonly ask = signal<AskPerson[]>([]);
-  readonly editing = signal<CandidateTrack | null>(null);
-  private auth = inject(AuthService);
+  readonly editing = signal<EditablePerson | null>(null);
+  asCandidate(c: CandidateTrack): EditablePerson { return { ...c, kind: 'candidate' }; }
+  readonly auth = inject(AuthService);
   readonly myId = computed(() => this.auth.profile()?.id ?? null);
   readonly periodLabel = computed(() => ({ '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months' })[this.period()]);
   readonly upcomingTotal = computed(() => (this.data()?.candidates ?? []).reduce((n, c) => n + c.upcoming, 0));
