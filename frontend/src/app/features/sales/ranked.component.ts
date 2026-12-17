@@ -45,7 +45,7 @@ import { SalesState } from './sales-state.service';
         @if (matches(); as list) {
           <div class="stack" style="--gap: 12px">
             @for (m of list.slice(0, shown()); track m.profileId; let first = $first) {
-              <article class="card m" [class.card--accent]="first" [attr.data-fit]="fit(m.total)">
+              <article class="card m" [class.card--accent]="first">
                 <div class="m__head">
                   <span class="m__rank" [class.m__rank--top]="m.rank <= 3">{{ m.rank }}</span>
                   <span class="avatar" [style.background]="m.avatarHue">{{ initials(m.name) }}</span>
@@ -58,15 +58,16 @@ import { SalesState } from './sales-state.service';
                     </div>
                     <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}
                       @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
-                    </div>
+                      <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a>
+                      <a class="link-sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]">Build resume</a></div>
                   </div>
-                  <div class="m__score" [attr.aria-label]="m.total + ' percent match'"><tp-ring [value]="m.total" [size]="76" /><div class="m__txt"><span class="m__lbl">Match score</span><span class="m__fit">{{ fitLabel(m.total) }}</span></div></div>
+                  <tp-ring [value]="m.total" [size]="60" />
                 </div>
                 <div class="m__params">
                   @for (p of m.params; track p.label) {
                     <div class="param">
                       <div class="row row--between row--nowrap"><span class="tiny">{{ p.label }}</span><span class="tiny strong">{{ p.value }}</span></div>
-                      <div class="track" [class.track--good]="p.ratio >= 0.999" [class.track--low]="p.ratio < 0.5"><span [style.width.%]="p.ratio * 100"></span></div>
+                      <div class="track" [class.track--good]="p.ratio >= 0.999"><span [style.width.%]="p.ratio * 100"></span></div>
                     </div>
                   }
                 </div>
@@ -84,10 +85,6 @@ import { SalesState } from './sales-state.service';
                     <label class="check sel"><input type="checkbox" [checked]="selected().has(m.profileId)" (change)="toggleSelect(m.profileId)"> Select</label>
                     <button type="button" class="icon-btn icon-btn--sm" [attr.aria-label]="'Resume of ' + m.name" (click)="viewResume(m)"><tp-icon name="file" [size]="16" /></button>
                   </div>
-                </div>
-                <div class="m__more">
-                  <a class="btn btn--plain btn--sm" [routerLink]="['/print/portfolio', m.profileId]"><tp-icon name="user" [size]="14" />Portfolio</a>
-                  <a class="btn btn--plain btn--sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]"><tp-icon name="file" [size]="14" />Build resume for this role</a>
                 </div>
               </article>
             } @empty {
@@ -129,18 +126,7 @@ import { SalesState } from './sales-state.service';
     .link-sm { margin-left: 8px; font: 500 12px var(--font-ui); color: var(--link); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
     .tb-switch { width: auto; }
-    .m { gap: 14px; padding: 18px 20px; border-left: 4px solid var(--hair); }
-    .m[data-fit='high'] { border-left-color: var(--good); }
-    .m[data-fit='mid'] { border-left-color: var(--primary); }
-    .m[data-fit='low'] { border-left-color: var(--warn); }
-    .m__score { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: 8px 16px 8px 10px; border-radius: 14px; background: var(--tint); }
-    .m__txt { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-    .m__lbl { font: 700 10px var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-    .m__fit { font: 700 12px var(--font-ui); padding: 3px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); }
-    .m[data-fit='high'] .m__fit { background: var(--good); color: #fff; }
-    .m[data-fit='low'] .m__fit { background: var(--warn); color: #3a2a00; }
-    .m__more { display: flex; gap: 4px; flex-wrap: wrap; padding-left: 92px; margin-top: -6px; }
-    .track--low span { background: var(--warn); }
+    .m { gap: 14px; padding: 18px 20px; }
     .m__head { display: flex; align-items: center; gap: 14px; }
     .m__rank { flex: 0 0 auto; width: 24px; font: 700 18px/1 var(--font); color: var(--faint); text-align: center; }
     .m__rank--top { color: var(--link); }
@@ -153,7 +139,7 @@ import { SalesState } from './sales-state.service';
     .notebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
     @media (max-width: 760px) {
-      .m__params, .m__foot, .m__more { padding-left: 0; }
+      .m__params, .m__foot { padding-left: 0; }
       .m__params { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   `],
@@ -192,8 +178,6 @@ export class RankedComponent {
   }
 
   newSet() { return new Set<string>(); }
-  fit(total: number) { return total >= 85 ? 'high' : total >= 65 ? 'mid' : 'low'; }
-  fitLabel(total: number) { return total >= 85 ? 'Strong' : total >= 65 ? 'Good' : 'Partial'; }
 
   load() {
     const id = this.reqId();
