@@ -60,7 +60,7 @@ import { SalesState } from './sales-state.service';
                       @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
                     </div>
                   </div>
-                  <div class="m__score" [attr.aria-label]="m.total + ' percent match'"><tp-ring [value]="m.total" [size]="64" /><span class="tiny">{{ fitLabel(m.total) }}</span></div>
+                  <div class="m__score" [attr.aria-label]="m.total + ' percent match'"><tp-ring [value]="m.total" [size]="76" /><div class="m__txt"><span class="m__lbl">Match score</span><span class="m__fit">{{ fitLabel(m.total) }}</span></div></div>
                 </div>
                 <div class="m__params">
                   @for (p of m.params; track p.label) {
@@ -133,8 +133,12 @@ import { SalesState } from './sales-state.service';
     .m[data-fit='high'] { border-left-color: var(--good); }
     .m[data-fit='mid'] { border-left-color: var(--primary); }
     .m[data-fit='low'] { border-left-color: var(--warn); }
-    .m__score { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 0 0 auto; }
-    .m__score .tiny { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 10px; color: var(--muted); }
+    .m__score { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: 8px 16px 8px 10px; border-radius: 14px; background: var(--tint); }
+    .m__txt { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+    .m__lbl { font: 700 10px var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .m__fit { font: 700 12px var(--font-ui); padding: 3px 10px; border-radius: 999px; background: var(--primary); color: var(--on-primary); }
+    .m[data-fit='high'] .m__fit { background: var(--good); color: #fff; }
+    .m[data-fit='low'] .m__fit { background: var(--warn); color: #3a2a00; }
     .m__more { display: flex; gap: 4px; flex-wrap: wrap; padding-left: 92px; margin-top: -6px; }
     .track--low span { background: var(--warn); }
     .m__head { display: flex; align-items: center; gap: 14px; }
