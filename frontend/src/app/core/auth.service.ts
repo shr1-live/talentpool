@@ -71,7 +71,7 @@ export class AuthService {
     }
     writeStorage(REMEMBER_KEY, remember ? '1' : '0');
     const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(authMessage(error));
     this.token = data.session?.access_token ?? null;
     this.demoEmail = null;
     writeStorage(DEMO_KEY, null);
@@ -93,7 +93,7 @@ export class AuthService {
       password: input.password,
       options: { data: { full_name: input.fullName, role: input.role, app: 'talentpool' } },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(authMessage(error));
     let session = data.session;
     if (!session) {
       // "Confirm email" is on in Supabase. While testing, TalentPool sign-ups are auto-confirmed (migration 0012), so signing in works at once.
@@ -227,4 +227,23 @@ function readStorage(key: string): string | null {
 }
 function writeStorage(key: string, value: string | null) {
   try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* storage blocked */ }
+}
+
+/** Plain-language text for the sign-in and sign-up errors Supabase returns. */
+function authMessage(error: { message: string; code?: string; status?: number }): string {
+  switch (error.code) {
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return 'Too many sign-up emails were sent just now. Wait a few minutes and try again, or ask an admin to create your account.';
+    case 'email_address_invalid':
+      return 'That email address is not accepted. Use your real work email.';
+    case 'invalid_credentials':
+      return 'Email or password is not right. If you have not created an account yet, use Create account first.';
+    case 'email_not_confirmed':
+      return 'Confirm your email first: open the link we sent you, then sign in.';
+    case 'user_already_exists':
+      return 'An account with this email already exists. Sign in instead.';
+    default:
+      return error.status === 429 ? 'Too many tries. Wait a few minutes and try again.' : error.message;
+  }
 }
