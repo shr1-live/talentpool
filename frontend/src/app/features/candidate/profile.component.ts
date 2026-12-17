@@ -112,7 +112,7 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
           <span class="strong">Unsaved changes</span>
           <div class="row">
             <button type="button" class="btn btn--ghost" (click)="reset()">Discard</button>
-            <button type="button" class="btn btn--primary" [disabled]="flag.busy()" (click)="save()">{{ flag.busy() ? 'Saving…' : 'Save changes' }}</button>
+            <button type="button" class="btn btn--primary" data-guide="profile-save" [disabled]="flag.busy()" (click)="save()">{{ flag.busy() ? 'Saving…' : 'Save changes' }}</button>
           </div>
         </div>
       </div>

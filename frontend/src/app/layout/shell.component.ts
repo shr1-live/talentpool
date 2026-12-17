@@ -47,6 +47,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
           <button type="button" class="guide-toggle" role="switch" [attr.aria-checked]="guide.on()" (click)="guide.toggle()" title="Show or hide the step-by-step guide">
             <span class="guide-toggle__label">Guide</span><span class="guide-toggle__track" aria-hidden="true"><span class="guide-toggle__knob"></span></span>
           </button>
+          @if (guide.on()) {<button type="button" class="btn btn--plain btn--sm guide-restart" (click)="restartTour()" title="Start the guided tour again">Restart tour</button>}
           <div class="pop-anchor">
             <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
               <tp-icon name="bell" [size]="20" />
@@ -123,6 +124,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
                   </div>
                   <div class="menu__group">
                     <a role="menuitem" class="menu__item" [routerLink]="accountPath()" [queryParams]="{ s: 'help' }" (click)="open.set(null)"><tp-icon name="info" [size]="16" />Help</a>
+                    <button type="button" role="menuitem" class="menu__item" (click)="open.set(null); restartTour()"><tp-icon name="sparkle" [size]="16" />Restart guided tour</button>
                     @if (local) {
                       <button type="button" role="menuitem" class="menu__item" (click)="resetData()"><tp-icon name="clock" [size]="16" />Reset demo data</button>
                     }
@@ -157,6 +159,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .guide-toggle[aria-checked='true'] .guide-toggle__knob { transform: translateX(16px); }
     :host-context([data-theme='ff55']) .guide-toggle__track, :host-context([data-theme='ff55']) .guide-toggle__knob { border-radius: 0; }
     @media (max-width: 720px) { .guide-toggle__label { display: none; } }
+    @media (max-width: 900px) { .guide-restart { display: none; } }
     .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab__badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: var(--on-primary, #fff); font: 700 11px/18px var(--font-ui); text-align: center; }
@@ -271,6 +274,13 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   ngOnInit() { this.rt.start(); }
   private approvalWatch = effect(() => { if (this.auth.role()) untracked(() => this.loadApprovals()); });
+
+  restartTour() {
+    const r = this.auth.role();
+    if (!r) return;
+    this.guide.restart(r);
+    void this.router.navigateByUrl(r === 'candidate' ? '/candidate/overview' : '/sales/dashboard');
+  }
 
   resetData() {
     if (!confirm('Reset all demo data in this browser? Your local changes and accounts are removed.')) return;

@@ -81,8 +81,9 @@ export class RingComponent {
       <div class="kpi__top"><span class="kpi__label">{{ label() }}</span>@if (icon()) {<span class="kpi__icon"><tp-icon [name]="icon()" [size]="16" /></span>}</div>
       <div class="kpi__mid">
         <span class="kpi__value">{{ value() }}</span>
-        @if (delta() !== null && delta() !== 0) {<span class="kpi__delta" [class.kpi__delta--down]="delta()! < 0">{{ delta()! >= 0 ? '▲' : '▼' }} {{ abs(delta()!) }}%</span>}
+        @if (delta() !== null && delta() !== 0) {<span class="kpi__delta" [class.kpi__delta--down]="delta()! < 0" [attr.title]="deltaHint()" [attr.aria-label]="(delta()! > 0 ? 'Up ' : 'Down ') + abs(delta()!) + ' percent ' + deltaHint()">{{ delta()! > 0 ? '▲' : '▼' }} {{ abs(delta()!) }}%</span>}
       </div>
+      @if (progress() !== null) {<div class="kpi__bar" role="img" [attr.aria-label]="progress() + ' percent'"><span [style.width.%]="progress()"></span></div>}
       @if (spark().length) {<tp-spark [values]="spark()" [color]="sparkColor()" [height]="30" />}
       @if (note()) {<span class="kpi__note" [class.kpi__note--good]="tone() === 'good'" [class.kpi__note--warn]="tone() === 'warn'">{{ note() }}</span>}
     </div>`,
@@ -97,6 +98,8 @@ export class RingComponent {
     .kpi__value { font: 600 30px/1.1 var(--font); color: var(--head); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
     .kpi__delta { font: 700 12px/1 var(--font-ui); color: var(--good); white-space: nowrap; }
     .kpi__delta--down { color: var(--alert); }
+    .kpi__bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+    .kpi__bar span { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
     .kpi__note { font: 500 12px/1.4 var(--font-ui); color: var(--faint); }
     .kpi__note--good { color: var(--muted); } .kpi__note--warn { color: var(--warn); }
   `],
@@ -111,6 +114,10 @@ export class KpiComponent {
   sparkColor = input('var(--c1)');
   /** Percent change vs the previous period; null hides it. */
   delta = input<number | null>(null);
+  /** What the change is measured against, shown on hover and read out by screen readers. */
+  deltaHint = input('');
+  /** 0 to 100: draws a thin bar under the number, for rates and shares. */
+  progress = input<number | null>(null);
   abs = Math.abs;
 }
 

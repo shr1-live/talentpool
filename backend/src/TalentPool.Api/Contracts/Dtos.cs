@@ -187,6 +187,9 @@ public sealed record ApprovalLinkDto(ApprovalDto Request, string ApproverName, s
 // ---------------------------------------------------------------- reporting lines and projects
 public sealed record ManagerOptionDto(Guid Id, string FullName, string? Title, int TeamSize);
 public sealed record ProjectDto(Guid Id, string Name, string? Client, Guid? ManagerId, string? ManagerName, string Status, int Members, int HoursBooked);
+/// <summary>A manager adds a person to the pool who has no account yet. If an email is given, signing up with it later claims this profile.</summary>
+public sealed record CreateResourceRequest(string FullName, string? Email = null, string? Title = null, decimal? YearsExperience = null, string? Location = null,
+    string[]? Skills = null, int? HoursBooked = null, string? ProjectId = null, string? ProjectRole = null);
 public sealed record UnassignedDto(Guid Id, string FullName, string Role, string? Title, string? Email, string? Location, decimal YearsExperience);
 public sealed record SaveProjectRequest(string Name, string? Client = null, Guid? ManagerId = null, string? Status = null);
 /// <summary>A manager edits a candidate. For ManagerId, ProjectId and ProjectEndDate: "" clears, null leaves as is.</summary>

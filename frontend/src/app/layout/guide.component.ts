@@ -1,144 +1,172 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { GuideService } from '../core/guide.service';
 import { IconComponent } from '../shared/icon.component';
+import { TOURS, TourKey, TourStep } from './guide-tours';
 
-interface Step { text: string; link?: string; label?: string; }
-interface Page { title: string; what: string; steps: Step[]; next?: { link: string; label: string }; }
+const HIT = 'tp-guide-hit';
 
-const CANDIDATE: Record<string, Page> = {
-  overview: { title: 'Your overview', what: 'A summary of your matches, interviews and availability.',
-    steps: [
-      { text: 'Check your profile strength. Aim for 90% or more.', link: '/candidate/profile', label: 'Open my profile' },
-      { text: 'Look at Next interview, and your interview journey below the chart.' },
-      { text: 'Keep Free hours and Open to new projects up to date so you are matched correctly.' },
-    ], next: { link: '/candidate/profile', label: 'Complete my profile' } },
-  profile: { title: 'My profile', what: 'This is what Sales sees and what matching uses.',
-    steps: [
-      { text: 'Upload your resume (PDF, Word or text). Your skills are read from it for you to check.' },
-      { text: 'Add the skills you have, and the ones you are learning.' },
-      { text: 'Set your hours booked, current project and end date. This decides how you rank.' },
-      { text: 'Press Save in the bar at the bottom.' },
-    ], next: { link: '/candidate/opportunities', label: 'See opportunities' } },
-  opportunities: { title: 'Opportunities', what: 'Open roles, ranked against your profile.',
-    steps: [
-      { text: 'Open a role to see which skills match and which are missing.' },
-      { text: 'Press "I\'m interested" on roles you want. Sales is told straight away.' },
-      { text: 'Want to improve your chances? Tailor your resume for the role.', link: '/candidate/resume', label: 'Open resume builder' },
-    ], next: { link: '/candidate/interviews', label: 'Go to interviews' } },
-  interviews: { title: 'Interviews', what: 'Invites, times and results.',
-    steps: [
-      { text: 'Answer every invite: Accept, Decline, or ask for another time (give a reason).' },
-      { text: 'Add the invite to your calendar with the calendar file.' },
-      { text: 'After the interview, your result shows here.' },
-    ], next: { link: '/candidate/overview', label: 'Back to overview' } },
-  resume: { title: 'Resume builder', what: 'One master resume, plus a tailored copy for any role.',
-    steps: [
-      { text: 'Fill in the summary, skills, roles (with project, description and tech stack) and certifications.' },
-      { text: 'Open a role from Opportunities to make a tailored copy for it.' },
-      { text: 'Use Save as PDF or Word. The layout is the same standard format every time.' },
-    ], next: { link: '/candidate/opportunities', label: 'Find a role to tailor for' } },
-  account: { title: 'Account', what: 'Look, notifications and help.',
-    steps: [{ text: 'Choose which notifications you want in the app and by email.' }, { text: 'Pick the 55 or Industry look.' }] },
-};
-
-const SALES: Record<string, Page> = {
-  dashboard: { title: 'Overview', what: 'Interviews, hires and demand at a glance.',
-    steps: [
-      { text: 'Pick 30 days, Quarter or Year at the top right.' },
-      { text: 'Read the funnel: shortlisted, interviewed, selected, joined.' },
-      { text: 'Start a new role.', link: '/sales/requirements', label: 'New requirement' },
-    ], next: { link: '/sales/requirements', label: 'Post a requirement' } },
-  requirements: { title: 'Requirements', what: 'Post a role and TalentPool ranks everyone for it.',
-    steps: [
-      { text: 'Enter the role title, client, and must-have skills (type a skill, press Enter).' },
-      { text: 'Paste the job description. Skills found in it are added as nice-to-have.' },
-      { text: 'Press "Post and rank". The top 3 matches are notified automatically.' },
-      { text: 'Use Hold or Close on the right when the role changes.' },
-    ], next: { link: '/sales/ranked', label: 'See the ranking' } },
-  ranked: { title: 'Ranked profiles', what: 'Everyone, scored for the selected requirement.',
-    steps: [
-      { text: 'Choose the requirement at the top.' },
-      { text: 'Read each score: must-have skills, nice-to-have, experience and free hours.' },
-      { text: 'Press Shortlist, or tick people and send a note. Top 3 resumes opens a ready pack.' },
-      { text: 'Not sure someone is free? Press Ask lead. Their lead answers with one tap.' },
-      { text: 'Press Schedule interviews for the people you want to meet.' },
-    ], next: { link: '/sales/invites', label: 'Go to interviews' } },
-  pool: { title: 'Talent pool', what: 'Search everyone by skill and free hours.',
-    steps: [{ text: 'Filter by skill and free hours. Interviews shows how many each person attended and has coming up.' }, { text: 'Press Ask lead to check someone is free, or Schedule to book an interview.' }, { text: 'Open a portfolio to see projects and interview history.' }], next: { link: '/sales/ranked', label: 'Back to ranking' } },
-  invites: { title: 'Interviews', what: 'Invites, replies, feedback and outcomes.',
-    steps: [
-      { text: 'Create a group or individual interview. A clash with another interview is flagged.' },
-      { text: 'Watch the replies: accepted, declined or asked for another time.' },
-      { text: 'After the interview, mark who appeared, give ratings and record the result.' },
-      { text: 'Move selected people forward to allocation.' },
-    ], next: { link: '/sales/reports', label: 'See reports' } },
-  reports: { title: 'Reports', what: 'Numbers you can export.',
-    steps: [{ text: 'Choose a period.' }, { text: 'Export the pool, pipeline or interviews as CSV.' }] },
-  team: { title: 'Team', what: 'Decide who is free, and see how each candidate and Sales person is doing.',
-    steps: [
-      { text: 'Answer "Needs your decision" first: Approve or Decline is one tap, and Sales hears straight away.' },
-      { text: 'Filter candidates by "Interview coming up", "In progress" or "Free 20 h+", and press Schedule to book an interview.' },
-      { text: 'Check each Sales person\'s requirements, interviews and selections. Promote someone to manager in Admin > Users.' },
-    ], next: { link: '/sales/approvals', label: 'Go to approvals' } },
-  approvals: { title: 'Approvals', what: 'Sales asks a team lead to confirm a person is free before proposing them.',
-    steps: [
-      { text: 'Sales: press Ask lead on Ranked profiles, the Talent pool or Team. Hours and start date come from the requirement.' },
-      { text: 'Leads: answer here, from the email, from the Teams card or on a phone. No sign-in is needed from the email.' },
-      { text: 'Approving adds the person to the shortlist. Sales can remind or withdraw a request that is still open.' },
-    ], next: { link: '/sales/ranked', label: 'Go to ranked profiles' } },
-  admin: { title: 'Admin', what: 'Users, clients and skills.',
-    steps: [{ text: 'Change a role or turn an account off under Users.' }, { text: 'Merge duplicate clients and skills.' }] },
-  account: { title: 'Account', what: 'Look, notifications and help.', steps: [{ text: 'Choose which notifications you want.' }] },
-};
-
-/** A short, page-by-page "what to do next" panel. Switched on and off with the Guide toggle in the header. */
+/**
+ * The guided walkthrough: a small floating coach panel that follows the user through their role's tour.
+ * Next and Back move the router; the current step follows the route if the user navigates on their own.
+ * Switched on and off with the Guide switch in the header.
+ */
 @Component({
   selector: 'tp-guide',
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
   template: `
-    @if (guide.on() && page(); as p) {
-      <aside class="guide" aria-label="Guide">
-        <div class="guide__head">
-          <div><span class="guide__tag"><tp-icon name="info" [size]="14" />Guide</span><h2 class="guide__title">{{ p.title }}</h2><p class="guide__what">{{ p.what }}</p></div>
-          <button type="button" class="btn btn--plain btn--sm" (click)="guide.set(false)">Hide guide</button>
-        </div>
-        <ol class="guide__steps">
-          @for (s of p.steps; track $index) {
-            <li>{{ s.text }}@if (s.link) { <a [routerLink]="s.link">{{ s.label }}</a>}</li>
-          }
-        </ol>
-        @if (p.next) {<a class="btn btn--secondary btn--sm" [routerLink]="p.next.link">Next: {{ p.next.label }}<tp-icon name="chevron-right" [size]="14" /></a>}
-      </aside>
+    @if (guide.on() && tour(); as t) {
+      <div class="coach" [class.coach--min]="guide.collapsed()" role="dialog" aria-label="Guided tour">
+        <button type="button" class="coach__bar" [attr.aria-expanded]="!guide.collapsed()" aria-controls="coach-body"
+                [attr.aria-label]="(guide.collapsed() ? 'Open guide: ' : 'Fold guide: ') + label()" (click)="guide.setCollapsed(!guide.collapsed())">
+          <tp-icon [name]="done() ? 'check-circle' : 'info'" [size]="16" />
+          <span class="coach__label">{{ label() }}</span>
+          <tp-icon class="coach__chev" [name]="'chevron-down'" [size]="16" />
+        </button>
+        @if (!guide.collapsed()) {
+          <div class="coach__body" id="coach-body">
+            <div aria-live="polite" aria-atomic="true">
+              @if (done()) {
+                <h2 class="coach__title">You are all set</h2>
+                <p class="coach__text">That was the whole workflow. You can restart the tour any time from Guide in the header.</p>
+              } @else {
+                @if (step(); as s) {
+                  <h2 class="coach__title">{{ s.title }}</h2>
+                  <p class="coach__text">{{ s.text }}</p>
+                  @if (!onStep()) {<p class="coach__hint">You are on a different page. Next takes you to this step.</p>}
+                }
+              }
+            </div>
+            @if (!done()) {
+              <ol class="coach__dots" aria-label="Progress">
+                @for (s of t; track s.path; let i = $index) {
+                  <li [class.is-done]="i < index()" [class.is-now]="i === index()" [attr.aria-current]="i === index() ? 'step' : null"><span class="sr-only">Step {{ i + 1 }}: {{ s.title }}</span></li>
+                }
+              </ol>
+              <div class="coach__actions">
+                <button type="button" class="btn btn--plain btn--sm" (click)="skip()">Skip tour</button>
+                <span class="coach__spacer"></span>
+                <button type="button" class="btn btn--secondary btn--sm" [disabled]="index() === 0 && onStep()" (click)="back()">Back</button>
+                <button type="button" class="btn btn--primary btn--sm" (click)="next()">{{ index() === t.length - 1 && onStep() ? 'Finish' : 'Next' }}<tp-icon name="chevron-right" [size]="14" /></button>
+              </div>
+            } @else {
+              <div class="coach__actions">
+                <button type="button" class="btn btn--plain btn--sm" (click)="guide.set(false)">Close</button>
+                <span class="coach__spacer"></span>
+                <button type="button" class="btn btn--secondary btn--sm" (click)="restart()">Restart tour</button>
+              </div>
+            }
+          </div>
+        }
+      </div>
     }
   `,
   styles: [`
-    :host { display: block; }
-    .guide { max-width: 1192px; width: calc(100% - 88px); margin: 16px auto 0; padding: 16px 20px; background: var(--surface); border: 1px solid var(--hair); border-left: 4px solid var(--primary); border-radius: var(--radius-sm, 8px); display: flex; flex-direction: column; gap: 10px; }
-    @media (max-width: 720px) { .guide { width: calc(100% - 32px); } }
-    .guide__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    .guide__tag { display: inline-flex; align-items: center; gap: 6px; font: 700 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
-    .guide__title { margin: 4px 0 2px; font: 700 17px/1.3 var(--font); color: var(--head); }
-    .guide__what { margin: 0; color: var(--muted); font-size: 14px; }
-    .guide__steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink); }
-    .guide__steps a { margin-left: 6px; font-weight: 600; }
-    .btn { align-self: flex-start; }
+    tp-guide { display: contents; }
+    .coach { position: fixed; right: 16px; bottom: 16px; z-index: 25; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto;
+      background: var(--surface); color: var(--ink); border: 1px solid var(--hair); border-top: 3px solid var(--primary); border-radius: var(--r-card, 12px); box-shadow: var(--shadow-pop); }
+    .coach--min { width: auto; max-width: calc(100vw - 32px); border-radius: var(--r-pill, 999px); border-top-width: 1px; }
+    .coach__bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border: none; background: none; cursor: pointer; color: var(--primary); font: 700 13px var(--font-ui); text-align: left; }
+    .coach__bar:focus-visible, .coach .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .coach__chev { display: inline-flex; }
+    .coach--min .coach__chev { transform: rotate(180deg); }
+    .coach__label { flex: 1; min-width: 0; color: var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .coach__body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 12px; }
+    .coach__title { margin: 0 0 4px; font: 700 16px/1.3 var(--font); color: var(--head); }
+    .coach__text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+    .coach__hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+    .coach__dots { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+    .coach__dots li { width: 8px; height: 8px; border-radius: 999px; background: var(--hair); box-shadow: inset 0 0 0 1px var(--muted); }
+    .coach__dots li.is-done { background: var(--muted); }
+    .coach__dots li.is-now { width: 22px; background: var(--primary); box-shadow: none; }
+    .coach__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .coach__spacer { flex: 1; }
+    @media (max-width: 720px) {
+      .coach { left: 0; right: 0; bottom: 0; width: auto; max-height: 60vh; border-radius: var(--r-card, 12px) var(--r-card, 12px) 0 0; border-left: 0; border-right: 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+      .coach--min { left: auto; right: 12px; bottom: 12px; border-radius: var(--r-pill, 999px); border: 1px solid var(--hair); padding-bottom: 0; }
+    }
+    .tp-guide-hit { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: var(--r-control, 8px); }
+    @media (prefers-reduced-motion: no-preference) {
+      .tp-guide-hit { animation: tp-guide-pulse 1.6s ease-in-out 3; }
+      @keyframes tp-guide-pulse { 50% { outline-offset: 6px; } }
+    }
   `],
 })
 export class GuideComponent {
   readonly guide = inject(GuideService);
   private auth = inject(AuthService);
   private router = inject(Router);
-  private readonly url = signal(this.router.url);
-  private sub = this.router.events.subscribe(() => this.url.set(this.router.url));
-  readonly page = computed<Page | null>(() => {
-    const seg = this.url().split('?')[0]!.split('/').filter(Boolean);
-    const area = seg[0], key = seg[1] ?? '';
-    if (area === 'candidate') return CANDIDATE[key] ?? null;
-    if (area === 'sales') return SALES[key] ?? null;
-    return null;
+  private readonly path = signal(pathOf(this.router.url));
+  private sub = this.router.events.subscribe(e => { if (e instanceof NavigationEnd) this.path.set(pathOf(e.urlAfterRedirects)); });
+
+  readonly key = computed<TourKey | null>(() => this.auth.role());
+  readonly tour = computed<TourStep[] | null>(() => { const k = this.key(); return k ? TOURS[k] ?? null : null; });
+  private readonly saved = computed(() => { const k = this.key(); return k ? this.guide.of(k) : { step: 0, done: false }; });
+  readonly done = computed(() => this.saved().done);
+  readonly index = computed(() => Math.min(this.saved().step, (this.tour()?.length ?? 1) - 1));
+  readonly step = computed<TourStep | null>(() => this.tour()?.[this.index()] ?? null);
+  /** True when the page on screen is the page of the current step. */
+  readonly onStep = computed(() => this.step()?.path === this.path());
+  readonly label = computed(() => this.done() ? 'Tour complete' : `Step ${this.index() + 1} of ${this.tour()?.length ?? 0}`);
+
+  /** The current step follows the route when the user navigates by themselves. */
+  private follow = effect(() => {
+    const p = this.path(), t = this.tour(), k = this.key();
+    if (!t || !k) return;
+    untracked(() => {
+      const i = t.findIndex(s => s.path === p);
+      const cur = this.guide.of(k);
+      if (i >= 0 && !cur.done && i !== cur.step) this.guide.setStep(k, i);
+    });
+  }, { allowSignalWrites: true });
+
+  /** Rings the step's target element when the page has one (found by data-guide). Silent if it is missing. */
+  private ring = effect(onCleanup => {
+    const s = this.step(), on = this.guide.on(), show = this.onStep() && !this.done() && !this.guide.collapsed();
+    this.path();
+    if (!on || !show || !s?.target) return;
+    let el: Element | null = null, tries = 0;
+    const find = () => {
+      el = document.querySelector(`[data-guide="${s.target}"]`);
+      if (el) el.classList.add(HIT);
+      else if (++tries < 8) timer = setTimeout(find, 250);
+    };
+    let timer = setTimeout(find, 150);
+    onCleanup(() => { clearTimeout(timer); el?.classList.remove(HIT); });
   });
+
+  next() {
+    const k = this.key(), t = this.tour();
+    if (!k || !t) return;
+    // Off the tour's page: Next first brings you to the current step; on it, Next moves on.
+    if (!this.onStep()) { this.go(t[this.index()]!); return; }
+    if (this.index() >= t.length - 1) { this.guide.finish(k); return; }
+    this.guide.setStep(k, this.index() + 1);
+    this.go(t[this.index() + 1]!);
+  }
+
+  back() {
+    const k = this.key(), t = this.tour();
+    if (!k || !t) return;
+    const i = this.onStep() ? Math.max(0, this.index() - 1) : this.index();
+    this.guide.setStep(k, i);
+    this.go(t[i]!);
+  }
+
+  skip() { this.guide.set(false); }
+
+  restart() {
+    const k = this.key(), t = this.tour();
+    if (!k || !t) return;
+    this.guide.restart(k);
+    this.go(t[0]!);
+  }
+
+  private go(s: TourStep) { void this.router.navigate([s.path], { queryParams: s.query }); }
 }
+
+function pathOf(url: string): string { return url.split('?')[0]!.split('#')[0]!; }
