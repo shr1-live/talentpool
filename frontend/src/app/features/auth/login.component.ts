@@ -29,6 +29,11 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
           </div>
         </div>
 
+        <div class="mbanner">
+          <p class="mbanner__t">Find the right person for every project, fast.</p>
+          <p class="mbanner__s">Skills, availability and interviews in one place.</p>
+        </div>
+
         <div class="form-wrap">
           <div class="seg seg--block mode-tabs" role="tablist" aria-label="Sign in or create account">
             <button type="button" role="tab" [attr.aria-selected]="mode() === 'signin'" (click)="setMode('signin')">Sign in</button>
@@ -36,6 +41,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
           </div>
 
           <h1 class="auth__title">{{ mode() === 'signin' ? 'Welcome back' : 'Create your account' }}</h1>
+          <p class="auth__sub">{{ mode() === 'signin' ? 'Sign in to continue to your workspace.' : 'Takes a minute. Pick your role and you are in.' }}</p>
 
           <form class="stack" style="--gap: 16px" (ngSubmit)="submit()" novalidate>
             @if (mode() === 'register') {
@@ -124,7 +130,17 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
       </section>
 
       <!-- product preview (decorative), changes with the form -->
-      <section class="showcase" aria-hidden="true">
+      <section class="showcase">
+        <div class="promise">
+          <span class="promise__eyebrow">TalentPool by FiftyFive</span>
+          <p class="promise__h">The right people, on the right project, sooner.</p>
+          <ul class="promise__list">
+            <li><tp-icon name="check" [size]="16" />Ranked matches from skills and free hours</li>
+            <li><tp-icon name="check" [size]="16" />Interviews and approvals tracked in one place</li>
+            <li><tp-icon name="check" [size]="16" />Live availability for sales, candidates and managers</li>
+          </ul>
+        </div>
+        <div class="showcase__pv" aria-hidden="true">
         @if (mode() === 'signin') {
           <div class="showcase__in">
             <div class="pv pv--wide">
@@ -138,7 +154,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
             </div>
             <div class="pv">
               <div class="mock__row">
-                <span class="avatar" style="background:#D4DBFF">VS</span>
+                <span class="avatar" style="background:#D4DBFF">JC</span>
                 <div class="mock__who"><b>John Carter</b><span>.NET Lead · 20 h free</span></div>
                 <tp-ring [value]="96" [size]="56" />
               </div>
@@ -193,25 +209,32 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
             </div>
           </div>
         }
+        </div>
       </section>
     </main>
   `,
   styles: [`
     .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
-    .side { display: flex; flex-direction: column; padding: 24px 32px; min-height: 100vh; }
+    .side { display: flex; flex-direction: column; padding: 24px 32px; min-height: 100vh; background: var(--bg); }
+    :host-context([data-theme='industry']) .side { background: var(--surface); }
     .side__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 17px/1 var(--font); letter-spacing: -0.02em; color: var(--head); }
     .brand__mark { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); }
     :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
-    .form-wrap { width: 100%; max-width: 400px; margin: auto; padding: 40px 0; }
-    .mode-tabs { margin-bottom: 32px; }
+    .form-wrap { width: 100%; max-width: 440px; margin: 24px auto; padding: 32px; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+    :host-context([data-theme='ff55']) .form-wrap { border-top: 4px solid var(--primary); }
+    :host-context([data-theme='industry']) .form-wrap { box-shadow: none; padding: 24px 0; border: 0; }
+    .mbanner { display: none; }
+    .auth__sub { margin: -16px 0 24px; font: 500 14px/1.5 var(--font-ui); color: var(--muted); }
+    .form-wrap :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .mode-tabs { margin-bottom: 28px; }
     .mode-tabs button { min-height: 40px; font-size: 14px; }
-    .auth__title { margin: 0 0 24px; font: var(--w-head) 32px/1.15 var(--font); letter-spacing: var(--track-head); color: var(--head); }
+    .auth__title { margin: 0 0 24px; font-size: 30px; font: var(--w-head) 32px/1.15 var(--font); letter-spacing: var(--track-head); color: var(--head); }
     .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: none; background: none; color: var(--faint); cursor: pointer; border-radius: 999px; }
     .pw-eye:hover { color: var(--ink); background: var(--surface-2); }
     .input-icon #pw { padding-right: 44px; }
     .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    @media (max-width: 480px) { .roles { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .roles { grid-template-columns: 1fr; gap: 8px; } .role { flex-direction: row; align-items: center; padding: 10px 12px; } .role__tick { top: 50%; transform: translateY(-50%); } }
     .role { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; text-align: left; border: 1.5px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
     .role:hover { border-color: var(--input-border); }
     .role[aria-checked='true'] { border-color: var(--primary); background: var(--tint); }
@@ -240,19 +263,28 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .demo .or { margin: 16px 0 4px; }
     .demo__label { font: 600 11px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-top: 6px; }
     .demo__btn:disabled { opacity: .6; cursor: progress; }
-    .demo__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .demo__btn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; color: var(--faint); transition: border-color 140ms ease, background 140ms ease; }
+    .demo__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+    .demo__btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 44px; text-align: left; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; color: var(--faint); transition: border-color 140ms ease, background 140ms ease; }
     .demo__btn:hover { border-color: var(--primary); background: var(--tint); color: var(--link); }
     .demo__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
     .demo__text b { font: 600 13px/1.2 var(--font-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .demo__text span { font: 500 12px/1.2 var(--font-ui); color: var(--faint); }
+    .demo__text span { font: 500 11px/1.2 var(--font-ui); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .terms { margin: 20px 0 0; text-align: center; font: 500 12px/1.5 var(--font-ui); color: var(--faint); }
 
-    .showcase { background: var(--primary); display: flex; align-items: center; justify-content: center; padding: 56px; overflow: hidden; }
+    .showcase { background: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 48px 56px; overflow: hidden; color: var(--on-primary); }
+    :host-context([data-theme='industry']) .showcase { color: var(--ink); }
+    .promise, .showcase__pv { width: 100%; max-width: 640px; }
+    .promise__eyebrow { font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+    .promise__h { margin: 14px 0 18px; font: 700 clamp(28px, 3vw, 40px)/1.12 var(--font); letter-spacing: -0.02em; max-width: 18em; }
+    .promise__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .promise__list li { display: flex; align-items: center; gap: 10px; font: 600 15px/1.35 var(--font-ui); }
+    .promise__list tp-icon { flex: 0 0 auto; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.18); border-radius: 999px; }
+    :host-context([data-theme='ff55']) .promise__list tp-icon { border-radius: 0; }
+    :host-context([data-theme='industry']) .promise__list tp-icon { background: var(--tint); color: var(--primary); }
     :host-context([data-theme='industry']) .showcase { background: #f5f5f7; }
-    .showcase__in { width: 100%; max-width: 640px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; animation: rise 320ms ease both; }
+    .showcase__in { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; animation: rise 320ms ease both; }
     .showcase__in--one { grid-template-columns: 1fr; max-width: 520px; }
-    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes rise { from { transform: translateY(8px); } to { transform: none; } }
     .pv { background: var(--surface); color: var(--ink); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 18px 28px -14px rgba(0,0,40,.45); min-width: 0; }
     :host-context([data-theme='ff55']) .pv { border-radius: 0; }
     :host-context([data-theme='industry']) .pv { box-shadow: 0 12px 40px rgba(0,0,0,.08); }
@@ -299,7 +331,14 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     @media (max-width: 900px) {
       .auth { grid-template-columns: 1fr; }
       .showcase { display: none; }
-      .side { padding: 20px; }
+      .side { padding: 0 0 24px; min-height: 100vh; }
+      .side__top { padding: 16px 20px; }
+      .mbanner { display: block; padding: 20px; background: var(--primary); color: var(--on-primary); }
+      :host-context([data-theme='industry']) .mbanner { background: var(--tint); color: var(--ink); }
+      .mbanner__t { margin: 0 0 4px; font: 700 20px/1.2 var(--font); letter-spacing: -0.01em; }
+      .mbanner__s { margin: 0; font: 500 14px/1.4 var(--font-ui); opacity: .9; }
+      .form-wrap { margin: 0 auto; max-width: 480px; width: calc(100% - 32px); position: relative; top: -8px; padding: 24px 20px; }
+      :host-context([data-theme='industry']) .form-wrap { top: 0; padding: 20px 4px; }
     }
     @media (max-width: 420px) { .demo__row { grid-template-columns: 1fr; } }
   `],

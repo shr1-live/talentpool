@@ -13,6 +13,7 @@ import { ApprovalCardComponent, Decision } from '../approvals/approval-card.comp
 import { AuthService } from '../../core/auth.service';
 import { EditCandidateComponent } from './edit-candidate.component';
 import { AddMembersComponent } from './add-members.component';
+import { AddResourceComponent } from './add-resource.component';
 import { ProjectsCardComponent } from './projects-card.component';
 
 type Period = '30d' | '90d' | '12m';
@@ -26,12 +27,13 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 @Component({
   selector: 'tp-team',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent],
+  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent, AddResourceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <tp-page-header title="Team" subtitle="Your reporting structure, and every candidate: project, bandwidth, interviews and results.">
-        <button type="button" class="btn btn--primary" (click)="adding.set(true)"><tp-icon name="plus" [size]="16" /> Add people</button>
+        <button type="button" class="btn btn--secondary" (click)="addingResource.set(true)"><tp-icon name="plus" [size]="16" /> Add resource</button>
+        <button type="button" class="btn btn--primary" data-guide="team-add" (click)="adding.set(true)"><tp-icon name="plus" [size]="16" /> Add people</button>
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
@@ -198,6 +200,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     </div>
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
     <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
+    <tp-add-resource [open]="addingResource()" (closed)="addingResource.set(false)" (added)="load()" />
     <tp-add-members [open]="adding()" (closed)="adding.set(false)" (changed)="load()" />
     <tp-edit-candidate [person]="editing()" (closed)="editing.set(null)" (saved)="load()" />
   `,
@@ -242,6 +245,7 @@ export class TeamComponent implements OnInit {
   readonly sched = signal<SchedulePerson | null>(null);
   readonly ask = signal<AskPerson[]>([]);
   readonly adding = signal(false);
+  readonly addingResource = signal(false);
   /** The reporting tree as indented rows: the manager first, then everyone below, managers before Sales before candidates. */
   readonly tree = computed(() => {
     const d = this.data();

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inj
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { AddResourceComponent } from './add-resource.component';
 import { ago, availabilityBadge, initials, today } from '../../core/format';
 import { PoolEntry } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
@@ -13,11 +15,12 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <tp-page-header title="Talent pool">
+        @if (canManage()) {<button type="button" class="btn btn--primary" (click)="addingResource.set(true)"><tp-icon name="plus" [size]="16" />Add resource</button>}
         <div class="pop-anchor">
           <button type="button" class="btn btn--secondary" aria-haspopup="menu" [attr.aria-expanded]="exportOpen()" (click)="exportOpen.set(!exportOpen())"><tp-icon name="download" [size]="16" />Export<tp-icon name="chevron-down" [size]="14" /></button>
           @if (exportOpen()) {
@@ -94,6 +97,7 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
         } @else { <div style="padding: 20px"><tp-loading /></div> }
       </section>
     </div>
+    <tp-add-resource [open]="addingResource()" (closed)="addingResource.set(false)" (added)="load()" />
     <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
   `,
@@ -114,6 +118,9 @@ export class PoolComponent implements OnInit {
   private readonly live = onLiveChange(['profiles', 'approvals', 'approval', 'invite'], () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);
+  private auth = inject(AuthService);
+  readonly canManage = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
+  readonly addingResource = signal(false);
   readonly stacks = ['All', 'Angular', 'React', '.NET Core', 'Java', 'Node.js', 'Python', 'Azure', 'Kubernetes', 'SQL Server'];
   readonly tech = signal('All');
   readonly list = signal<PoolEntry[] | null>(null);

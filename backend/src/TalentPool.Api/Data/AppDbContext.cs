@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
                 if (e.Entity is Requirement r) r.IsDemo = true;
                 else if (e.Entity is Client c) c.IsDemo = true;
                 else if (e.Entity is Project pr) pr.IsDemo = true;
+                else if (e.Entity is Profile pf) pf.IsDemo = true;
             }
         return base.SaveChangesAsync(ct);
     }
