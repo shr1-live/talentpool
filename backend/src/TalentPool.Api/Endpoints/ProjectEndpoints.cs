@@ -94,6 +94,34 @@ public static class ProjectEndpoints
             await notify.PingAsync(new[] { c.Id, me.Id }, "profiles", ct);
             return Results.Ok(c.ToDto());
         }
+        // People nobody manages yet, so a manager can add them to their team.
+        team.MapGet("/members/unassigned", async (CurrentUser cu, AppDbContext db, CancellationToken ct) =>
+        {
+            var me = await cu.GetAsync(ct);
+            var above = new HashSet<Guid>(); // the manager's own bosses can't be added under them
+            var parents = await db.Profiles.AsNoTracking().Where(p => p.ManagerId != null).ToDictionaryAsync(p => p.Id, p => p.ManagerId!.Value, ct);
+            for (var cur = me.Id; parents.TryGetValue(cur, out var up) && above.Add(up); cur = up) { }
+            var list = await db.Profiles.AsNoTracking().Where(p => p.Active && p.ManagerId == null && p.Role != Roles.Admin && p.Id != me.Id)
+                .OrderBy(p => p.FullName).Select(p => new UnassignedDto(p.Id, p.FullName, p.Role, p.Title, p.Email, p.Location, p.YearsExperience)).ToListAsync(ct);
+            return list.Where(p => !above.Contains(p.Id)).ToArray();
+        });
+
+        team.MapPost("/members/{id:guid}/claim", async (Guid id, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        {
+            var me = await cu.GetAsync(ct);
+            var c = await db.Profiles.FirstOrDefaultAsync(p => p.Id == id && p.Role != Roles.Admin && p.Active, ct);
+            if (c is null) return Results.NotFound();
+            if (c.Id == me.Id) return Results.BadRequest(new { error = "You can't add yourself." });
+            if (c.ManagerId is not null && c.ManagerId != me.Id) return Results.BadRequest(new { error = "That person already has a manager. Ask them to change it, or ask an admin." });
+            if (await TeamScope.WouldLoopAsync(db, c.Id, me.Id, ct)) return Results.BadRequest(new { error = "That would make someone their own boss." });
+            c.ManagerId = me.Id;
+            c.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            await notify.SendAsync(new[] { c.Id }, NotificationTypes.System, $"{me.FullName} added you to their team",
+                "You now report to them. You can change this on your profile or account page.", sender: me, ct: ct, sendEmail: false);
+            await notify.PingAsync(new[] { c.Id, me.Id }, "profiles", ct);
+            return Results.Ok(c.ToDto());
+        });
         team.MapPut("/members/{id:guid}", EditMember);
         team.MapPut("/candidates/{id:guid}", EditMember);
     }

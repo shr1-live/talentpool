@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  Activity, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
+  Activity, UnassignedPerson, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
   Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
@@ -148,6 +148,8 @@ export class ApiService {
   }
 
   // ---------------------------------------------------------------- reporting lines and projects
+  unassignedPeople(): Observable<UnassignedPerson[]> { return this.http.get<UnassignedPerson[]>(this.url('/api/team/members/unassigned')); }
+  claimMember(id: string): Observable<Profile> { return this.http.post<Profile>(this.url(`/api/team/members/${id}/claim`), {}); }
   managers(): Observable<ManagerOption[]> { return this.http.get<ManagerOption[]>(this.url('/api/directory/managers')); }
   activeProjects(): Observable<ProjectInfo[]> { return this.http.get<ProjectInfo[]>(this.url('/api/directory/projects')); }
   teamProjects(): Observable<ProjectInfo[]> { return this.http.get<ProjectInfo[]>(this.url('/api/team/projects')); }

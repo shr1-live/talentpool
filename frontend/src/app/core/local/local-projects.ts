@@ -99,6 +99,18 @@ export function projectRoutes(db: Db, req: HttpRequest<unknown>, path: string, s
     deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
     return projectList(db).find(x => x.id === p.id);
   }
+  if (path === '/api/team/members/unassigned' && m === 'GET')
+    return db.profiles.filter(p => p.role !== 'admin' && !p.managerId && p.id !== self.id)
+      .map(p => ({ id: p.id, fullName: p.fullName, role: p.role, title: p.title ?? null, email: p.email ?? null, location: p.location ?? null, yearsExperience: p.yearsExperience ?? 0 }));
+  if ((seg = path.match(/^\/api\/team\/members\/([^/]+)\/claim$/)) && m === 'POST') {
+    const c = db.profiles.find(p => p.id === seg![1] && p.role !== 'admin');
+    if (!c) throw failWith(404, 'Not found.');
+    if (c.managerId && c.managerId !== self.id) throw failWith(400, 'That person already has a manager. Ask them to change it, or ask an admin.');
+    c.managerId = self.id;
+    deps.save(db);
+    deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
+    return deps.profileDto(db, c);
+  }
   if ((seg = path.match(/^\/api\/team\/(?:candidates|members)\/([^/]+)$/)) && m === 'PUT') {
     const c = db.profiles.find(p => p.id === seg![1] && p.role !== 'admin');
     if (!c) throw failWith(404, 'Not found.');
