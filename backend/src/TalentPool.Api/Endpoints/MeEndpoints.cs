@@ -60,21 +60,7 @@ public static class MeEndpoints
 
             if (req.Skills is not null || req.Learning is not null)
             {
-                var has = req.Skills is null ? me.Skills.Where(s => s.Kind == SkillKinds.Has).Select(s => s.SkillId).ToList() : await catalog.ResolveOrCreateAsync(db, req.Skills, ct);
-                var learning = req.Learning is null ? me.Skills.Where(s => s.Kind == SkillKinds.Learning).Select(s => s.SkillId).ToList() : await catalog.ResolveOrCreateAsync(db, req.Learning, ct);
-                learning = learning.Except(has).ToList(); // a skill you have isn't one you're learning
-                // Diff instead of clear-and-add so EF never tracks two rows with the same key.
-                var desired = has.Select(id => (Id: id, Kind: SkillKinds.Has))
-                    .Concat(learning.Select(id => (Id: id, Kind: SkillKinds.Learning)))
-                    .ToDictionary(x => x.Id, x => x.Kind);
-                foreach (var gone in me.Skills.Where(s => !desired.ContainsKey(s.SkillId)).ToList())
-                {
-                    me.Skills.Remove(gone);
-                    db.ProfileSkills.Remove(gone);
-                }
-                foreach (var kept in me.Skills) kept.Kind = desired[kept.SkillId];
-                foreach (var (id, kind) in desired.Where(d => me.Skills.All(s => s.SkillId != d.Key)).Select(d => (d.Key, d.Value)).ToList())
-                    me.Skills.Add(new ProfileSkill { ProfileId = me.Id, SkillId = id, Kind = kind, Source = "manual", CreatedAt = DateTimeOffset.UtcNow });
+                await TeamScope.SetSkillsAsync(db, catalog, me, req.Skills, req.Learning, ct);
             }
             me.UpdatedAt = DateTimeOffset.UtcNow;
             me.TrackAvailability(me.UpdatedAt);

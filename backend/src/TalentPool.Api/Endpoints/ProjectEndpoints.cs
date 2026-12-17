@@ -3,6 +3,7 @@ using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
 using TalentPool.Api.Domain;
+using TalentPool.Api.Matching;
 using TalentPool.Api.Services;
 
 namespace TalentPool.Api.Endpoints;
@@ -55,14 +56,21 @@ public static class ProjectEndpoints
             return Results.Ok((await ProjectsAsync(db, ct)).First(x => x.Id == id));
         });
 
-        // A manager edits a candidate: reporting line, project, role on it, hours and end date.
-        team.MapPut("/candidates/{id:guid}", async (Guid id, EditCandidateRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        // A manager edits anyone in their reporting tree (an admin: anyone): name, title, location, years, skills,
+        // reporting line, project, role on it, hours and end date. /candidates/{id} is the same endpoint under its old name.
+        async Task<IResult> EditMember(Guid id, EditCandidateRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, SkillCatalog catalog, CancellationToken ct)
         {
             var me = await cu.GetAsync(ct);
-            var c = await db.Profiles.FirstOrDefaultAsync(p => p.Id == id && p.Role == Roles.Candidate, ct);
+            var c = await db.Profiles.Include(p => p.Skills).FirstOrDefaultAsync(p => p.Id == id && p.Role != Roles.Admin, ct);
             if (c is null) return Results.NotFound();
+            if (c.Id == me.Id) return Results.BadRequest(new { error = "Edit your own details from your profile or account page." });
+            var scope = await TeamScope.VisibleAsync(db, me, ct);
+            if (scope is not null && !scope.Contains(c.Id)) return Results.Json(new { error = "That person is not in your team. They need to choose you as their manager first." }, statusCode: 403);
             if (body.HoursBooked is < 0 or > 40) return Results.BadRequest(new { error = "Hours booked must be between 0 and 40." });
-            if (body.ProjectRole?.Trim().Length > Limits.Text || body.Title?.Trim().Length > Limits.Text) return Results.BadRequest(new { error = $"Use at most {Limits.Text} characters." });
+            if (body.YearsExperience is < 0 or > 50) return Results.BadRequest(new { error = "Years of experience must be between 0 and 50." });
+            if (body.ProjectRole?.Trim().Length > Limits.Text || body.Title?.Trim().Length > Limits.Text || body.Location?.Trim().Length > Limits.Text) return Results.BadRequest(new { error = $"Use at most {Limits.Text} characters." });
+            if (body.FullName?.Trim().Length > Limits.Name) return Results.BadRequest(new { error = $"Use at most {Limits.Name} characters for the name." });
+            if ((body.Skills?.Length ?? 0) > 60 || (body.Learning?.Length ?? 0) > 60) return Results.BadRequest(new { error = "Use at most 60 skills." });
             var error = await ApplyAsync(db, c, body.ManagerId, body.ProjectId, null, me.Id, ct);
             if (error is not null) return Results.BadRequest(new { error });
             if (body.ProjectEndDate is not null)
@@ -71,17 +79,23 @@ public static class ProjectEndpoints
                 else if (DateOnly.TryParseExact(body.ProjectEndDate, "yyyy-MM-dd", out var end)) c.ProjectEndDate = end;
                 else return Results.BadRequest(new { error = "Use a valid end date." });
             }
+            if (body.FullName is { Length: > 0 }) c.FullName = body.FullName.Trim();
             if (body.ProjectRole is not null) c.ProjectRole = body.ProjectRole.Trim();
             if (body.Title is not null) c.Title = body.Title.Trim();
+            if (body.Location is not null) c.Location = body.Location.Trim();
+            if (body.YearsExperience is { } y) c.YearsExperience = y;
             if (body.OpenToWork is { } o) c.OpenToWork = o;
+            if (body.Skills is not null || body.Learning is not null) await TeamScope.SetSkillsAsync(db, catalog, c, body.Skills, body.Learning, ct);
             if (body.HoursBooked is { } h) { c.HoursBooked = (short)h; c.TrackAvailability(DateTimeOffset.UtcNow); }
             c.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
-            await notify.SendAsync(new[] { c.Id }, NotificationTypes.System, $"{me.FullName} updated your project details",
-                $"Project: {c.CurrentProject ?? "none"} · {c.HoursBooked} h/week booked. Check your profile if anything looks wrong.", sender: me, ct: ct, sendEmail: false);
+            await notify.SendAsync(new[] { c.Id }, NotificationTypes.System, $"{me.FullName} updated your details",
+                $"Project: {c.CurrentProject ?? "none"} · reports to {(c.ManagerId is null ? "nobody yet" : "your manager")}. Check your profile if anything looks wrong.", sender: me, ct: ct, sendEmail: false);
             await notify.PingAsync(new[] { c.Id, me.Id }, "profiles", ct);
             return Results.Ok(c.ToDto());
-        });
+        }
+        team.MapPut("/members/{id:guid}", EditMember);
+        team.MapPut("/candidates/{id:guid}", EditMember);
     }
 
     public static async Task<ManagerOptionDto[]> ManagersAsync(AppDbContext db, CancellationToken ct)
@@ -130,7 +144,11 @@ public static class ProjectEndpoints
         if (managerId is not null)
         {
             if (managerId.Length == 0) person.ManagerId = null;
-            else if (Guid.TryParse(managerId, out var mid) && mid != person.Id && await IsManagerAsync(db, mid, ct)) person.ManagerId = mid;
+            else if (Guid.TryParse(managerId, out var mid) && mid != person.Id && await IsManagerAsync(db, mid, ct))
+            {
+                if (await TeamScope.WouldLoopAsync(db, person.Id, mid, ct)) return "That would make someone their own boss. Pick a manager who does not report to this person.";
+                person.ManagerId = mid;
+            }
             else return "Pick a manager or team lead from the list.";
         }
         Project? chosen = null;

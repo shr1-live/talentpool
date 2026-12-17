@@ -190,7 +190,8 @@ export interface ResumeListItem { requirementId: string | null; title: string; c
 export interface ResumeAiReview { score: number; strengths: string[]; gaps: string[]; suggestions: string[]; }
 
 // ---------------------------------------------------------------- team (manager view)
-export interface TeamMember { id: string; fullName: string; role: Role; title: string | null; requirements: number; openRequirements: number; shortlisted: number; interviews: number; selected: number; joined: number; avgDaysToShortlist: number | null; lastActivity: string | null; }
+export interface TeamMember { id: string; fullName: string; role: Role; title: string | null; requirements: number; openRequirements: number; shortlisted: number; interviews: number; selected: number; joined: number; avgDaysToShortlist: number | null; lastActivity: string | null;
+  managerId?: string | null; managerName?: string | null; location?: string | null; yearsExperience?: number; email?: string | null; }
 export interface CandidateTrack { id: string; fullName: string; title: string | null; interviews: number; appeared: number; noShows: number; selected: number; rejected: number; inProgress: number; rounds: number; lastInterview: string | null; lastOutcome: string | null; avgTech: number | null; avgComm: number | null; allocations: number;
   upcoming: number; nextInterview: string | null; freeHours: number; currentProject: string | null; projectEndDate: string | null; approval: ApprovalStatus | null;
   hoursBooked: number; projectRole: string | null; yearsExperience: number; location: string | null; openToWork: boolean; skills: string[] | null; availableSince: string | null; email: string | null;
@@ -220,4 +221,7 @@ export interface ManagerOption { id: string; fullName: string; title: string | n
 export interface ProjectInfo { id: string; name: string; client: string | null; managerId: string | null; managerName: string | null; status: 'active' | 'closed'; members: number; hoursBooked: number; }
 export interface SaveProject { name: string; client?: string | null; managerId?: string | null; status?: 'active' | 'closed'; }
 /** A manager edits a candidate. For managerId, projectId and projectEndDate: '' clears, omit to leave as is. */
-export interface EditCandidate { managerId?: string; projectId?: string; projectRole?: string; hoursBooked?: number; projectEndDate?: string; title?: string; openToWork?: boolean; }
+export interface EditCandidate { managerId?: string; projectId?: string; projectRole?: string; hoursBooked?: number; projectEndDate?: string; title?: string; openToWork?: boolean;
+  fullName?: string; yearsExperience?: number; location?: string; skills?: string[]; learning?: string[]; }
+/** Someone a manager can edit: a candidate from the tracker, or a Sales person or manager from the team table. */
+export type EditablePerson = (CandidateTrack & { kind: 'candidate' }) | { kind: 'member'; id: string; fullName: string; title: string | null; managerId: string | null; location: string | null; yearsExperience: number };
