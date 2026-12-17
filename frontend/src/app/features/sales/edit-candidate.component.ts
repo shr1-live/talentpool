@@ -46,11 +46,22 @@ import { DialogComponent, SkillEditorComponent } from '../../shared/ui';
         <div class="card__foot">
           <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="save()">{{ busy() ? 'Saving…' : 'Save changes' }}</button>
           <button type="button" class="btn btn--ghost" (click)="closed.emit()">Cancel</button>
+          <span class="grow"></span>
+          @if (!confirmRemove()) {<button type="button" class="btn btn--ghost btn--danger" (click)="confirmRemove.set(true)">Remove from pool</button>}
         </div>
+        @if (confirmRemove()) {
+          <div class="remove" role="alert">
+            <p class="small" style="margin:0"><b>Remove {{ person()!.fullName }} from the pool?</b> They disappear from the pool, matching and your team. Their history is kept, and an admin can turn them back on in Admin &gt; Users.@if (person()!.kind === 'candidate') { If they have an account, they cannot sign in until then.}</p>
+            <div class="row" style="gap: 8px; margin-top: 10px">
+              <button type="button" class="btn btn--danger btn--sm" [disabled]="busy()" (click)="remove()">Yes, remove</button>
+              <button type="button" class="btn btn--ghost btn--sm" (click)="confirmRemove.set(false)">Keep</button>
+            </div>
+          </div>
+        }
       }
     </tp-dialog>
   `,
-  styles: [`.check { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); min-height: 44px; }`],
+  styles: [`.remove { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--alert); border-radius: var(--r-card); background: var(--surface); } .btn--danger { color: var(--alert); } .btn--danger.btn--sm { background: var(--alert); color: #fff; border-color: var(--alert); } .check { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); min-height: 44px; }`],
 })
 export class EditCandidateComponent {
   private api = inject(ApiService);
@@ -63,6 +74,7 @@ export class EditCandidateComponent {
   readonly managers = signal<ManagerOption[]>([]);
   readonly projects = signal<ProjectInfo[]>([]);
   readonly busy = signal(false);
+  readonly confirmRemove = signal(false);
   managerId = '';
   fullName = '';
   title = '';
@@ -80,6 +92,7 @@ export class EditCandidateComponent {
       const c = this.person();
       if (!c) return;
       untracked(() => {
+        this.confirmRemove.set(false);
         this.managerId = c.managerId ?? '';
         this.fullName = c.fullName;
         this.title = c.title ?? '';
@@ -97,6 +110,15 @@ export class EditCandidateComponent {
         }
         this.api.managers().subscribe({ next: m => this.managers.set(m) });
       });
+    });
+  }
+
+  remove() {
+    const c = this.person()!;
+    this.busy.set(true);
+    this.api.removeMember(c.id).subscribe({
+      next: () => { this.busy.set(false); this.ui.say(`${c.fullName} was removed from the pool.`); this.saved.emit(); this.closed.emit(); },
+      error: e => { this.busy.set(false); this.ui.fail(this.ui.errorText(e)); },
     });
   }
 

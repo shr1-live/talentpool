@@ -99,6 +99,29 @@ export function projectRoutes(db: Db, req: HttpRequest<unknown>, path: string, s
     deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
     return projectList(db).find(x => x.id === p.id);
   }
+  if (path === '/api/team/resources' && m === 'POST') {
+    const name = typeof b['fullName'] === 'string' ? (b['fullName'] as string).trim() : '';
+    if (!name || name.length > 120) throw failWith(400, 'Give the person a name (at most 120 characters).');
+    const email = typeof b['email'] === 'string' && (b['email'] as string).trim() ? (b['email'] as string).trim().toLowerCase() : `resource-${Math.random().toString(36).slice(2)}@no-email.invalid`;
+    if (db.profiles.some(p => p.email === email)) throw failWith(400, 'Someone with that email is already in TalentPool. Use Add people to find them.');
+    const id = crypto.randomUUID();
+    const made = { ...db.profiles.find(p => p.role === 'candidate')!, id, email, fullName: name, title: (b['title'] as string) || null, location: (b['location'] as string) || null,
+      yearsExperience: Number(b['yearsExperience'] ?? 0), hoursBooked: Math.round(Number(b['hoursBooked'] ?? 0)), managerId: self.role === 'admin' ? null : self.id,
+      projectId: null, currentProject: null, projectRole: null, projectEndDate: null, openToWork: true, skills: [], learning: [], updatedAt: new Date().toISOString() } as typeof db.profiles[number];
+    db.profiles.push(made);
+    deps.save(db);
+    deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
+    return deps.profileDto(db, made);
+  }
+  if ((seg = path.match(/^\/api\/team\/members\/([^/]+)$/)) && m === 'DELETE') {
+    const i = db.profiles.findIndex(p => p.id === seg![1] && p.role !== 'admin');
+    if (i < 0) throw failWith(404, 'Not found.');
+    if (db.profiles[i]!.id === self.id) throw failWith(400, 'You can\'t remove yourself.');
+    db.profiles.splice(i, 1);
+    deps.save(db);
+    deps.emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
+    return null;
+  }
   if (path === '/api/team/members/unassigned' && m === 'GET')
     return db.profiles.filter(p => p.role !== 'admin' && !p.managerId && p.id !== self.id)
       .map(p => ({ id: p.id, fullName: p.fullName, role: p.role, title: p.title ?? null, email: p.email ?? null, location: p.location ?? null, yearsExperience: p.yearsExperience ?? 0 }));
