@@ -60,34 +60,33 @@ import { SalesState } from './sales-state.service';
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
-                <thead><tr><th>Person</th>@if (hasScores()) {<th class="r" title="Match for the selected requirement">Match</th>}<th>Skills</th><th>Current project</th><th style="width: 170px">Bandwidth</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Person</th>@if (hasScores()) {<th class="r" title="Match for the selected requirement">Match</th>}<th>Top skills</th><th>Availability</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
-                      <td><div class="row row--nowrap" style="gap: 12px"><span class="avatar avatar--sm" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
-                        <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · updated {{ ago(p.updatedAt) }}</div>
-                          @if (badge(p); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
-                          @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
-                          @if (p.approval === 'pending') {<span class="chip chip--sm chip--tint">Waiting for lead</span>}
-                          @else if (p.approval === 'approved') {<span class="chip chip--sm chip--good">Lead approved</span>}
-                          @else if (p.approval === 'declined') {<span class="chip chip--sm chip--warn">Lead declined</span>}
-                        </div></div></td>
+                      <td><div class="row row--nowrap" style="gap: 14px"><span class="avatar" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
+                        <div class="who"><div class="who__n">{{ p.name }}</div><div class="who__t">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs</div></div></div></td>
                       @if (hasScores()) {
                         <td class="r">@if (scoreOf(p.profileId); as m) {<div class="ms" [attr.data-fit]="m.total >= 80 ? 'high' : m.total >= 60 ? 'mid' : 'low'"><tp-ring [value]="m.total" [size]="52" /><span class="tiny">{{ m.mustHit.length }}/{{ m.mustHit.length + m.missing.length }} must-have</span></div>} @else {<span class="tiny">–</span>}</td>
                       }
-                      <td><div class="chips" style="min-width: 240px">
-                        @for (s of p.skills.slice(0, 5); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
-                        @if (p.skills.length > 5) {<span class="chip">+{{ p.skills.length - 5 }}</span>}
-                        @for (s of p.learning.slice(0, 2); track s) {<span class="chip chip--learn">{{ s }}</span>}
+                      <td><div class="chips">
+                        @for (s of p.skills.slice(0, 3); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
+                        @if (p.skills.length > 3) {<span class="chip chip--more" [title]="p.skills.slice(3).join(', ')">+{{ p.skills.length - 3 }}</span>}
                       </div></td>
-                      <td class="small">{{ p.currentProject ?? 'Available' }}</td>
-                      <td><div class="stack" style="--gap: 6px"><div class="row row--between"><span class="tiny">{{ p.hoursBooked }} h booked</span><span class="tiny strong" [style.color]="p.freeHours >= 16 ? 'var(--good)' : 'var(--warn)'">{{ p.freeHours }} h free</span></div>
-                        <div class="track"><span [style.width.%]="p.hoursBooked / 40 * 100"></span></div></div></td>
-                      <td class="r num nowrap"><span class="strong">{{ p.interviewsAppeared }}</span> attended@if (p.upcomingInterviews) {<div class="tiny">{{ p.upcomingInterviews }} ahead</div>}</td>
+                      <td><div class="av">
+                        <div class="av__top"><b [style.color]="p.freeHours >= 16 ? 'var(--good)' : 'var(--warn)'">{{ p.freeHours }} h free</b>
+                          @if (badge(p); as b) {<span class="av__sub">{{ b.text }}</span>} @else {<span class="av__sub">{{ p.currentProject ?? 'Available' }}</span>}</div>
+                        <div class="track"><span [style.width.%]="p.hoursBooked / 40 * 100"></span></div>
+                        @if (p.approval === 'pending') {<span class="chip chip--sm chip--tint">Waiting for lead</span>}
+                        @else if (p.approval === 'approved') {<span class="chip chip--sm chip--good">Lead approved</span>}
+                        @else if (p.approval === 'declined') {<span class="chip chip--sm chip--warn">Lead declined</span>}
+                        @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
+                      </div></td>
+                      <td class="r num nowrap"><span class="strong">{{ p.interviewsAppeared }}</span><div class="tiny">attended@if (p.upcomingInterviews) { · {{ p.upcomingInterviews }} ahead}</div></td>
                       <td><div class="acts">
                         <button type="button" class="btn btn--secondary btn--sm" [disabled]="p.approval === 'pending'" (click)="ask.set([{ profileId: p.profileId, name: p.name }])" [attr.aria-label]="'Ask a lead if ' + p.name + ' is free'">Ask lead</button>
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="sched.set({ profileId: p.profileId, name: p.name })" [attr.aria-label]="'Schedule an interview for ' + p.name">Schedule</button>
-                        <a class="link-sm nowrap" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name">Portfolio</a>
+                        <button type="button" class="btn btn--primary btn--sm" (click)="sched.set({ profileId: p.profileId, name: p.name })" [attr.aria-label]="'Schedule an interview for ' + p.name">Schedule</button>
+                        <a class="icon-btn icon-btn--sm" [routerLink]="['/print/portfolio', p.profileId]" [attr.aria-label]="'Portfolio for ' + p.name" title="Portfolio"><tp-icon name="user" [size]="16" /></a>
                       </div></td>
                     </tr>
                   }
@@ -112,6 +111,11 @@ import { SalesState } from './sales-state.service';
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
   `,
   styles: [`
+    .who { min-width: 180px; } .who__n { font: 700 15px/1.3 var(--font); color: var(--ink); } .who__t { font: 500 13px/1.4 var(--font-ui); color: var(--muted); margin-top: 2px; }
+    .av { display: grid; gap: 6px; min-width: 170px; } .av__top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 13px var(--font-ui); } .av__sub { font: 500 12px var(--font-ui); color: var(--muted); }
+    .av .chip--sm { justify-self: start; }
+    .chip--more { background: transparent; border: 1px dashed var(--hair); color: var(--muted); }
+    :host ::ng-deep .table td { padding-top: 18px; padding-bottom: 18px; vertical-align: middle; }
     .rq { display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
     .ms { white-space: nowrap; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
     .acts { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
