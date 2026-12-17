@@ -82,8 +82,8 @@ public sealed class DashboardService(AppDbContext db)
         var funnel = new[]
         {
             new FunnelStepDto("Matched automatically", await db.MatchScores.CountAsync(m => reqIdsInPeriod.Contains(m.RequirementId) && m.Total >= 50, ct)),
-            new FunnelStepDto("Notified", await db.Notifications.CountAsync(n => n.CreatedAt >= since && (n.Type == NotificationTypes.Match || n.Type == NotificationTypes.Note), ct)),
-            new FunnelStepDto("Interested", await db.Interests.CountAsync(i => i.CreatedAt >= since, ct)),
+            new FunnelStepDto("Notified", await db.Notifications.CountAsync(n => n.CreatedAt >= since && n.RequirementId != null && reqIdsInPeriod.Contains(n.RequirementId.Value) && (n.Type == NotificationTypes.Match || n.Type == NotificationTypes.Note), ct)),
+            new FunnelStepDto("Interested", await db.Interests.CountAsync(i => i.CreatedAt >= since && reqIdsInPeriod.Contains(i.RequirementId), ct)),
             new FunnelStepDto("Shortlisted", shortlistDays.Count),
             new FunnelStepDto("Appeared for interview", appeared),
             new FunnelStepDto("Selected", selected),
