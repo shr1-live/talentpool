@@ -53,6 +53,24 @@ import { SalesState } from './sales-state.service';
         </div>
       </div>
 
+      @if (top3().length) {
+        <aside class="float" aria-label="Top 3 matches">
+          @if (barMin()) {
+            <button type="button" class="float__pill" (click)="barMin.set(false)"><tp-icon name="trophy" [size]="15" />Top 3 matches</button>
+          } @else {
+            <div class="float__bar">
+              <span class="float__t"><tp-icon name="trophy" [size]="15" />Top 3</span>
+              @for (m of top3(); track m.profileId; let i = $index) {
+                <button type="button" class="float__chip" [attr.data-fit]="m.total >= 80 ? 'high' : m.total >= 60 ? 'mid' : 'low'" (click)="sched.set({ profileId: m.profileId, name: m.name })" [attr.aria-label]="'Schedule ' + m.name + ', ' + m.total + ' percent match'" title="Schedule an interview">
+                  <b>{{ m.name.split(' ')[0] }}</b><i>{{ m.total }}%</i>
+                </button>
+              }
+              <button type="button" class="icon-btn icon-btn--sm" aria-label="Hide top 3" (click)="barMin.set(true)"><tp-icon name="x" [size]="14" /></button>
+            </div>
+          }
+        </aside>
+      }
+
       <section class="card card--flush">
         <div class="card__head" style="padding: 16px 20px"><span class="strong">{{ list()?.length ?? 0 }} people</span>
           @if (pages() > 1) {<span class="small num">{{ page() * size + 1 }}–{{ min((page() + 1) * size, list()!.length) }} of {{ list()!.length }}</span>}</div>
@@ -60,15 +78,12 @@ import { SalesState } from './sales-state.service';
           @if (rows.length) {
             <div class="scroll-x">
               <table class="table">
-                <thead><tr><th>Person</th>@if (hasScores()) {<th class="r" title="Match for the selected requirement">Match</th>}<th>Top skills</th><th>Availability</th><th class="r" title="Interviews attended / still ahead">Interviews</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th>Person</th><th>Top skills</th><th>Availability</th><th class="r" title="Interviews attended / still ahead">Interviews</th>@if (hasScores()) {<th class="r" title="Match for the selected requirement">Match</th>}<th><span class="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
                       <td><div class="row row--nowrap" style="gap: 14px"><span class="avatar" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
                         <div class="who"><div class="who__n">{{ p.name }}</div><div class="who__t">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs</div></div></div></td>
-                      @if (hasScores()) {
-                        <td class="r">@if (scoreOf(p.profileId); as m) {<div class="ms" [attr.data-fit]="m.total >= 80 ? 'high' : m.total >= 60 ? 'mid' : 'low'"><tp-ring [value]="m.total" [size]="52" /><span class="tiny">{{ m.mustHit.length }}/{{ m.mustHit.length + m.missing.length }} must-have</span></div>} @else {<span class="tiny">–</span>}</td>
-                      }
                       <td><div class="chips">
                         @for (s of p.skills.slice(0, 3); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
                         @if (p.skills.length > 3) {<span class="chip chip--more" [title]="p.skills.slice(3).join(', ')">+{{ p.skills.length - 3 }}</span>}
@@ -83,6 +98,9 @@ import { SalesState } from './sales-state.service';
                         @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
                       </div></td>
                       <td class="r num nowrap"><span class="strong">{{ p.interviewsAppeared }}</span><div class="tiny">attended@if (p.upcomingInterviews) { · {{ p.upcomingInterviews }} ahead}</div></td>
+                      @if (hasScores()) {
+                        <td class="r">@if (scoreOf(p.profileId); as m) {<div class="ms" [attr.data-fit]="m.total >= 80 ? 'high' : m.total >= 60 ? 'mid' : 'low'"><tp-ring [value]="m.total" [size]="52" /><span class="tiny">{{ m.mustHit.length }}/{{ m.mustHit.length + m.missing.length }} must-have</span></div>} @else {<span class="tiny">–</span>}</td>
+                      }
                       <td><div class="acts">
                         <button type="button" class="btn btn--secondary btn--sm" [disabled]="p.approval === 'pending'" (click)="ask.set([{ profileId: p.profileId, name: p.name }])" [attr.aria-label]="'Ask a lead if ' + p.name + ' is free'">Ask lead</button>
                         <button type="button" class="btn btn--primary btn--sm" (click)="sched.set({ profileId: p.profileId, name: p.name })" [attr.aria-label]="'Schedule an interview for ' + p.name">Schedule</button>
@@ -116,6 +134,14 @@ import { SalesState } from './sales-state.service';
     .av .chip--sm { justify-self: start; }
     .chip--more { background: transparent; border: 1px dashed var(--hair); color: var(--muted); }
     :host ::ng-deep .table td { padding-top: 18px; padding-bottom: 18px; vertical-align: middle; }
+    .float { position: fixed; left: 24px; bottom: 24px; z-index: 40; }
+    .float__bar, .float__pill { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--hair); border-radius: 999px; padding: 6px 8px 6px 14px; box-shadow: 0 10px 30px -8px rgba(0,0,60,.4); }
+    .float__pill { cursor: pointer; font: 700 13px var(--font-ui); color: var(--link); padding: 10px 16px; }
+    .float__t { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--font-ui); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .float__chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--hair); background: var(--tint); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: 600 13px var(--font-ui); color: var(--ink); }
+    .float__chip i { font-style: normal; font-weight: 700; color: var(--link); } .float__chip[data-fit='high'] i { color: var(--good); } .float__chip[data-fit='low'] i { color: var(--warn); }
+    .float__chip:hover { border-color: var(--primary); }
+    @media (max-width: 720px) { .float { left: 12px; right: 12px; bottom: 76px; } .float__bar { flex-wrap: wrap; border-radius: 16px; } }
     .rq { display: flex; flex-direction: column; gap: 2px; min-width: 240px; }
     .ms { white-space: nowrap; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
     .acts { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
@@ -143,6 +169,8 @@ export class PoolComponent implements OnInit {
   private readonly raw = signal<PoolEntry[] | null>(null);
   private readonly scores = signal<Map<string, Match>>(new Map());
   readonly hasScores = computed(() => this.scores().size > 0);
+  readonly barMin = signal(false);
+  readonly top3 = computed(() => [...this.scores().values()].sort((a, b) => b.total - a.total).slice(0, 3));
   scoreOf(id: string) { return this.scores().get(id); }
   /** With a requirement chosen, the best match comes first. */
   readonly list = computed(() => {
