@@ -23,7 +23,10 @@ Use them for focused work; each knows its folder and rules.
 | `database` | New migrations, seed data, query performance in `database/` |
 | `matching-engine` | Anything that changes how candidates are scored or ranked |
 | `devops` | Docker, CI, Render, Vercel, Supabase configuration |
+| `code-reviewer` | Read-only review of the diff for bugs, weak tests and contract drift (run before every PR) |
+| `security-reviewer` | Read-only review for secrets, roles, data leaks between candidates, uploads (run before every PR) |
 | `qa-reviewer` | Reviewing a change against AGENTS.md before you call it done |
+| `architect` | Plan and scenario list before a non-trivial change |
 | `ux-designer` | Copy, layout and theme checks against `docs/DESIGN.md` |
 
 ## Slash commands (`.claude/commands/`)

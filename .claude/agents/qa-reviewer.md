@@ -14,3 +14,5 @@ Check
 5. Scoring changes have tests and `docs/MATCHING.md` updates.
 6. UI uses theme variables only; works in `ff55` and `industry`; usable at 390px; buttons/labels/aria correct.
 7. Times stored in UTC; no secrets; no leftover debug code.
+8. The PR lists its scenarios and the result of each (AGENTS.md "Git flow" rule 7). Were real files and natural questions used, not text written to match the code? Were the database rows and live logs read after a live action, and each role tested (through the UI where there is one)? If a role, file type or size was skipped, the PR must say so.
+9. Anything that talks to another service (Atlas): long timeout, retry on 429 and 502-504, and no file kept only on the host disk.
