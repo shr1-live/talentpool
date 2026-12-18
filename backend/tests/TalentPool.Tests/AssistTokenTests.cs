@@ -199,3 +199,51 @@ public class AssistLabelProofTests
         Assert.StartsWith("p-", docs[0].Label);
     }
 }
+
+public class AssistKeyPasteTests
+{
+    private static string Mangle(string name) => name switch
+    {
+        "literal-n" => AssistTestKit.Pem.Replace("\r", "").Replace("\n", "\\n"),
+        "quoted" => "\"" + AssistTestKit.Pem.Replace("\r", "").Replace("\n", "\\n") + "\"",
+        "spaces" => AssistTestKit.Pem.Replace("\r", "").Replace("\n", " "),
+        "no-line-breaks-body" => "-----BEGIN PRIVATE KEY-----" + string.Concat(AssistTestKit.Pem.Split('\n').Skip(1).SkipLast(1).Select(l => l.Trim())) + "-----END PRIVATE KEY-----",
+        "body-only" => string.Concat(AssistTestKit.Pem.Split('\n').Skip(1).SkipLast(1).Select(l => l.Trim())),
+        "crlf-and-padding" => "\n  " + AssistTestKit.Pem.Replace("\n", "\r\n") + "  \n",
+        _ => AssistTestKit.Pem,
+    };
+
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("literal-n")]
+    [InlineData("quoted")]
+    [InlineData("spaces")]
+    [InlineData("no-line-breaks-body")]
+    [InlineData("body-only")]
+    [InlineData("crlf-and-padding")]
+    public void A_pasted_key_in_any_common_shape_still_signs_tokens(string shape)
+    {
+        using var svc = AssistTestKit.Tokens(AssistTestKit.Options(Mangle(shape)));
+        Assert.True(svc.Enabled);
+        var (token, _) = svc.Mint("aaaa", new[] { "p-1" }, AssistTokenService.ScopeAsk);
+        using var pub = RSA.Create(); pub.ImportRSAPublicKey(AssistTestKit.PublicKey, out _);
+        Assert.True(AssistTestKit.Verify(token, pub));
+    }
+
+    [Fact]
+    public void A_pkcs1_key_also_works()
+    {
+        using var k = RSA.Create(2048);
+        using var svc = AssistTestKit.Tokens(AssistTestKit.Options(k.ExportRSAPrivateKeyPem()));
+        Assert.True(svc.Enabled);
+    }
+
+    [Theory]
+    [InlineData("not a key at all")]
+    [InlineData("-----BEGIN PRIVATE KEY-----AAAA-----END PRIVATE KEY-----")]
+    public void Garbage_leaves_the_assistant_off_and_does_not_throw(string pem)
+    {
+        using var svc = AssistTestKit.Tokens(AssistTestKit.Options(pem));
+        Assert.False(svc.Enabled);
+    }
+}
