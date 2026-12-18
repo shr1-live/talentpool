@@ -8,6 +8,8 @@ import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
+import { AskAssistComponent } from '../../shared/ask-assist.component';
+import { whyThisMatch } from '../../core/assist';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, SwitchComponent } from '../../shared/ui';
 import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
@@ -15,7 +17,7 @@ import { SalesState } from './sales-state.service';
 @Component({
   selector: 'tp-ranked',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent, AskAssistComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -59,7 +61,8 @@ import { SalesState } from './sales-state.service';
                     <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}
                       @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
                       <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a>
-                      <a class="link-sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]">Build resume</a></div>
+                      <a class="link-sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]">Build resume</a>
+                      <tp-ask-assist [question]="why(m)" label="Why this match" [aria]="'Why ' + m.name + ' is a match'" /></div>
                   </div>
                   <tp-ring [value]="m.total" [size]="60" />
                 </div>
@@ -150,6 +153,8 @@ export class RankedComponent {
   private ui = inject(UiService);
   readonly state = inject(SalesState);
   readonly matches = signal<Match[] | null>(null);
+  /** The question behind "Why this match": the role and the skills it needs, so the answer comes from the resume. */
+  why(m: Match) { return whyThisMatch(m.name, this.state.selected()?.title ?? 'this role', [...m.mustHit, ...m.niceHit, ...m.missing]); }
   readonly selected = signal(new Set<string>());
   readonly showHow = signal(false);
   /** Ranked lists at company size run to hundreds; the first 20 are the ones worth reading. */

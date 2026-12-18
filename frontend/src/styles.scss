@@ -420,3 +420,18 @@ input[list]::-webkit-calendar-picker-indicator { opacity: 0; pointer-events: non
 .pw-rules li { display: flex; align-items: center; gap: 6px; }
 .pw-rules li.ok { color: var(--text); }
 .pw-rules li.ok tp-icon { color: var(--link); }
+
+/* Atlas assistant (docs/ASSIST.md). Atlas draws the button and panel; the app only decides where it sits.
+   Bottom right. Above the page bars (profile save bar, ranked note bar) on wide screens, with toasts lifted clear of it.
+   On phones those bars wrap to two or three rows, so the button steps aside while one is open. Dialogs are native
+   <dialog> (top layer) and always cover it. */
+atlas-assist.assist-host { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 36; }
+body:has(.savebar, .notebar) atlas-assist.assist-host { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+body:has(atlas-assist.assist-host) .toasts { bottom: 84px; }
+body:has(.savebar, .notebar):has(atlas-assist.assist-host) .toasts { bottom: 152px; }
+@media (max-width: 720px) {
+  atlas-assist.assist-host { right: 12px; }
+  body:has(.savebar, .notebar) atlas-assist.assist-host { display: none; }
+  body:has(.savebar, .notebar):has(atlas-assist.assist-host) .toasts { bottom: 16px; }
+}
+@media print { atlas-assist { display: none !important; } }

@@ -129,3 +129,16 @@ Requirements: `POST /api/requirements`, `PUT /api/requirements/{id}`, `PUT …/s
 | GET, POST | `/api/team/projects` | Manager, admin | All projects with owner, people and hours booked; add one |
 | PUT | `/api/team/projects/{id}` | Manager, admin | Rename, change client, owner or status (active, closed) |
 | PUT | `/api/team/candidates/{id}` | Manager, admin | Edit a candidate: manager, project, role, hours booked, end date, open to work. The candidate is notified |
+
+## Atlas assistant (`/api/assist`)
+
+Off until `Assist__BaseUrl`, `Assist__TenantId` and `Assist__PrivateKeyPem` are set. Setup and the label scheme: `docs/ASSIST.md`.
+
+| Method | Path | Who | Returns |
+|---|---|---|---|
+| GET | `/api/assist/token` | Anyone signed in; rate limited (30 a minute per client, `RateLimit:AssistPerMinute`) | `AssistTokenDto` `{ enabled, token, expiresAt, apiUrl }`. A 5 minute RS256 token for the widget. When the assistant is not set up: `{ enabled: false, token: null, expiresAt: null, apiUrl: null }`. Labels are chosen on the server from the person's role; nothing in the request can change them |
+| POST | `/api/assist/backfill` | Admin | 202 `{ status: "started" }`. Re-pushes every active person's resume to Atlas in the background (idempotent). 409 when the assistant is not set up, 403 for everyone else |
+
+Resume sync is not an endpoint: uploading a resume, saving a profile, a manager editing a person, and an admin changing a role or turning someone off each push or remove that person's resume documents in the background. A failure never fails the request.
+
+Local data mode answers `GET /api/assist/token` with `enabled: false`, so the app shows no assistant controls.

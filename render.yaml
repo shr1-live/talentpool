@@ -61,3 +61,9 @@ services:
         sync: false   # optional Teams channel webhook
       - key: Jobs__Enabled
         value: "true"
+      - key: Assist__BaseUrl
+        sync: false   # optional: Atlas URL, turns on the assistant (docs/ASSIST.md)
+      - key: Assist__TenantId
+        value: talentpool
+      - key: Assist__PrivateKeyPem
+        sync: false   # given once by the Atlas admin page "Apps"; paste it in the Render dashboard

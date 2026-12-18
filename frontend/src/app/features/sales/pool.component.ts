@@ -10,13 +10,15 @@ import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent, SwitchComponent, saveBlob } from '../../shared/ui';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
+import { AskAssistComponent } from '../../shared/ask-assist.component';
+import { askAboutCandidate } from '../../core/assist';
 import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
 import { SalesState } from './sales-state.service';
 
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, RouterLink, RingComponent, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent],
+  imports: [FormsModule, RouterLink, RingComponent, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent, AskAssistComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -83,7 +85,8 @@ import { SalesState } from './sales-state.service';
                   @for (p of rows.slice(page() * size, (page() + 1) * size); track p.profileId) {
                     <tr>
                       <td><div class="row row--nowrap" style="gap: 14px"><span class="avatar" [style.background]="p.avatarHue">{{ initials(p.name) }}</span>
-                        <div class="who"><div class="who__n">{{ p.name }}</div><div class="who__t">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs</div></div></div></td>
+                        <div class="who"><div class="who__n">{{ p.name }}</div><div class="who__t">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs</div>
+                          <tp-ask-assist [question]="askAbout(p.name)" [aria]="'Ask about ' + p.name" /></div></div></td>
                       <td><div class="chips">
                         @for (s of p.skills.slice(0, 3); track s) {<span class="chip" [class.chip--tint]="tech() !== 'All' && s.toLowerCase() === tech().toLowerCase()">{{ s }}</span>}
                         @if (p.skills.length > 3) {<span class="chip chip--more" [title]="p.skills.slice(3).join(', ')">+{{ p.skills.length - 3 }}</span>}
@@ -159,6 +162,7 @@ import { SalesState } from './sales-state.service';
 export class PoolComponent implements OnInit {
   private readonly live = onLiveChange(['profiles', 'approvals', 'approval', 'invite'], () => this.load());
   private api = inject(ApiService);
+  readonly askAbout = askAboutCandidate;
   private ui = inject(UiService);
   private auth = inject(AuthService);
   readonly canManage = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
