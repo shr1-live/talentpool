@@ -124,6 +124,65 @@ public static class ProjectEndpoints
             await notify.PingAsync(new[] { c.Id, me.Id }, "profiles", ct);
             return Results.Ok(c.ToDto());
         });
+        // Add a resource to the pool: a person with no account yet, reporting to the manager who adds them.
+        team.MapPost("/resources", async (CreateResourceRequest body, CurrentUser cu, AppDbContext db, SkillCatalog catalog, CancellationToken ct) =>
+        {
+            var me = await cu.GetAsync(ct);
+            var name = body.FullName?.Trim() ?? "";
+            if (name.Length is < 1 or > Limits.Name) return Results.BadRequest(new { error = $"Give the person a name (at most {Limits.Name} characters)." });
+            if (body.YearsExperience is < 0 or > 50) return Results.BadRequest(new { error = "Years of experience must be between 0 and 50." });
+            if (body.HoursBooked is < 0 or > 40) return Results.BadRequest(new { error = "Hours booked must be between 0 and 40." });
+            if (body.Title?.Trim().Length > Limits.Text || body.Location?.Trim().Length > Limits.Text || body.ProjectRole?.Trim().Length > Limits.Text) return Results.BadRequest(new { error = $"Use at most {Limits.Text} characters." });
+            if ((body.Skills?.Length ?? 0) > 60) return Results.BadRequest(new { error = "Use at most 60 skills." });
+            var email = body.Email?.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(email))
+            {
+                if (email.Length > 254 || !System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$")) return Results.BadRequest(new { error = "That email address does not look right." });
+                if (await db.Profiles.IgnoreQueryFilters().AnyAsync(p => p.Email == email, ct)) return Results.BadRequest(new { error = "Someone with that email is already in TalentPool. Use Add people to find them." });
+            }
+            else email = $"resource-{Guid.NewGuid():N}@no-email.invalid"; // no account yet; placeholder keeps the email column unique
+            var now = DateTimeOffset.UtcNow;
+            var person = new Profile
+            {
+                Id = Guid.NewGuid(), Email = email, FullName = name, Role = Roles.Candidate, Title = body.Title?.Trim(), Location = body.Location?.Trim(),
+                YearsExperience = body.YearsExperience ?? 0, HoursBooked = (short)(body.HoursBooked ?? 0), OpenToWork = true, Active = true,
+                ManagerId = me.Role == Roles.Admin ? null : me.Id, CreatedAt = now, UpdatedAt = now,
+            };
+            if (!string.IsNullOrWhiteSpace(body.ProjectId) || !string.IsNullOrWhiteSpace(body.ProjectRole))
+            {
+                var error = await ApplyAsync(db, person, null, body.ProjectId, null, me.Id, ct);
+                if (error is not null) return Results.BadRequest(new { error });
+                person.ProjectRole = body.ProjectRole?.Trim();
+            }
+            db.Profiles.Add(person);
+            await db.SaveChangesAsync(ct);
+            if (body.Skills is { Length: > 0 })
+            {
+                var loaded = await db.Profiles.Include(p => p.Skills).FirstAsync(p => p.Id == person.Id, ct);
+                await TeamScope.SetSkillsAsync(db, catalog, loaded, body.Skills, null, ct);
+                person.TrackAvailability(now);
+                await db.SaveChangesAsync(ct);
+            }
+            return Results.Ok(person.ToDto());
+        });
+
+        // Remove a resource from the pool. The profile is switched off, not erased: history stays and an admin can turn it back on.
+        team.MapDelete("/members/{id:guid}", async (Guid id, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        {
+            var me = await cu.GetAsync(ct);
+            var c = await db.Profiles.FirstOrDefaultAsync(p => p.Id == id && p.Role != Roles.Admin && p.Active, ct);
+            if (c is null) return Results.NotFound();
+            if (c.Id == me.Id) return Results.BadRequest(new { error = "You can't remove yourself." });
+            var scope = await TeamScope.VisibleAsync(db, me, ct);
+            if (scope is not null && !scope.Contains(c.Id)) return Results.Json(new { error = "That person is not in your team." }, statusCode: 403);
+            c.Active = false;
+            c.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            await notify.LogAsync(me.Id, null, $"{me.FullName} removed {c.FullName} from the pool", ct);
+            await notify.PingAsync(new[] { me.Id }, "profiles", ct);
+            return Results.NoContent();
+        });
+
         team.MapPut("/members/{id:guid}", EditMember);
         team.MapPut("/candidates/{id:guid}", EditMember);
     }

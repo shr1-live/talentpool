@@ -227,6 +227,7 @@ export interface EditCandidate { managerId?: string; projectId?: string; project
 export type EditablePerson = (CandidateTrack & { kind: 'candidate' }) | { kind: 'member'; id: string; fullName: string; title: string | null; managerId: string | null; location: string | null; yearsExperience: number };
 
 export interface UnassignedPerson { id: string; fullName: string; role: Role; title: string | null; email: string | null; location: string | null; yearsExperience: number; }
+export interface AddResource { fullName: string; email?: string; title?: string; location?: string; yearsExperience?: number; hoursBooked?: number; skills?: string[]; projectId?: string; projectRole?: string; }
 
 // ---------------------------------------------------------------- Atlas assistant (docs/ASSIST.md)
 /** enabled false: the assistant is not set up, the other fields are null and every control stays hidden. */
