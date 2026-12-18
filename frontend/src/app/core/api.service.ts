@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Activity, AddResource, UnassignedPerson, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
-  Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
+  AssistToken, Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
 /** Typed wrapper over the .NET API. One method per endpoint; see docs/API.md. */
@@ -19,6 +19,9 @@ export class ApiService {
   // public
   skills(): Observable<Skill[]> { return this.http.get<Skill[]>(this.url('/api/skills')); }
   demoAccounts(): Observable<DemoAccount[]> { return this.http.get<DemoAccount[]>(this.url('/api/demo/accounts')); }
+
+  // assistant (Atlas)
+  assistToken(): Observable<AssistToken> { return this.http.get<AssistToken>(this.url('/api/assist/token')); }
 
   // me
   me(): Observable<Profile> { return this.http.get<Profile>(this.url('/api/me')); }

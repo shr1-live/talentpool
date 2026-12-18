@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TalentPool.Api.Assist;
 using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
@@ -58,7 +59,7 @@ public static class ProjectEndpoints
 
         // A manager edits anyone in their reporting tree (an admin: anyone): name, title, location, years, skills,
         // reporting line, project, role on it, hours and end date. /candidates/{id} is the same endpoint under its old name.
-        async Task<IResult> EditMember(Guid id, EditCandidateRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, SkillCatalog catalog, CancellationToken ct)
+        async Task<IResult> EditMember(Guid id, EditCandidateRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, SkillCatalog catalog, IAssistSync assist, CancellationToken ct)
         {
             var me = await cu.GetAsync(ct);
             var c = await db.Profiles.Include(p => p.Skills).FirstOrDefaultAsync(p => p.Id == id && p.Role != Roles.Admin, ct);
@@ -89,6 +90,7 @@ public static class ProjectEndpoints
             if (body.HoursBooked is { } h) { c.HoursBooked = (short)h; c.TrackAvailability(DateTimeOffset.UtcNow); }
             c.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
+            assist.QueueProfile(c.Id);
             await notify.SendAsync(new[] { c.Id }, NotificationTypes.System, $"{me.FullName} updated your details",
                 $"Project: {c.CurrentProject ?? "none"} · reports to {(c.ManagerId is null ? "nobody yet" : "your manager")}. Check your profile if anything looks wrong.", sender: me, ct: ct, sendEmail: false);
             await notify.PingAsync(new[] { c.Id, me.Id }, "profiles", ct);

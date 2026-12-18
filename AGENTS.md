@@ -51,6 +51,7 @@ Run the API build and tests, and the web build, before you say a change is done.
 | Notifications and live updates | `Services/NotificationService.cs` (SignalR hub `/hubs/notifications`), `frontend/src/app/core/realtime.service.ts` |
 | Dashboard numbers | `Services/DashboardService.cs` |
 | Sign-in | `Auth/AuthSetup.cs`, `frontend/src/app/core/auth.service.ts` |
+| The Atlas assistant (token, resume sync, labels) | `backend/.../Assist/`, `Endpoints/AssistEndpoints.cs`, `frontend/src/app/core/assist.service.ts`, `docs/ASSIST.md` |
 | Running without the API | `frontend/src/app/core/local/` (data-source switch, in-browser API, seed, engine port) |
 | A page | `frontend/src/app/features/{auth,candidate,sales}/` |
 | Shared UI (switch, ring, KPI tile…) | `frontend/src/app/shared/ui.ts` |

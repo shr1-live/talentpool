@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
+using TalentPool.Api.Assist;
 using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
@@ -56,6 +57,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<TeamsNotifier>());
 // Interview reminders, "feedback due", profile nudges and the Monday summary. Off with Jobs:Enabled=false.
 if (config.GetValue("Jobs:Enabled", true)) builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.AddHttpClient("supabase");
+// Atlas assistant (off until Assist:BaseUrl, Assist:TenantId and Assist:PrivateKeyPem are set; see docs/ASSIST.md).
+builder.Services.Configure<AssistOptions>(config.GetSection("Assist"));
+builder.Services.AddHttpClient(AssistSync.ClientName);
+builder.Services.AddSingleton<AssistTokenService>();
+builder.Services.AddSingleton<IAssistSync, AssistSync>();
 builder.Services.AddSignalR();
 builder.Services.AddTalentPoolAuth(config);
 
@@ -79,6 +85,7 @@ builder.Services.AddRateLimiter(o =>
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c =>
         RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:PerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("ai", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:AiPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("assist", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:AssistPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("auth", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 12 * 1024 * 1024); // resumes are capped at 10 MB
@@ -182,6 +189,7 @@ app.MapApprovals();
 app.MapProjects();
 app.MapResumes();
 app.MapResumeAi();
+app.MapAssist();
 app.MapHub<NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.Run();
