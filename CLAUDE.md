@@ -8,6 +8,10 @@ Guidance for Claude Code in this repository. **Read `AGENTS.md` first**: its com
 2. For UI work, open the matching screen in `design/` (see `design/README.md`) and follow it.
 3. If the task touches more than one layer (SQL + API + web), plan the order: migration → entities → DTOs → endpoint → Angular model → service → component.
 
+## Git flow and rules
+
+Follow the "Git flow" and "Testing an integration" sections of `AGENTS.md` (branch per ticket in a worktree from `origin/develop01`, feature to `develop01` to `main`, conflict check before every PR, analyse and test every scenario first, watch long-running work).
+
 ## Subagents (`.claude/agents/`)
 
 Use them for focused work; each knows its folder and rules.

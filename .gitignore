@@ -13,3 +13,6 @@ backend/src/TalentPool.Api/uploads/
 backend/src/TalentPool.Api/appsettings.Local.json
 *.user
 .DS_Store
+
+# git worktrees (one per ticket)
+.worktrees/

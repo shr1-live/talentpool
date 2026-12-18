@@ -57,6 +57,19 @@ Run the API build and tests, and the web build, before you say a change is done.
 | Shared UI (switch, ring, KPI tile…) | `frontend/src/app/shared/ui.ts` |
 | Design reference | `design/` (prototype) and `docs/DESIGN.md` |
 
+## Git flow (same as Atlas)
+
+1. One ticket, one branch: `wave/<n>-<name>` or `ticket/TP-xxx`. Each ticket gets its own git worktree (`git worktree add -b <branch> .worktrees/<name> origin/develop01`), created from `origin/develop01`, never from a stale local branch. Inside a worktree never switch the branch. Commit as `shr1-live`.
+2. Flow: feature branch, then `develop01`, then `main`. Raise the PR and merge it into `develop01` yourself once the checks below pass. Publish `main` yourself only after the change is tested on the lower environments (the `develop01` build and the live free-tier hosts: Render, Vercel, Supabase). Tag and changelog after every merge to `main`. Never push to `develop`, never force push.
+3. Before every PR run `git fetch` and `git merge-tree --write-tree --name-only origin/<base> origin/<head>` for each PR level (feature to `develop01`, `develop01` to `main`) and fix conflicts first. Give both compare links as clickable links.
+4. Every piece of work has a ticket in `TASKS.md` (local, not committed). Tick it only with proof (a command output or a link) next to it.
+5. Before every push run the reviewers in `.claude/agents/` that fit the change (`qa-reviewer` always; `backend-dotnet`, `frontend-angular`, `database` for their folders). Fix or record every finding.
+6. Use the tools you already have (Supabase, Render, Vercel, git, Playwright) yourself. Come to the owner only for owner-only steps: secrets and keys, GitHub Releases, host settings. Say exactly what is blocked and why.
+7. Analyse first. Before coding, list the scenarios the ticket touches (roles, file types and sizes, empty and error cases, a slow or busy service, a restart or redeploy). A PR with two or three changes and no such list is not allowed. Put the list and the result of each in the PR description.
+8. Watch long-running work (deploys, background shells, agents): check the status often, say what you see, and fix a stuck or failed one without waiting to be asked.
+9. Integrations (Atlas): every push to another service must survive a slow or busy service (long timeout, retry on 429 and 502-504). Uploaded files must be on durable storage (Supabase Storage), never only on the host disk that a redeploy wipes.
+10. Log every AI failure the same day in a row of `docs/AI-DEVELOPMENT.md` if the file exists, otherwise in the PR description: what went wrong, how it was found, the fix.
+
 ## Definition of done
 
 - Builds and tests pass (API, web, and SQL migrations if touched).
