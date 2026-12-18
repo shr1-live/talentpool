@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askAboutCandidate, refreshDelayMs, safeAssistUrl, whyThisMatch } from '../src/app/core/assist';
+import { askAboutCandidate, refreshDelayMs, safeAssistUrl, tokenReply, whyThisMatch } from '../src/app/core/assist';
 
 test('only https Atlas URLs (or http on localhost) are trusted for the widget script', () => {
   assert.equal(safeAssistUrl('https://atlas.onrender.com/'), 'https://atlas.onrender.com');
@@ -32,4 +32,11 @@ test('questions name the person and stay short, plain and free of exclamation ma
   assert.ok(why.length < 300 && !why.includes('!'));
   assert.ok(whyThisMatch('A', 'Role', Array.from({ length: 30 }, (_, i) => 's' + i)).length < 300);
   assert.doesNotMatch(whyThisMatch('A', 'Role', []), /needs/);
+});
+
+test('the widget gets the token together with its end time in unix seconds', () => {
+  const now = Date.parse('2026-12-18T10:00:00Z');
+  assert.deepEqual(tokenReply('abc', '2026-12-18T10:05:00Z', now), { token: 'abc', expiresAt: Date.parse('2026-12-18T10:05:00Z') / 1000 });
+  assert.equal(tokenReply('abc', null, now).expiresAt, Math.floor((now + 240_000) / 1000));
+  assert.equal(tokenReply('abc', 'garbage', now).expiresAt, Math.floor((now + 240_000) / 1000));
 });

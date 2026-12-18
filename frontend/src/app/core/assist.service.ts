@@ -3,13 +3,13 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { SUGGESTIONS, refreshDelayMs, safeAssistUrl } from './assist';
+import { SUGGESTIONS, refreshDelayMs, safeAssistUrl, tokenReply } from './assist';
 import { isLocal } from './local/data-source';
 
 /** What we assume the Atlas widget element offers. Each part is optional; see docs/ASSIST.md ("Assumptions"). */
 interface AtlasElement extends HTMLElement {
   token?: string;
-  tokenProvider?: () => Promise<string>;
+  tokenProvider?: () => Promise<{ token: string; expiresAt: number }>;
   question?: string;
   open?: (options?: { question?: string }) => void;
 }
@@ -88,6 +88,7 @@ export class AssistService {
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = `${base}/widget/atlas-assist.js`;
+      s.type = 'module'; // the widget is an ES module: a plain script fails with "Unexpected token 'export'" and never starts
       s.async = true;
       s.referrerPolicy = 'no-referrer';
       s.onload = () => customElements.whenDefined('atlas-assist').then(() => resolve());
@@ -118,12 +119,12 @@ export class AssistService {
     el.setAttribute('token', token);
   }
 
-  private async fresh(): Promise<string> {
+  private async fresh(): Promise<{ token: string; expiresAt: number }> {
     const t = await firstValueFrom(this.api.assistToken());
     if (!t.enabled || !t.token) throw new Error('assistant off');
     if (this.el) this.setToken(this.el, t.token);
     this.schedule(t.expiresAt);
-    return t.token;
+    return tokenReply(t.token, t.expiresAt);
   }
 
   private schedule(expiresAt: string | null) {
