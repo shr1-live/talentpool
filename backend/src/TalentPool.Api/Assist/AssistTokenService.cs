@@ -26,14 +26,39 @@ public sealed class AssistTokenService : IDisposable
         if (!_o.Enabled) return;
         try
         {
-            var rsa = RSA.Create();
-            rsa.ImportFromPem(_o.PrivateKeyPem.Replace("\\n", "\n"));
-            _rsa = rsa;
+            _rsa = ReadKey(_o.PrivateKeyPem);
         }
         catch (Exception e) when (e is CryptographicException or ArgumentException)
         {
             log?.LogError("Assist:PrivateKeyPem is not a valid RSA private key; the assistant stays off.");
         }
+    }
+
+    /// <summary>
+    /// Reads a private key pasted into a settings box. Forgiving on purpose: surrounding quotes, literal \n, spaces or lost line
+    /// breaks inside the key, or the bare base64 body without the BEGIN/END lines all work. PKCS#8 and PKCS#1 are both accepted.
+    /// </summary>
+    public static RSA ReadKey(string pasted)
+    {
+        var t = (pasted ?? "").Trim().Trim('"', '\'').Replace("\\r", "").Replace("\\n", "\n");
+        var m = System.Text.RegularExpressions.Regex.Match(t, @"-----BEGIN (?<kind>[A-Z ]*PRIVATE KEY)-----(?<body>.*?)-----END [A-Z ]*PRIVATE KEY-----", System.Text.RegularExpressions.RegexOptions.Singleline);
+        var kind = m.Success ? m.Groups["kind"].Value : "PRIVATE KEY";
+        var b64 = new string((m.Success ? m.Groups["body"].Value : t).Where(c => !char.IsWhiteSpace(c)).ToArray());
+        byte[] der;
+        try { der = Convert.FromBase64String(b64); }
+        catch (FormatException) { throw new ArgumentException("not base64"); }
+        var rsa = RSA.Create();
+        try
+        {
+            if (kind.StartsWith("RSA", StringComparison.Ordinal)) rsa.ImportRSAPrivateKey(der, out _);
+            else
+            {
+                try { rsa.ImportPkcs8PrivateKey(der, out _); }
+                catch (CryptographicException) { rsa.ImportRSAPrivateKey(der, out _); }
+            }
+            return rsa;
+        }
+        catch { rsa.Dispose(); throw; }
     }
 
     /// <summary>True when the three settings are present and the key parses.</summary>
