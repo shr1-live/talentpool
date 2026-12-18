@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TalentPool.Api.Assist;
 using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
@@ -18,7 +19,7 @@ public static class MeEndpoints
         g.MapGet("", async (CurrentUser cu, AppDbContext db, CancellationToken ct) =>
             (await LoadMeAsync(cu, db, ct)).ToDto());
 
-        g.MapPut("/profile", async (UpdateProfileRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, AvailabilityService availability, CancellationToken ct) =>
+        g.MapPut("/profile", async (UpdateProfileRequest req, CurrentUser cu, AppDbContext db, SkillCatalog catalog, AvailabilityService availability, IAssistSync assist, CancellationToken ct) =>
         {
             var me = await LoadMeAsync(cu, db, ct, tracking: true);
             var tooLong = new Dictionary<string, string[]>();
@@ -65,6 +66,7 @@ public static class MeEndpoints
             me.UpdatedAt = DateTimeOffset.UtcNow;
             me.TrackAvailability(me.UpdatedAt);
             await db.SaveChangesAsync(ct);
+            assist.QueueProfile(me.Id);
 
             // More free hours, back open to work, or new skills: tell Sales if this person now fits an open role.
             var gainedSkills = me.Skills.Any(s => s.Kind == SkillKinds.Has && !skillsBefore.Contains(s.SkillId));
@@ -73,7 +75,7 @@ public static class MeEndpoints
             return Results.Ok((await LoadMeAsync(cu, db, ct, reload: true)).ToDto());
         });
 
-        g.MapPost("/resume", async (IFormFile file, CurrentUser cu, AppDbContext db, SkillCatalog catalog, ResumeService resumes, CancellationToken ct) =>
+        g.MapPost("/resume", async (IFormFile file, CurrentUser cu, AppDbContext db, SkillCatalog catalog, ResumeService resumes, IAssistSync assist, CancellationToken ct) =>
         {
             if (file.Length == 0 || file.Length > ResumeService.MaxBytes) return Results.BadRequest(new { error = "The file must be between 1 byte and 5 MB." });
             if (!ResumeService.IsAllowed(file.FileName)) return Results.BadRequest(new { error = "Upload a PDF, DOCX or TXT file." });
@@ -98,6 +100,7 @@ public static class MeEndpoints
                 me.Skills.Add(new ProfileSkill { ProfileId = me.Id, SkillId = f.Id, Kind = SkillKinds.Has, Source = "resume", CreatedAt = DateTimeOffset.UtcNow });
             me.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
+            assist.QueueProfile(me.Id, text);
 
             var dto = (await LoadMeAsync(cu, db, ct, reload: true)).ToDto();
             return Results.Ok(new ResumeParseResult(me.ResumeFileName, found.Select(f => f.Name).ToArray(), added.Select(f => f.Name).ToArray(), years, dto));

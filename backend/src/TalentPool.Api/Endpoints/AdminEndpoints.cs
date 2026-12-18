@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TalentPool.Api.Assist;
 using TalentPool.Api.Auth;
 using TalentPool.Api.Contracts;
 using TalentPool.Api.Data;
@@ -28,7 +29,7 @@ public static class AdminEndpoints
                 .Select(p => new AdminUserDto(p.Id, p.FullName, p.Email, p.Role, p.Active, p.Title, p.UpdatedAt, p.UserId != null)).ToArray();
         });
 
-        g.MapPut("/users/{id:guid}", async (Guid id, AdminUserUpdate body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        g.MapPut("/users/{id:guid}", async (Guid id, AdminUserUpdate body, CurrentUser cu, AppDbContext db, NotificationService notify, IAssistSync assist, CancellationToken ct) =>
         {
             var me = await cu.GetAsync(ct);
             if (id == me.Id) return Results.BadRequest(new { error = "You can't change your own role or turn off your own account." });
@@ -41,6 +42,7 @@ public static class AdminEndpoints
             if (changes.Count == 0) return Results.NoContent();
             p.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
+            assist.QueueProfile(p.Id); // a role change or turning someone off changes who may read their resume
             await notify.LogAsync(me.Id, null, $"Admin: {p.FullName} {string.Join(", ", changes)}", ct);
             return Results.NoContent();
         });

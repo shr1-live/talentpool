@@ -12,6 +12,7 @@ import { ApiService } from '../core/api.service';
 import { PrefsService } from '../core/prefs.service';
 import { IconComponent } from '../shared/icon.component';
 import { GuideService } from '../core/guide.service';
+import { AssistService } from '../core/assist.service';
 import { GuideComponent } from './guide.component';
 
 interface Tab { path: string; label: string; icon: string; badge?: number; }
@@ -269,7 +270,8 @@ export class ShellComponent implements OnInit, OnDestroy {
   /** True when API calls are answered from data saved in this browser. */
   readonly local = isLocal();
 
-  ngOnInit() { this.rt.start(); }
+  private assist = inject(AssistService);
+  ngOnInit() { this.rt.start(); void this.assist.start(); }
   private approvalWatch = effect(() => { if (this.auth.role()) untracked(() => this.loadApprovals()); });
 
   resetData() {
@@ -277,7 +279,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     resetLocalData();
     location.reload();
   }
-  ngOnDestroy() { this.sub.unsubscribe(); this.approvalSub.unsubscribe(); this.rt.stop(); }
+  ngOnDestroy() { this.sub.unsubscribe(); this.approvalSub.unsubscribe(); this.rt.stop(); this.assist.stop(); }
 
   @HostListener('document:click', ['$event'])
   onDocClick(e: MouseEvent) {

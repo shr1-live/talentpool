@@ -8,12 +8,14 @@ import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, SwitchComponent, saveBlob } from '../../shared/ui';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
+import { AskAssistComponent } from '../../shared/ask-assist.component';
+import { askAboutCandidate } from '../../core/assist';
 import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
 
 @Component({
   selector: 'tp-pool',
   standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AskAssistComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -58,6 +60,7 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
                         <div><div class="strong">{{ p.name }}</div><div class="tiny">{{ p.title ?? 'Candidate' }} · {{ p.yearsExperience }} yrs · updated {{ ago(p.updatedAt) }}</div>
                           @if (badge(p); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
                           @if (p.noShows) {<span class="chip chip--sm chip--warn">{{ p.noShows }} no-show{{ p.noShows > 1 ? 's' : '' }}</span>}
+                          <tp-ask-assist [question]="askAbout(p.name)" [aria]="'Ask about ' + p.name" />
                           @if (p.approval === 'pending') {<span class="chip chip--sm chip--tint">Waiting for lead</span>}
                           @else if (p.approval === 'approved') {<span class="chip chip--sm chip--good">Lead approved</span>}
                           @else if (p.approval === 'declined') {<span class="chip chip--sm chip--warn">Lead declined</span>}
@@ -113,6 +116,7 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
 export class PoolComponent implements OnInit {
   private readonly live = onLiveChange(['profiles', 'approvals', 'approval', 'invite'], () => this.load());
   private api = inject(ApiService);
+  readonly askAbout = askAboutCandidate;
   private ui = inject(UiService);
   readonly stacks = ['All', 'Angular', 'React', '.NET Core', 'Java', 'Node.js', 'Python', 'Azure', 'Kubernetes', 'SQL Server'];
   readonly tech = signal('All');

@@ -90,6 +90,37 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
         return rel is null ? null : $"{o.Url.TrimEnd('/')}/storage/v1{rel}";
     }
 
+    /// <summary>Reads a stored resume back to plain text. Null when the file is missing or cannot be read.</summary>
+    public async Task<string?> ReadTextAsync(string path, string fileName, CancellationToken ct)
+    {
+        try
+        {
+            byte[] bytes;
+            if (path.StartsWith("local:"))
+            {
+                var root = Path.GetFullPath(Path.Combine(env.ContentRootPath, "uploads"));
+                var full = Path.GetFullPath(Path.Combine(root, path["local:".Length..]));
+                if (!full.StartsWith(root) || !File.Exists(full)) return null;
+                bytes = await File.ReadAllBytesAsync(full, ct);
+            }
+            else
+            {
+                var o = supabase.Value;
+                var http = Client(o);
+                using var res = await http.GetAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/{o.ResumeBucket}/{path}", ct);
+                if (!res.IsSuccessStatusCode) return null;
+                bytes = await res.Content.ReadAsByteArrayAsync(ct);
+            }
+            var name = string.IsNullOrWhiteSpace(fileName) ? path : fileName;
+            return IsAllowed(name) ? ExtractText(bytes, name) : null;
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException)
+        {
+            log.LogWarning("Could not read a stored resume: {Error}", e.GetType().Name);
+            return null;
+        }
+    }
+
     private HttpClient Client(SupabaseOptions o)
     {
         var http = httpFactory.CreateClient("supabase");

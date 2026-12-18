@@ -193,3 +193,7 @@ public sealed record SaveProjectRequest(string Name, string? Client = null, Guid
 public sealed record EditCandidateRequest(string? ManagerId = null, string? ProjectId = null, string? ProjectRole = null, int? HoursBooked = null,
     string? ProjectEndDate = null, string? Title = null, bool? OpenToWork = null,
     string? FullName = null, decimal? YearsExperience = null, string? Location = null, string[]? Skills = null, string[]? Learning = null);
+
+// ---------------------------------------------------------------- Atlas assistant
+/// <summary>Enabled false means the assistant is not set up: the other fields are null and the app hides every control.</summary>
+public sealed record AssistTokenDto(bool Enabled, string? Token, DateTimeOffset? ExpiresAt, string? ApiUrl);

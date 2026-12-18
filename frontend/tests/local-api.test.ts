@@ -139,3 +139,10 @@ test('300 load-test people: pool and ranking stay correct', async () => {
   assert.ok(m.length > 100);
   assert.equal(setScalePeople(false), 0);
 });
+
+test('the Atlas assistant is reported off in local data mode, for every role', async () => {
+  for (const who of [SALES, CANDIDATE]) {
+    const t = await call(who, 'GET', '/api/assist/token');
+    assert.deepEqual(t, { enabled: false, token: null, expiresAt: null, apiUrl: null });
+  }
+});
