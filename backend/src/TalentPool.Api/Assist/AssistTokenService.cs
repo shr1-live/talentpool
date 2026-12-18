@@ -30,7 +30,7 @@ public sealed class AssistTokenService : IDisposable
         }
         catch (Exception e) when (e is CryptographicException or ArgumentException)
         {
-            log?.LogError("Assist:PrivateKeyPem is not a valid RSA private key; the assistant stays off.");
+            log?.LogError("Assist:PrivateKeyPem is not a valid RSA private key; the assistant stays off. Shape: {Shape}", Describe(_o.PrivateKeyPem));
         }
     }
 
@@ -41,9 +41,10 @@ public sealed class AssistTokenService : IDisposable
     public static RSA ReadKey(string pasted)
     {
         var t = (pasted ?? "").Trim().Trim('"', '\'').Replace("\\r", "").Replace("\\n", "\n");
-        var m = System.Text.RegularExpressions.Regex.Match(t, @"-----BEGIN (?<kind>[A-Z ]*PRIVATE KEY)-----(?<body>.*?)-----END [A-Z ]*PRIVATE KEY-----", System.Text.RegularExpressions.RegexOptions.Singleline);
-        var kind = m.Success ? m.Groups["kind"].Value : "PRIVATE KEY";
-        var b64 = new string((m.Success ? m.Groups["body"].Value : t).Where(c => !char.IsWhiteSpace(c)).ToArray());
+        var kind = System.Text.RegularExpressions.Regex.IsMatch(t, @"BEGIN\s+RSA\s+PRIVATE\s+KEY") ? "RSA PRIVATE KEY" : "PRIVATE KEY";
+        // Drop the BEGIN/END lines even when their dashes were lost, then all white space and stray dashes.
+        t = System.Text.RegularExpressions.Regex.Replace(t, @"-*\s*(BEGIN|END)\s+(RSA\s+|ENCRYPTED\s+)?PRIVATE\s+KEY\s*-*", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var b64 = new string(t.Where(c => !char.IsWhiteSpace(c) && c != '-' ).ToArray()).Replace('_', '/');
         byte[] der;
         try { der = Convert.FromBase64String(b64); }
         catch (FormatException) { throw new ArgumentException("not base64"); }
@@ -59,6 +60,17 @@ public sealed class AssistTokenService : IDisposable
             return rsa;
         }
         catch { rsa.Dispose(); throw; }
+    }
+
+    /// <summary>Facts about a pasted key that are safe to log (never any of its content), to see why it was refused.</summary>
+    public static string Describe(string? pasted)
+    {
+        var t = pasted ?? "";
+        var body = System.Text.RegularExpressions.Regex.Replace(t, @"-*\s*(BEGIN|END)\s+[A-Z ]*KEY\s*-*", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var nonB64 = body.Count(c => !(char.IsLetterOrDigit(c) || c is '+' or '/' or '=' || char.IsWhiteSpace(c)));
+        return $"length={t.Length}, hasBegin={t.Contains("BEGIN", StringComparison.OrdinalIgnoreCase)}, hasEnd={t.Contains("END", StringComparison.OrdinalIgnoreCase)}, "
+             + $"kind={(t.Contains("PUBLIC", StringComparison.OrdinalIgnoreCase) ? "PUBLIC?" : t.Contains("ENCRYPTED", StringComparison.OrdinalIgnoreCase) ? "ENCRYPTED?" : "private-or-unknown")}, "
+             + $"newlines={t.Count(c => c == '\n')}, literalBackslashN={System.Text.RegularExpressions.Regex.Matches(t, @"\\n").Count}, nonBase64Chars={nonB64}";
     }
 
     /// <summary>True when the three settings are present and the key parses.</summary>

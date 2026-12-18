@@ -247,3 +247,33 @@ public class AssistKeyPasteTests
         Assert.False(svc.Enabled);
     }
 }
+
+public class AssistKeyDamageTests
+{
+    [Fact]
+    public void Lost_dashes_and_header_text_still_work()
+    {
+        var body = string.Concat(AssistTestKit.Pem.Split('\n').Skip(1).SkipLast(1).Select(l => l.Trim()));
+        using var svc = AssistTestKit.Tokens(AssistTestKit.Options("BEGIN PRIVATE KEY " + body + " END PRIVATE KEY"));
+        Assert.True(svc.Enabled);
+    }
+
+    [Fact]
+    public void Describe_never_contains_the_key_text()
+    {
+        var shape = AssistTokenService.Describe(AssistTestKit.Pem);
+        var body = AssistTestKit.Pem.Split('\n')[1].Trim();
+        Assert.DoesNotContain(body, shape);
+        Assert.Contains("hasBegin=True", shape);
+    }
+
+    [Fact]
+    public void A_public_key_is_refused_with_a_clear_shape()
+    {
+        using var k = RSA.Create(2048);
+        var pub = k.ExportSubjectPublicKeyInfoPem();
+        using var svc = AssistTestKit.Tokens(AssistTestKit.Options(pub));
+        Assert.False(svc.Enabled);
+        Assert.Contains("PUBLIC?", AssistTokenService.Describe(pub));
+    }
+}
