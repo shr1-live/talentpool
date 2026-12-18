@@ -104,3 +104,7 @@ The contract gives the route names, the token claims and the element tag. These 
 - There is no automatic retry or queue. A restart can drop a push that was in flight.
 - Nobody here has run this against a live Atlas. The token, the sync calls and the labels are covered by tests with fakes. The widget behaviour is not.
 - Answers come from Atlas and can be wrong. People should check the resume.
+
+## Pushes to Atlas (retry)
+
+Atlas indexes one document at a time, and a real resume takes several seconds. A push waits up to `Assist:SyncTimeoutSeconds` (default 90) and is retried up to `Assist:RetryAttempts` times (default 3) after a 429 "busy", a 502-504, or a timeout, waiting `Retry-After` or `Assist:RetryDelaySeconds` (default 8, at most 30). Pushes are upserts, so repeating one is safe. Other 4xx errors are not retried.

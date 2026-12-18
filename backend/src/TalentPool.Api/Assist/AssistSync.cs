@@ -150,23 +150,38 @@ public sealed class AssistSync(IOptions<AssistOptions> options, AssistTokenServi
 
     private async Task<bool> SendAsync(HttpMethod method, string externalId, string? json, CancellationToken ct)
     {
-        try
+        var attempts = 1 + Math.Max(0, options.Value.RetryAttempts);
+        for (var attempt = 1; attempt <= attempts; attempt++)
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.Value.SyncTimeoutSeconds)));
-            var (token, _) = tokens.Mint(SyncSubject, Array.Empty<string>(), AssistTokenService.ScopeIngest);
-            using var req = new HttpRequestMessage(method, $"{options.Value.ApiUrl}/v1/assist/documents/{Uri.EscapeDataString(externalId)}");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            if (json is not null) req.Content = new StringContent(json, Encoding.UTF8, "application/json");
-            using var res = await http.CreateClient(ClientName).SendAsync(req, timeout.Token);
-            if (res.IsSuccessStatusCode || (method == HttpMethod.Delete && (int)res.StatusCode == 404)) return true;
-            log.LogWarning("Atlas {Method} failed for document {DocumentId}: status {Status}", method.Method, externalId, (int)res.StatusCode);
-            return false;
+            TimeSpan? wait = null;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, options.Value.SyncTimeoutSeconds)));
+                var (token, _) = tokens.Mint(SyncSubject, Array.Empty<string>(), AssistTokenService.ScopeIngest);
+                using var req = new HttpRequestMessage(method, $"{options.Value.ApiUrl}/v1/assist/documents/{Uri.EscapeDataString(externalId)}");
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                if (json is not null) req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                using var res = await http.CreateClient(ClientName).SendAsync(req, timeout.Token);
+                if (res.IsSuccessStatusCode || (method == HttpMethod.Delete && (int)res.StatusCode == 404)) return true;
+                log.LogWarning("Atlas {Method} failed for document {DocumentId}: status {Status} (try {Attempt} of {Attempts})", method.Method, externalId, (int)res.StatusCode, attempt, attempts);
+                // Atlas indexes one document at a time: "busy" (429) and gateway errors clear by themselves, so wait and try again.
+                if ((int)res.StatusCode is 429 or 502 or 503 or 504) wait = RetryWait(res);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                log.LogWarning("Atlas {Method} failed for document {DocumentId}: {Error} (try {Attempt} of {Attempts})", method.Method, externalId, e.GetType().Name, attempt, attempts);
+                if (e is OperationCanceledException) wait = RetryWait(null); // timed out while Atlas may still be indexing; the push is an upsert, so repeating is safe
+            }
+            if (wait is null || attempt == attempts || ct.IsCancellationRequested) return false;
+            try { await Task.Delay(wait.Value, ct); } catch (OperationCanceledException) { return false; }
         }
-        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            log.LogWarning("Atlas {Method} failed for document {DocumentId}: {Error}", method.Method, externalId, e.GetType().Name);
-            return false;
-        }
+        return false;
+    }
+
+    private TimeSpan RetryWait(HttpResponseMessage? res)
+    {
+        var seconds = res?.Headers.RetryAfter?.Delta?.TotalSeconds ?? options.Value.RetryDelaySeconds;
+        return TimeSpan.FromSeconds(Math.Clamp(seconds, 0, 30));
     }
 }

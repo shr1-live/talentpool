@@ -63,3 +63,13 @@ Run the API build and tests, and the web build, before you say a change is done.
 - Works in both themes and at 390px width.
 - Docs updated where behaviour changed (`docs/API.md`, `docs/MATCHING.md`, `docs/DATA-MODEL.md`).
 - No secrets, no `console.log` left behind, no commented-out code.
+
+## Testing an integration (Atlas assistant and any app linked to it)
+
+A passing unit test is not a passing integration. Before saying it works:
+
+- Test with a real file from the owner (a real resume, not text written to match the question). Use questions a user would ask, not words copied from the file.
+- Check every copy the feature creates (here: the owner copy and the Sales copy in Atlas), by reading the database, not just the HTTP status.
+- Check the live logs for 4xx, 5xx and timeouts after each upload. A 202 or "started" only means the work was queued.
+- Test every role that should and should not see the data (owner, Sales or Manager, another candidate) through the real UI, not only through the API.
+- Say plainly what was not tested. Never write "works" when a role or a file type was skipped.

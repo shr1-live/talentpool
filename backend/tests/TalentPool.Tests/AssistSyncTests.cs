@@ -37,9 +37,10 @@ public class AssistSyncTests
             => Lines.Add(formatter(state, exception) + (exception?.ToString() ?? ""));
     }
 
-    private static (AssistSync Sync, CapturingLogger<AssistSync> Log) Make(HttpMessageHandler handler, IServiceProvider? services = null)
+    private static (AssistSync Sync, CapturingLogger<AssistSync> Log) Make(HttpMessageHandler handler, IServiceProvider? services = null, int retryDelay = 0)
     {
         var o = AssistTestKit.Options();
+        o.RetryDelaySeconds = retryDelay;
         var log = new CapturingLogger<AssistSync>();
         var sc = services ?? new ServiceCollection().BuildServiceProvider();
         var sync = new AssistSync(Options.Create(o), AssistTestKit.Tokens(o), new Factory(handler), sc.GetRequiredService<IServiceScopeFactory>(), log);
@@ -87,10 +88,40 @@ public class AssistSyncTests
     }
 
     [Fact]
+    public async Task A_busy_429_is_retried_until_Atlas_accepts()
+    {
+        var n = 0;
+        var h = new Recorder(_ => ++n < 3 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : new HttpResponseMessage(HttpStatusCode.OK));
+        var (sync, log) = Make(h, retryDelay: 0);
+        Assert.True(await sync.PushAsync(new AssistDocument("resume-x", "t", "x", "p-x"), CancellationToken.None));
+        Assert.Equal(3, h.Calls.Count);
+        Assert.Contains(log.Lines, l => l.Contains("429"));
+    }
+
+    [Fact]
+    public async Task A_push_that_stays_busy_gives_up_after_the_retries_and_never_throws()
+    {
+        var h = new Recorder(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        var (sync, _) = Make(h, retryDelay: 0);
+        Assert.False(await sync.PushAsync(new AssistDocument("resume-x", "t", "x", "p-x"), CancellationToken.None));
+        Assert.Equal(4, h.Calls.Count); // the first try plus 3 retries
+    }
+
+    [Fact]
+    public async Task A_client_error_is_not_retried()
+    {
+        var h = new Recorder(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
+        var (sync, _) = Make(h, retryDelay: 0);
+        Assert.False(await sync.PushAsync(new AssistDocument("resume-x", "t", "x", "p-x"), CancellationToken.None));
+        Assert.Single(h.Calls);
+    }
+
+    [Fact]
     public async Task Timeout_is_not_a_crash()
     {
         var o = AssistTestKit.Options();
         o.SyncTimeoutSeconds = 1;
+        o.RetryAttempts = 0;
         var slow = new Recorder();
         var handler = new DelegatingSlow();
         var sync = new AssistSync(Options.Create(o), AssistTestKit.Tokens(o), new Factory(handler), new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), new CapturingLogger<AssistSync>());
