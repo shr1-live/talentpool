@@ -21,6 +21,12 @@ export function refreshDelayMs(expiresAt: string | null | undefined, now = Date.
   return Math.max(30_000, end - now - 60_000);
 }
 
+/** What the Atlas widget expects from tokenProvider: the token and when it ends, in unix seconds. */
+export function tokenReply(token: string, expiresAt: string | null | undefined, now = Date.now()): { token: string; expiresAt: number } {
+  const end = expiresAt ? Date.parse(expiresAt) : NaN;
+  return { token, expiresAt: Math.floor((Number.isNaN(end) ? now + 240_000 : end) / 1000) };
+}
+
 export const askAboutCandidate = (name: string) => `What are the strongest points in ${name}'s resume?`;
 
 /** The question behind "Why this match" on a ranked card. Keeps to the data on the card, so it stays short. */
