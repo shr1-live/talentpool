@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import {
   Activity, AddResource, UnassignedPerson, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
   CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
-  AssistToken, Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
+  AssistStatus, AssistToken, Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
 /** Typed wrapper over the .NET API. One method per endpoint; see docs/API.md. */
@@ -22,6 +22,10 @@ export class ApiService {
 
   // assistant (Atlas)
   assistToken(): Observable<AssistToken> { return this.http.get<AssistToken>(this.url('/api/assist/token')); }
+
+  assistStatus(): Observable<AssistStatus> { return this.http.get<AssistStatus>(this.url('/api/assist/status')); }
+  /** 202: the backfill runs in the background; read assistStatus() for the result. */
+  assistBackfill(): Observable<{ status: string }> { return this.http.post<{ status: string }>(this.url('/api/assist/backfill'), {}); }
 
   // me
   me(): Observable<Profile> { return this.http.get<Profile>(this.url('/api/me')); }

@@ -5,7 +5,7 @@ using TalentPool.Api.Domain;
 
 namespace TalentPool.Api.Endpoints;
 
-/// <summary>The Atlas assistant: a short-lived token for the widget, and an admin backfill. See docs/ASSIST.md.</summary>
+/// <summary>The Atlas assistant: a short-lived token for the widget, and an admin status and backfill. See docs/ASSIST.md.</summary>
 public static class AssistEndpoints
 {
     public static void MapAssist(this IEndpointRouteBuilder app)
@@ -20,6 +20,13 @@ public static class AssistEndpoints
             var (token, expiresAt) = tokens.Mint(AssistTokenService.Subject(me.Id), AssistLabels.ForUser(me.Role, me.IsDemo, me.Id), AssistTokenService.ScopeAsk);
             return Results.Ok(new AssistTokenDto(true, token, expiresAt, tokens.ApiUrl));
         }).RequireRateLimiting("assist");
+
+        g.MapGet("/status", async (IAssistSync sync, CancellationToken ct) =>
+        {
+            var last = sync.LastBackfill;
+            return Results.Ok(new AssistStatusDto(sync.Enabled, sync.Enabled && await sync.CheckHealthAsync(ct),
+                last is null ? null : new AssistBackfillDto(last.At, last.Pushed, last.Failed)));
+        }).AddEndpointFilter(new RequireRole(Roles.Admin)).RequireRateLimiting("auth");
 
         g.MapPost("/backfill", (IAssistSync sync) =>
             sync.QueueBackfill()

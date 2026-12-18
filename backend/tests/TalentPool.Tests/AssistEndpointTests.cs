@@ -29,6 +29,7 @@ public class AssistEndpointTests : IClassFixture<AssistEndpointTests.ApiFactory>
             builder.UseSetting("Jobs:Enabled", "false");
             if (Configured)
             {
+                builder.UseSetting("Assist:AutoBackfill", "false");
                 builder.UseSetting("Assist:BaseUrl", "http://127.0.0.1:9");
                 builder.UseSetting("Assist:TenantId", "talentpool");
                 builder.UseSetting("Assist:PrivateKeyPem", AssistTestKit.Pem);
@@ -109,6 +110,34 @@ public class AssistEndpointTests : IClassFixture<AssistEndpointTests.ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 
+    [Theory]
+    [InlineData("cand@x.test")]
+    [InlineData("sales@x.test")]
+    public async Task Status_is_for_admins_only(string email)
+    {
+        var res = await _f.CreateClient().SendAsync(Req(HttpMethod.Get, "/api/assist/status", email));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Status_without_sign_in_is_refused()
+    {
+        var res = await _f.CreateClient().SendAsync(Req(HttpMethod.Get, "/api/assist/status", null));
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_status_has_the_agreed_shape()
+    {
+        var res = await _f.CreateClient().SendAsync(Req(HttpMethod.Get, "/api/assist/status", "admin@x.test"));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var json = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.GetProperty("enabled").GetBoolean());
+        Assert.False(json.GetProperty("atlasReachable").GetBoolean()); // nothing listens on port 9
+        Assert.True(json.TryGetProperty("lastBackfill", out var last));
+        Assert.True(last.ValueKind is JsonValueKind.Null or JsonValueKind.Object);
+    }
+
     [Fact]
     public async Task Admin_can_start_a_backfill()
     {
@@ -155,6 +184,17 @@ public class AssistDisabledEndpointTests : IClassFixture<AssistDisabledEndpointT
         var json = await res.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(json.GetProperty("enabled").GetBoolean());
         Assert.Equal(JsonValueKind.Null, json.GetProperty("token").ValueKind);
+    }
+
+    [Fact]
+    public async Task Status_says_off_and_does_not_call_atlas_when_not_set_up()
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, "/api/assist/status");
+        req.Headers.Add("X-Demo-Email", "admin@x.test");
+        var json = await (await _f.CreateClient().SendAsync(req)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(json.GetProperty("enabled").GetBoolean());
+        Assert.False(json.GetProperty("atlasReachable").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("lastBackfill").ValueKind);
     }
 
     [Fact]

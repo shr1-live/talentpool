@@ -4,11 +4,20 @@ Atlas is a separate service that answers questions over documents. Talent Pool i
 
 The assistant is off by default. The app runs the same without it.
 
+## First time setup
+
+1. Register Talent Pool in the Atlas Apps page. Atlas shows the private key once.
+2. On Render, set `Assist__BaseUrl`, `Assist__TenantId` and `Assist__PrivateKeyPem` for the API.
+3. Deploy.
+4. Resumes sync by themselves within a few minutes. Or sign in as an admin, open Admin, and press Send resumes to Atlas now.
+
+Details follow.
+
 ## Setup
 
 1. In the Atlas admin page "Apps", register Talent Pool. Atlas shows the private key once and gives you the widget snippet.
 2. In the Render dashboard for the API, set the three variables below. Paste the key there, nowhere else.
-3. Deploy. Then sign in as an admin and call `POST /api/assist/backfill` once, so resumes that already exist are sent to Atlas.
+3. Deploy. Existing resumes are sent to Atlas by themselves a few minutes after the server starts (see Automatic backfill). The admin button does the same on demand.
 
 | Variable | Meaning |
 |---|---|
@@ -16,6 +25,7 @@ The assistant is off by default. The app runs the same without it.
 | `Assist__TenantId` | The tenant id registered in Atlas. Default `talentpool` |
 | `Assist__PrivateKeyPem` | The RSA private key (PEM). Real line breaks or literal `\n` both work |
 | `Assist__KeyId` | Optional. Sent as the token header `kid` if Atlas holds several keys for the tenant |
+| `Assist__AutoBackfill` | Optional. `false` turns off the automatic backfill after each start. Default `true` |
 | `Assist__SyncTimeoutSeconds` | Optional. Time limit for each push to Atlas. Default 5 |
 
 The assistant is on only when `BaseUrl`, `TenantId` and a valid `PrivateKeyPem` are all present. The key is read from configuration or the environment only. No file in the repository holds it. Never put it in `appsettings.json`.
@@ -75,10 +85,25 @@ Pushes are idempotent upserts, so repeating one is safe.
 | Profile saved, or a manager edits a person | Documents are rebuilt. The resume text is read back from storage |
 | Admin changes a role or turns someone off | Documents are rebuilt, or removed when the person is off |
 | `POST /api/assist/backfill` (admin) | Every active person with a resume is pushed, one at a time, in the background |
+| Server start (automatic backfill) | About 45 seconds after start, the same backfill runs once |
+
+### Automatic backfill
+
+`AssistAutoBackfill` (a hosted service) runs once per process start when the assistant is on and `Assist:AutoBackfill` is not `false`. It never blocks startup and never throws.
+
+1. Wait 45 seconds, so the free-tier server and database are warm.
+2. Call `GET {BaseUrl}/v1/assist/health` to wake Atlas. A free Atlas can take about a minute. If it does not answer, wait 10, 20, 40, 60 and 60 seconds and try again (about 3 minutes in all).
+3. When Atlas answers, run the same backfill as the admin button. If Atlas never answers, it logs one line and stops. Press the admin button later.
+
+Guard: it runs once per process, so there is no loop. A restart pushes everything again. That is safe: pushes are upserts, and Atlas does not embed text again when it has not changed. Two instances starting together each push once. Logs hold ids and counts only, never resume text.
+
+### Admin status and button
+
+Admin, then the Atlas assistant card, shows whether the assistant is on, whether Atlas answered a health check, and the result of the last backfill (sent and failed, since the server last started). Send resumes to Atlas now calls `POST /api/assist/backfill` and then reads `GET /api/assist/status` until the result changes. In local data mode the card says it is off.
 
 A document is the profile facts (name, title, years, location, skills, hours free) plus the resume text, so a question like who has Kubernetes experience can use both.
 
-Failure behaviour: pushes run in the background with a short time limit (5 seconds each). If Atlas is down, slow or refuses, the user's request still succeeds. The failure is logged with the person or document id and the status code or error type. Resume text is never logged. Nothing is retried automatically. Run the backfill to catch up.
+Failure behaviour: pushes run in the background with a short time limit (5 seconds each). If Atlas is down, slow or refuses, the user's request still succeeds. The failure is logged with the person or document id and the status code or error type. Resume text is never logged. A failed push is not retried by itself. The backfill that runs after each start, or the admin button, catches up.
 
 ## In the app
 
@@ -101,6 +126,6 @@ The contract gives the route names, the token claims and the element tag. These 
 - Resume text is not stored in the Talent Pool database. It is read from the stored file when it is needed. A person whose file is gone is skipped, and the backfill reports it as failed in the log.
 - Only the uploaded resume file is sent. Resumes built in the resume builder are not.
 - Scanned PDFs without text give an empty document.
-- There is no automatic retry or queue. A restart can drop a push that was in flight.
+- There is no queue. A restart can drop a push that was in flight. The next automatic backfill sends it again.
 - Nobody here has run this against a live Atlas. The token, the sync calls and the labels are covered by tests with fakes. The widget behaviour is not.
 - Answers come from Atlas and can be wrong. People should check the resume.

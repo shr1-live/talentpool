@@ -199,4 +199,6 @@ public sealed record EditCandidateRequest(string? ManagerId = null, string? Proj
 
 // ---------------------------------------------------------------- Atlas assistant
 /// <summary>Enabled false means the assistant is not set up: the other fields are null and the app hides every control.</summary>
+public sealed record AssistBackfillDto(DateTimeOffset At, int Pushed, int Failed);
+public sealed record AssistStatusDto(bool Enabled, bool AtlasReachable, AssistBackfillDto? LastBackfill);
 public sealed record AssistTokenDto(bool Enabled, string? Token, DateTimeOffset? ExpiresAt, string? ApiUrl);

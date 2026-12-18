@@ -137,8 +137,9 @@ Off until `Assist__BaseUrl`, `Assist__TenantId` and `Assist__PrivateKeyPem` are 
 | Method | Path | Who | Returns |
 |---|---|---|---|
 | GET | `/api/assist/token` | Anyone signed in; rate limited (30 a minute per client, `RateLimit:AssistPerMinute`) | `AssistTokenDto` `{ enabled, token, expiresAt, apiUrl }`. A 5 minute RS256 token for the widget. When the assistant is not set up: `{ enabled: false, token: null, expiresAt: null, apiUrl: null }`. Labels are chosen on the server from the person's role; nothing in the request can change them |
+| GET | `/api/assist/status` | Admin | `AssistStatusDto` `{ enabled, atlasReachable, lastBackfill }`. `atlasReachable` is one short `GET {BaseUrl}/v1/assist/health` (any answer below 500 counts; false when off). `lastBackfill` is `{ at, pushed, failed }` for the last backfill finished since the API started, or `null`. 403 for everyone else |
 | POST | `/api/assist/backfill` | Admin | 202 `{ status: "started" }`. Re-pushes every active person's resume to Atlas in the background (idempotent). 409 when the assistant is not set up, 403 for everyone else |
 
 Resume sync is not an endpoint: uploading a resume, saving a profile, a manager editing a person, and an admin changing a role or turning someone off each push or remove that person's resume documents in the background. A failure never fails the request.
 
-Local data mode answers `GET /api/assist/token` with `enabled: false`, so the app shows no assistant controls.
+The API also runs the backfill by itself once after each start (`Assist__AutoBackfill`, default on). Local data mode answers `GET /api/assist/token` and `/api/assist/status` with `enabled: false`, so the app shows no assistant controls.

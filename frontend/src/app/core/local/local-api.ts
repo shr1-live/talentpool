@@ -754,6 +754,8 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
 
   // The Atlas assistant needs the API (it signs tokens with a server key), so local data mode reports it as off and the app hides every control.
   if (path === '/api/assist/token' && m === 'GET') return { enabled: false, token: null, expiresAt: null, apiUrl: null };
+  if (path === '/api/assist/status' && m === 'GET') { requireAdmin(self); return { enabled: false, atlasReachable: false, lastBackfill: null }; }
+  if (path === '/api/assist/backfill' && m === 'POST') { requireAdmin(self); throw new HttpFail(409, { error: 'The assistant is not set up.' }); }
   if (path === '/api/me/resume-url' && m === 'GET') return resumeUrl(self.id);
   if (path === '/api/me/overview' && m === 'GET') return overview(db, self);
   if (path === '/api/me/opportunities' && m === 'GET') return opportunities(db, self);

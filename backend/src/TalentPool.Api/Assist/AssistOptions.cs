@@ -18,6 +18,9 @@ public sealed class AssistOptions
     /// <summary>Per-request time limit for pushes to Atlas.</summary>
     public int SyncTimeoutSeconds { get; set; } = 5;
 
+    /// <summary>Push every resume to Atlas once after each start (Assist__AutoBackfill). On by default.</summary>
+    public bool AutoBackfill { get; set; } = true;
+
     public bool Enabled => !string.IsNullOrWhiteSpace(BaseUrl) && !string.IsNullOrWhiteSpace(TenantId) && !string.IsNullOrWhiteSpace(PrivateKeyPem);
 
     public string ApiUrl => BaseUrl.Trim().TrimEnd('/');

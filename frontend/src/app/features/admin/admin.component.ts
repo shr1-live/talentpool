@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { ago, initials } from '../../core/format';
 import { AdminClient, AdminSkill, AdminUser, Role } from '../../core/models';
 import { UiService } from '../../core/ui.service';
+import { AssistCardComponent } from './assist-card.component';
 import { DialogComponent, EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
 
 type Tab = 'users' | 'clients' | 'skills';
@@ -14,7 +15,7 @@ type Tab = 'users' | 'clients' | 'skills';
 @Component({
   selector: 'tp-admin',
   standalone: true,
-  imports: [FormsModule, PageHeaderComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent],
+  imports: [FormsModule, PageHeaderComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent, AssistCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -23,6 +24,8 @@ type Tab = 'users' | 'clients' | 'skills';
           @for (t of tabs; track t.key) {<button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)">{{ t.label }}</button>}
         </div>
       </tp-page-header>
+
+      <tp-assist-card />
 
       @if (tab() !== 'clients') {
         <div class="card card--tight">

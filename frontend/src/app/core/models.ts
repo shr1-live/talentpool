@@ -232,3 +232,7 @@ export interface AddResource { fullName: string; email?: string; title?: string;
 // ---------------------------------------------------------------- Atlas assistant (docs/ASSIST.md)
 /** enabled false: the assistant is not set up, the other fields are null and every control stays hidden. */
 export interface AssistToken { enabled: boolean; token: string | null; expiresAt: string | null; apiUrl: string | null; }
+
+/** Admin only: GET /api/assist/status. lastBackfill is null until a backfill has finished since the API last started. */
+export interface AssistBackfillResult { at: string; pushed: number; failed: number; }
+export interface AssistStatus { enabled: boolean; atlasReachable: boolean; lastBackfill: AssistBackfillResult | null; }

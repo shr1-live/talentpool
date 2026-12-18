@@ -62,6 +62,8 @@ builder.Services.Configure<AssistOptions>(config.GetSection("Assist"));
 builder.Services.AddHttpClient(AssistSync.ClientName);
 builder.Services.AddSingleton<AssistTokenService>();
 builder.Services.AddSingleton<IAssistSync, AssistSync>();
+builder.Services.AddSingleton<IAssistDelay, AssistDelay>();
+builder.Services.AddHostedService<AssistAutoBackfill>();
 builder.Services.AddSignalR();
 builder.Services.AddTalentPoolAuth(config);
 

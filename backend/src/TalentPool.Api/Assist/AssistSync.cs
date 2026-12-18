@@ -17,7 +17,15 @@ public interface IAssistSync
     void QueueProfile(Guid profileId, string? resumeText = null);
     /// <summary>Re-pushes every resume in the background. Returns false when the assistant is off.</summary>
     bool QueueBackfill();
+    /// <summary>Pushes every resume now and records the result. Never throws.</summary>
+    Task<(int Done, int Failed)> BackfillAsync(CancellationToken ct);
+    /// <summary>One short GET to Atlas /v1/assist/health. True when Atlas answered with anything below 500. Never throws.</summary>
+    Task<bool> CheckHealthAsync(CancellationToken ct);
+    /// <summary>The last finished backfill in this process, or null.</summary>
+    AssistBackfillInfo? LastBackfill { get; }
 }
+
+public sealed record AssistBackfillInfo(DateTimeOffset At, int Pushed, int Failed);
 
 public sealed record AssistDocument(string ExternalId, string Title, string Text, string Label);
 
@@ -32,7 +40,27 @@ public sealed class AssistSync(IOptions<AssistOptions> options, AssistTokenServi
     private const int MaxTextLength = 200_000;
     private const string SyncSubject = "talentpool-sync";
 
+    private AssistBackfillInfo? _last;
+    public AssistBackfillInfo? LastBackfill => Volatile.Read(ref _last);
+
     public bool Enabled => tokens.Enabled;
+
+    public async Task<bool> CheckHealthAsync(CancellationToken ct)
+    {
+        if (!Enabled) return false;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.SyncTimeoutSeconds, 1, 5)));
+            using var res = await http.CreateClient(ClientName).GetAsync($"{options.Value.ApiUrl}/v1/assist/health", timeout.Token);
+            return (int)res.StatusCode < 500;
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            log.LogInformation("Atlas health check failed: {Error}", e.GetType().Name);
+            return false;
+        }
+    }
 
     public void QueueProfile(Guid profileId, string? resumeText = null)
     {
@@ -92,6 +120,7 @@ public sealed class AssistSync(IOptions<AssistOptions> options, AssistTokenServi
             {
                 if (await SyncProfileAsync(id, null, ct)) done++; else failed++;
             }
+            Volatile.Write(ref _last, new AssistBackfillInfo(DateTimeOffset.UtcNow, done, failed));
             log.LogInformation("Atlas backfill finished: {Done} pushed, {Failed} failed", done, failed);
         }
         catch (Exception e) when (e is not OperationCanceledException)
