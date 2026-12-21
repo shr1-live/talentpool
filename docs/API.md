@@ -19,7 +19,8 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | GET | `/api/me` | | `ProfileDto` |
 | PUT | `/api/me/profile` | `UpdateProfileRequest` (all fields optional; `skills`/`learning` replace the lists; `projectEndDate` `yyyy-mm-dd`, `""` clears) | `ProfileDto`; freeing up hours checks open requirements and alerts Sales |
 | POST | `/api/me/resume` | multipart `file` (PDF, DOCX, TXT ≤ 5 MB) | `ResumeParseResult` (skills found, skills added, years detected, profile) |
-| GET | `/api/me/resume-url` | | `{ url }` signed for 10 minutes |
+| GET | `/api/me/resume-url` | | `{ url }` signed for 10 minutes (Supabase) or 3 minutes (database file) |
+| GET | `/api/files/db/{token}` | none (signed link) | The resume file. The token comes from a resume-url call, works for 3 minutes, and cannot be forged. Not rate-limited beyond the general limit. Replies `private, no-store` | 404 if expired or unknown |
 | GET | `/api/me/overview` | | `CandidateOverviewDto` |
 | GET | `/api/me/opportunities` | | `{ matched: OpportunityDto[], others: OpportunityDto[] }` |
 | POST | `/api/me/opportunities/{requirementId}/interest` | | 204; notifies the poster |

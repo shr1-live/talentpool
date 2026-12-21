@@ -3,18 +3,28 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using DocumentFormat.OpenXml.Packaging;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TalentPool.Api.Auth;
+using TalentPool.Api.Data;
+using TalentPool.Api.Domain;
 using UglyToad.PdfPig;
 
 namespace TalentPool.Api.Services;
 
 /// <summary>
 /// Reads resumes (PDF, DOCX, TXT) to plain text and stores the file in Supabase Storage.
-/// Without Supabase credentials the file is kept on local disk under ./uploads (development only).
+/// Without Supabase credentials the file is kept in the database (table resume_files), so a redeploy never loses it.
+/// Older files saved on local disk ("local:" paths) can still be read when the disk has them.
 /// </summary>
-public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClientFactory httpFactory, IWebHostEnvironment env, ILogger<ResumeService> log)
+public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClientFactory httpFactory, IWebHostEnvironment env, ILogger<ResumeService> log,
+    AppDbContext db, IDataProtectionProvider protection, IHttpContextAccessor http)
 {
+    private const string DbPrefix = "db:";
+    private static readonly TimeSpan LinkLife = TimeSpan.FromMinutes(3);
+    private const string Purpose = "TalentPool.ResumeFile.v1";
+
     public const long MaxBytes = 5 * 1024 * 1024;
     private static readonly string[] Allowed = { ".pdf", ".docx", ".txt" };
 
@@ -53,24 +63,23 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
     public async Task<string> StoreAsync(Guid profileId, byte[] bytes, string fileName, CancellationToken ct)
     {
         var safeName = string.Concat(Path.GetFileName(fileName).Select(ch => char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_' ? ch : '_'));
-        var path = $"{profileId}/{DateTimeOffset.UtcNow:yyyyMMddHHmmss}_{safeName}";
+        var path = $"{profileId}/{DateTimeOffset.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid().ToString("N")[..6]}_{safeName}";
         var o = supabase.Value;
 
         if (string.IsNullOrWhiteSpace(o.Url) || string.IsNullOrWhiteSpace(o.ServiceRoleKey))
         {
-            var dir = Path.Combine(env.ContentRootPath, "uploads", profileId.ToString());
-            Directory.CreateDirectory(dir);
-            await File.WriteAllBytesAsync(Path.Combine(env.ContentRootPath, "uploads", path), bytes, ct);
-            log.LogWarning("Supabase Storage is not configured; resume saved to local disk at uploads/{Path}", path);
-            return "local:" + path;
+            db.ResumeFiles.Add(new ResumeFile { Path = path, Content = bytes, ContentType = ContentTypeFor(fileName), CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(ct);
+            log.LogWarning("Supabase Storage is not configured; resume saved in the database as {Path}", path);
+            return DbPrefix + path;
         }
 
-        var http = Client(o);
+        var client = Client(o);
         using var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue(ContentTypeFor(fileName));
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{o.Url.TrimEnd('/')}/storage/v1/object/{o.ResumeBucket}/{path}") { Content = content };
         req.Headers.Add("x-upsert", "true");
-        using var res = await http.SendAsync(req, ct);
+        using var res = await client.SendAsync(req, ct);
         if (!res.IsSuccessStatusCode)
             throw new InvalidOperationException($"Resume upload failed ({(int)res.StatusCode}): {await res.Content.ReadAsStringAsync(ct)}");
         return path;
@@ -80,14 +89,44 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
     public async Task<string?> SignedUrlAsync(string? path, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
-        if (path.StartsWith("local:")) return "/api/files/" + path["local:".Length..];
+        if (path.StartsWith(DbPrefix, StringComparison.Ordinal)) return DbLink(path[DbPrefix.Length..]);
+        if (path.StartsWith("local:", StringComparison.Ordinal)) return env.IsDevelopment() ? "/api/files/" + path["local:".Length..] : null; // a disk file does not survive a deploy
         var o = supabase.Value;
-        var http = Client(o);
-        using var res = await http.PostAsJsonAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/sign/{o.ResumeBucket}/{path}", new { expiresIn = 600 }, ct);
+        var client = Client(o);
+        using var res = await client.PostAsJsonAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/sign/{o.ResumeBucket}/{path}", new { expiresIn = 600 }, ct);
         if (!res.IsSuccessStatusCode) return null;
         using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
         var rel = doc.RootElement.TryGetProperty("signedURL", out var s) ? s.GetString() : null;
         return rel is null ? null : $"{o.Url.TrimEnd('/')}/storage/v1{rel}";
+    }
+
+    /// <summary>Deletes a file stored in the database (used when a resume is replaced). Other kinds of path are left alone.</summary>
+    public async Task DeleteAsync(string? path, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !path.StartsWith(DbPrefix, StringComparison.Ordinal)) return;
+        var dbPath = path[DbPrefix.Length..];
+        db.ResumeFiles.Remove(db.ResumeFiles.Local.FirstOrDefault(x => x.Path == dbPath) ?? new ResumeFile { Path = dbPath }); // by key: the file bytes are not loaded
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { /* already gone */ }
+    }
+
+    /// <summary>A link to a database-stored file that works for a few minutes (a signed token, not the path). Null without a request to build the address from.</summary>
+    private string? DbLink(string path)
+    {
+        var req = http.HttpContext?.Request;
+        if (req is null || !req.Host.HasValue) return null;
+        var token = protection.CreateProtector(Purpose).ToTimeLimitedDataProtector().Protect(path, LinkLife);
+        return $"{req.Scheme}://{req.Host.Value}/api/files/db/{Uri.EscapeDataString(token)}";
+    }
+
+    /// <summary>Opens a link made by DbLink. Null when the link is expired, forged or the file is gone.</summary>
+    public async Task<(byte[] Bytes, string ContentType)?> OpenDbLinkAsync(string token, CancellationToken ct)
+    {
+        string path;
+        try { path = protection.CreateProtector(Purpose).ToTimeLimitedDataProtector().Unprotect(token); }
+        catch (System.Security.Cryptography.CryptographicException) { return null; }
+        var f = await db.ResumeFiles.AsNoTracking().FirstOrDefaultAsync(x => x.Path == path, ct);
+        return f is null ? null : (f.Content, f.ContentType);
     }
 
     /// <summary>Reads a stored resume back to plain text. Null when the file is missing or cannot be read.</summary>
@@ -96,7 +135,14 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
         try
         {
             byte[] bytes;
-            if (path.StartsWith("local:"))
+            if (path.StartsWith(DbPrefix, StringComparison.Ordinal))
+            {
+                var dbPath = path[DbPrefix.Length..];
+                var f = await db.ResumeFiles.AsNoTracking().FirstOrDefaultAsync(x => x.Path == dbPath, ct);
+                if (f is null) return null;
+                bytes = f.Content;
+            }
+            else if (path.StartsWith("local:", StringComparison.Ordinal))
             {
                 var root = Path.GetFullPath(Path.Combine(env.ContentRootPath, "uploads"));
                 var full = Path.GetFullPath(Path.Combine(root, path["local:".Length..]));
@@ -106,15 +152,15 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
             else
             {
                 var o = supabase.Value;
-                var http = Client(o);
-                using var res = await http.GetAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/{o.ResumeBucket}/{path}", ct);
+                var client = Client(o);
+                using var res = await client.GetAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/{o.ResumeBucket}/{path}", ct);
                 if (!res.IsSuccessStatusCode) return null;
                 bytes = await res.Content.ReadAsByteArrayAsync(ct);
             }
             var name = string.IsNullOrWhiteSpace(fileName) ? path : fileName;
             return IsAllowed(name) ? ExtractText(bytes, name) : null;
         }
-        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
             log.LogWarning("Could not read a stored resume: {Error}", e.GetType().Name);
             return null;

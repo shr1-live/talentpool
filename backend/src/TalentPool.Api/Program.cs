@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
@@ -32,6 +33,16 @@ builder.Services.AddSingleton<SkillCatalog>();
 builder.Services.AddScoped<RankingService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddHttpContextAccessor();
+// Behind Render's proxy: use the real scheme and host (for links we build) and the caller's address (for rate limits).
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+// Keys for the short-lived resume download links live in the database, so a restart or a second instance still accepts a link.
+builder.Services.AddDataProtection().SetApplicationName("talentpool").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddScoped<ResumeService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<ReportService>();
@@ -98,6 +109,8 @@ builder.Services.AddSwaggerGen(o => o.CustomSchemaIds(t => t.FullName!.Replace("
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {
@@ -180,6 +193,15 @@ if (app.Environment.IsDevelopment())
         return Results.File(full, ResumeService.ContentTypeFor(full));
     });
 }
+
+// Resume files kept in the database: opened with a signed 3-minute link made by ResumeService.SignedUrlAsync.
+app.MapGet("/api/files/db/{token}", async (string token, HttpContext ctx, ResumeService resumes, CancellationToken ct) =>
+{
+    var file = await resumes.OpenDbLinkAsync(token, ct);
+    if (file is null) return Results.NotFound();
+    ctx.Response.Headers.CacheControl = "private, no-store";
+    return Results.File(file.Value.Bytes, file.Value.ContentType);
+});
 
 app.MapMe();
 app.MapSales();

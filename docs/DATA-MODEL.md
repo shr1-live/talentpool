@@ -33,6 +33,8 @@ requirements 1─* activity_log
 | `allocations` | profile_id, requirement_id, project, hours_per_week, start_date, end_date, created_by | Written when a selected person is allocated |
 | `availability_alerts` | requirement_id, profile_id, sent_at | At most one "now available" alert per person per requirement per week |
 | `resumes` | profile_id, requirement_id (null = master), data (jsonb: headline, summary, skills, experience, projects, education, certifications), updated_by (Sales person, null when the candidate saved), updated_at | Resume builder. One master and one tailored copy per requirement per person |
+| `resume_files` | path, content (bytea), content_type, created_at | Uploaded resume files kept in the database when Supabase Storage is not configured (a host disk is wiped on every deploy). Path is saved on the profile as `db:<path>`. Locked down: only the API reads it |
+| `data_protection_keys` | id, friendly_name, xml | Signing keys for the 3-minute resume download links, so a link still works after a restart. Locked down |
 | `email_outbox` | to_email, subject, html, ics, status, attempts, last_error, sent_at | Queued email; the API's email worker sends it |
 | `notifications` | profile_id, type (match, note, invite, reschedule, interest, system, available, reminder, result, rsvp, nudge, closed), title, body, requirement_id, interview_id, sender_id, read_at | |
 | `activity_log` | actor_id, requirement_id, message | Shown on the invites page |

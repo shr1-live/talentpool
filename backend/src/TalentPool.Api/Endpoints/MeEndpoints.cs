@@ -88,6 +88,7 @@ public static class MeEndpoints
             var years = SkillCatalog.ExtractYears(text);
 
             var me = await LoadMeAsync(cu, db, ct, tracking: true);
+            var oldPath = me.ResumePath;
             me.ResumePath = await resumes.StoreAsync(me.Id, bytes, file.FileName, ct);
             me.ResumeFileName = Path.GetFileName(file.FileName);
             me.ResumeUpdatedAt = DateTimeOffset.UtcNow;
@@ -100,6 +101,7 @@ public static class MeEndpoints
                 me.Skills.Add(new ProfileSkill { ProfileId = me.Id, SkillId = f.Id, Kind = SkillKinds.Has, Source = "resume", CreatedAt = DateTimeOffset.UtcNow });
             me.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
+            await resumes.DeleteAsync(oldPath, ct); // the replaced file is not kept
             assist.QueueProfile(me.Id, text);
 
             var dto = (await LoadMeAsync(cu, db, ct, reload: true)).ToDto();

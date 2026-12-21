@@ -353,6 +353,15 @@ public class Allocation
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>An uploaded resume file kept in the database (used when Supabase Storage is not configured; a host disk is wiped on every deploy).</summary>
+public class ResumeFile
+{
+    public string Path { get; set; } = "";
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+    public string ContentType { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>Resume builder: a person's master resume (RequirementId null) or a copy tailored to one requirement.</summary>
 public class Resume
 {

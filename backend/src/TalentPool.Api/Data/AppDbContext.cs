@@ -3,7 +3,7 @@ using TalentPool.Api.Domain;
 
 namespace TalentPool.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? scope = null) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? scope = null) : DbContext(options), Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.IDataProtectionKeyContext
 {
     /// <summary>Read by the query filters below (EF evaluates it per context instance, so each request filters for its own sign-in).</summary>
     private bool? DemoScope => scope?.Demo;
@@ -39,6 +39,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<AvailabilityAlert> AvailabilityAlerts => Set<AvailabilityAlert>();
     public DbSet<Resume> Resumes => Set<Resume>();
+    public DbSet<ResumeFile> ResumeFiles => Set<ResumeFile>();
+    /// <summary>Keys that sign the short-lived resume download links; kept here so a restart does not break a link.</summary>
+    public DbSet<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey> DataProtectionKeys => Set<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<ResourceRequest> ResourceRequests => Set<ResourceRequest>();
     public DbSet<Project> Projects => Set<Project>();
@@ -181,6 +184,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
             e.ToTable("availability_alerts");
             e.HasQueryFilter(x => DemoScope == null || Profiles.Any(p => p.Id == x.ProfileId));
             e.HasKey(x => new { x.RequirementId, x.ProfileId });
+        });
+
+        b.Entity<Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey>(e =>
+        {
+            e.ToTable("data_protection_keys");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.FriendlyName).HasColumnName("friendly_name");
+            e.Property(x => x.Xml).HasColumnName("xml");
+        });
+
+        b.Entity<ResumeFile>(e =>
+        {
+            e.ToTable("resume_files");
+            e.HasKey(x => x.Path);
+            e.Property(x => x.Path).HasColumnName("path");
+            e.Property(x => x.Content).HasColumnName("content");
+            e.Property(x => x.ContentType).HasColumnName("content_type");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         });
 
         b.Entity<Resume>(e =>
