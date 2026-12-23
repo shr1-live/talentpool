@@ -1,5 +1,5 @@
 # Build and run the API. Used by Render (render.yaml) and docker-compose.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/TalentPool.Api/TalentPool.Api.csproj src/TalentPool.Api/
 RUN dotnet restore src/TalentPool.Api/TalentPool.Api.csproj
