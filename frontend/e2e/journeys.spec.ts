@@ -16,8 +16,12 @@ test('every overview card equals the list and chart it opens', async ({ page }) 
       await expect(page.locator('.panel .rows li button')).toHaveCount(value);
     }
     await cards.first().click();
-    const parts = (await page.locator('tp-outcome-chart .key b').allInnerTexts()).map(Number);
-    expect(parts.reduce((a, b) => a + b, 0)).toBe(Number(await cards.first().locator('.stat__v').innerText()));
+    const held = Number(await cards.first().locator('.stat__v').innerText());
+    // Polled: the chart is drawn a frame after the click.
+    await expect.poll(async () => {
+      const parts = (await page.locator('tp-outcome-chart .key b').allInnerTexts()).map(Number);
+      return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
+    }).toBe(held);
   }
 });
 
