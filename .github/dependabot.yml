@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop01
+    schedule: { interval: weekly }
+    groups: { angular: { patterns: ["@angular*", "typescript"] } }
+  - package-ecosystem: nuget
+    directory: /backend
+    target-branch: develop01
+    schedule: { interval: weekly }
+    groups: { microsoft: { patterns: ["Microsoft.*", "Npgsql*", "EFCore*"] } }
+  - package-ecosystem: docker
+    directory: /backend
+    target-branch: develop01
+    schedule: { interval: monthly }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop01
+    schedule: { interval: monthly }

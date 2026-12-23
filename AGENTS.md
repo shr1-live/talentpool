@@ -4,7 +4,7 @@ Instructions for AI coding agents working in this repository (Claude Code, GitHu
 
 ## What this is
 
-55 TalentPool matches candidates to client requirements. Angular 18 frontend, .NET 8 API, PostgreSQL (Supabase). Read `docs/PRD.md` for the product and `docs/ARCHITECTURE.md` for how the pieces fit.
+55 TalentPool matches candidates to client requirements. Angular 22 frontend, .NET 8 API, PostgreSQL (Supabase). Read `docs/PRD.md` for the product and `docs/ARCHITECTURE.md` for how the pieces fit.
 
 ## Commands
 
@@ -18,6 +18,9 @@ Instructions for AI coding agents working in this repository (Claude Code, GitHu
 | Install web | `cd frontend && npm ci` |
 | Run web | `cd frontend && npm start` (http://localhost:4200) |
 | Build web | `cd frontend && npm run build` |
+| Test web | `cd frontend && npm test` |
+| Browser tests (journeys, layout, accessibility; both themes, desktop and phone) | `cd frontend && npm run build && npm run test:e2e` |
+| Apply new migrations | `DATABASE_URL=... database/migrate.sh` |
 | Reset local DB | `docker compose down -v && docker compose up -d` |
 
 Run the API build and tests, and the web build, before you say a change is done.
@@ -49,7 +52,7 @@ Run the API build and tests, and the web build, before you say a change is done.
 | Change ranking | `Matching/MatchingEngine.cs`, `Services/RankingService.cs` |
 | Resume parsing / skill detection | `Services/ResumeService.cs`, `Matching/SkillCatalog.cs`, skills table aliases |
 | Notifications and live updates | `Services/NotificationService.cs` (SignalR hub `/hubs/notifications`), `frontend/src/app/core/realtime.service.ts` |
-| Dashboard numbers | `Services/DashboardService.cs` |
+| Dashboard numbers | `Services/DashboardService.cs` and `core/local/periods.ts` (cards, chart and list read the same rows; keep it so) |
 | Sign-in | `Auth/AuthSetup.cs`, `frontend/src/app/core/auth.service.ts` |
 | The Atlas assistant (token, resume sync, labels) | `backend/.../Assist/`, `Endpoints/AssistEndpoints.cs`, `frontend/src/app/core/assist.service.ts`, `docs/ASSIST.md` |
 | Running without the API | `frontend/src/app/core/local/` (data-source switch, in-browser API, seed, engine port) |

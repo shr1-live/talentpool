@@ -25,8 +25,8 @@ public static class AdminEndpoints
                 var term = q.Trim().ToLower();
                 query = query.Where(p => p.FullName.ToLower().Contains(term) || p.Email.ToLower().Contains(term));
             }
-            return (await query.OrderBy(p => p.Role).ThenBy(p => p.FullName).Take(500).ToListAsync(ct))
-                .Select(p => new AdminUserDto(p.Id, p.FullName, p.Email, p.Role, p.Active, p.Title, p.UpdatedAt, p.UserId != null)).ToArray();
+            return (await query.OrderByDescending(p => p.RequestedRole != null).ThenBy(p => p.Role).ThenBy(p => p.FullName).Take(500).ToListAsync(ct))
+                .Select(p => new AdminUserDto(p.Id, p.FullName, p.Email, p.Role, p.Active, p.Title, p.UpdatedAt, p.UserId != null, p.RequestedRole)).ToArray();
         });
 
         g.MapPut("/users/{id:guid}", async (Guid id, AdminUserUpdate body, CurrentUser cu, AppDbContext db, NotificationService notify, IAssistSync assist, CancellationToken ct) =>
@@ -38,6 +38,8 @@ public static class AdminEndpoints
             if (p is null) return Results.NotFound();
             var changes = new List<string>();
             if (body.Role is { } role && role != p.Role) { changes.Add($"role {p.Role} → {role}"); p.Role = role; }
+            // Any answer about the role settles the request made at sign-up, also when the answer is "stays a candidate".
+            if (body.Role is not null && p.RequestedRole is not null) { if (changes.Count == 0) changes.Add($"request for {p.RequestedRole} access declined"); p.RequestedRole = null; }
             if (body.Active is { } active && active != p.Active) { changes.Add(active ? "turned on" : "turned off"); p.Active = active; }
             if (changes.Count == 0) return Results.NoContent();
             p.UpdatedAt = DateTimeOffset.UtcNow;
@@ -126,7 +128,7 @@ public static class AdminEndpoints
             await db.SaveChangesAsync(ct);
             catalog.Invalidate();
             return Results.NoContent();
-        });
+        }).AddEndpointFilter(new RealAdminOnly());
 
         // Moves everyone's skill (and every requirement's) to the target, keeps the old name as an alias, deletes the duplicate.
         g.MapPost("/skills/{id:int}/merge", async (int id, MergeSkillRequest body, CurrentUser cu, AppDbContext db, SkillCatalog catalog, NotificationService notify, CancellationToken ct) =>
@@ -136,33 +138,42 @@ public static class AdminEndpoints
             var into = await db.Skills.FirstOrDefaultAsync(x => x.Id == body.IntoId, ct);
             if (from is null || into is null) return Results.NotFound();
 
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            // Profiles: move rows unless the person already has the target skill ("has" wins over "learning").
-            var fromRows = await db.ProfileSkills.Where(x => x.SkillId == id).ToListAsync(ct);
-            var intoRows = await db.ProfileSkills.Where(x => x.SkillId == body.IntoId).ToDictionaryAsync(x => x.ProfileId, ct);
-            foreach (var row in fromRows)
+            // Retry-on-failure is on, so EF only allows a transaction inside its execution strategy (a bare BeginTransaction throws).
+            var moved = (People: 0, Requirements: 0);
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
-                if (intoRows.TryGetValue(row.ProfileId, out var existing)) { if (row.Kind == SkillKinds.Has) existing.Kind = SkillKinds.Has; }
-                else db.ProfileSkills.Add(new ProfileSkill { ProfileId = row.ProfileId, SkillId = body.IntoId, Kind = row.Kind, Source = row.Source, CreatedAt = row.CreatedAt });
-                db.ProfileSkills.Remove(row);
-            }
-            // Requirements: "must" wins over "nice".
-            var fromReq = await db.RequirementSkills.Where(x => x.SkillId == id).ToListAsync(ct);
-            var intoReq = await db.RequirementSkills.Where(x => x.SkillId == body.IntoId).ToDictionaryAsync(x => x.RequirementId, ct);
-            foreach (var row in fromReq)
-            {
-                if (intoReq.TryGetValue(row.RequirementId, out var existing)) { if (row.Kind == SkillKinds.Must) existing.Kind = SkillKinds.Must; }
-                else db.RequirementSkills.Add(new RequirementSkill { RequirementId = row.RequirementId, SkillId = body.IntoId, Kind = row.Kind, Source = row.Source });
-                db.RequirementSkills.Remove(row);
-            }
-            into.Aliases = into.Aliases.Concat(from.Aliases).Append(SkillCatalog.Normalise(from.Name)).Distinct().ToArray();
-            await db.SaveChangesAsync(ct);
-            await db.Skills.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
-            await tx.CommitAsync(ct);
+                db.ChangeTracker.Clear(); // a retry starts from what is in the database
+                from = await db.Skills.FirstAsync(x => x.Id == id, ct);
+                into = await db.Skills.FirstAsync(x => x.Id == body.IntoId, ct);
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                // Profiles: move rows unless the person already has the target skill ("has" wins over "learning").
+                var fromRows = await db.ProfileSkills.Where(x => x.SkillId == id).ToListAsync(ct);
+                var intoRows = await db.ProfileSkills.Where(x => x.SkillId == body.IntoId).ToDictionaryAsync(x => x.ProfileId, ct);
+                foreach (var row in fromRows)
+                {
+                    if (intoRows.TryGetValue(row.ProfileId, out var existing)) { if (row.Kind == SkillKinds.Has) existing.Kind = SkillKinds.Has; }
+                    else db.ProfileSkills.Add(new ProfileSkill { ProfileId = row.ProfileId, SkillId = body.IntoId, Kind = row.Kind, Source = row.Source, CreatedAt = row.CreatedAt });
+                    db.ProfileSkills.Remove(row);
+                }
+                // Requirements: "must" wins over "nice".
+                var fromReq = await db.RequirementSkills.Where(x => x.SkillId == id).ToListAsync(ct);
+                var intoReq = await db.RequirementSkills.Where(x => x.SkillId == body.IntoId).ToDictionaryAsync(x => x.RequirementId, ct);
+                foreach (var row in fromReq)
+                {
+                    if (intoReq.TryGetValue(row.RequirementId, out var existing)) { if (row.Kind == SkillKinds.Must) existing.Kind = SkillKinds.Must; }
+                    else db.RequirementSkills.Add(new RequirementSkill { RequirementId = row.RequirementId, SkillId = body.IntoId, Kind = row.Kind, Source = row.Source });
+                    db.RequirementSkills.Remove(row);
+                }
+                into.Aliases = into.Aliases.Concat(from.Aliases).Append(SkillCatalog.Normalise(from.Name)).Distinct().ToArray();
+                await db.SaveChangesAsync(ct);
+                await db.Skills.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+                await tx.CommitAsync(ct);
+                moved = (fromRows.Count, fromReq.Count);
+            });
             catalog.Invalidate();
             await notify.LogAsync((await cu.GetAsync(ct)).Id, null, $"Admin: skill {from.Name} merged into {into.Name}", ct);
-            return Results.Ok(new { people = fromRows.Count, requirements = fromReq.Count });
-        });
+            return Results.Ok(new { people = moved.People, requirements = moved.Requirements });
+        }).AddEndpointFilter(new RealAdminOnly());
 
         g.MapPost("/recompute", async (AppDbContext db, RankingService ranking, CancellationToken ct) =>
         {
@@ -172,5 +183,16 @@ public static class AdminEndpoints
                 await ranking.RankAndStoreAsync((await ranking.LoadRequirementAsync(id, ct))!, candidates, ct);
             return Results.Ok(new { requirements = ids.Count, candidates = candidates.Count });
         });
+    }
+}
+
+/// <summary>The skills list is shared by demo and real data, so a password-less demo admin may look but not change it (local development is exempt).</summary>
+public sealed class RealAdminOnly : IEndpointFilter
+{
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var services = ctx.HttpContext.RequestServices;
+        var blocked = services.GetRequiredService<DataScope>().Demo == true && !services.GetRequiredService<IWebHostEnvironment>().IsDevelopment();
+        return blocked ? Results.Json(new { error = "Demo accounts can't change the shared skills list." }, statusCode: 403) : await next(ctx);
     }
 }

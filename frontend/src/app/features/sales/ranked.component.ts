@@ -15,11 +15,10 @@ import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
 
 @Component({
-  selector: 'tp-ranked',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent, AskAssistComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-ranked',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent, AskAssistComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Ranked profiles">
         @if (reqId(); as id) {<a class="btn btn--secondary" [routerLink]="['/print/top-resumes', id]"><tp-icon name="file" [size]="16" />Top 3 resumes</a>}
@@ -60,8 +59,6 @@ import { SalesState } from './sales-state.service';
                     </div>
                     <div class="small">{{ m.title ?? 'Candidate' }} · {{ m.yearsExperience }} yrs@if (m.currentProject) { · {{ m.currentProject }}}
                       @if (badge(m); as b) {<span class="chip chip--sm" [class.chip--good]="b.tone === 'good'" [class.chip--tint]="b.tone === 'tint'" [class.chip--warn]="b.tone === 'warn'">{{ b.text }}</span>}
-                      <a class="link-sm" [routerLink]="['/print/portfolio', m.profileId]">Portfolio</a>
-                      <a class="link-sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]">Build resume</a>
                       <tp-ask-assist [question]="why(m)" label="Why this match" [aria]="'Why ' + m.name + ' is a match'" /></div>
                   </div>
                   <tp-ring [value]="m.total" [size]="60" />
@@ -80,13 +77,15 @@ import { SalesState } from './sales-state.service';
                     @for (s of m.learning; track s) {<li class="chip chip--learn">Learning {{ s }}</li>}
                     @for (s of m.missing; track s) {<li class="chip chip--warn">Missing {{ s }}</li>}
                   </ul>
-                  <div class="row" style="gap: 6px">
+                  <div class="row" style="gap: 6px 14px">
+                    <a class="btn btn--plain btn--sm" [routerLink]="['/print/portfolio', m.profileId]" [attr.aria-label]="'Portfolio of ' + m.name">Portfolio</a>
+                    <button type="button" class="btn btn--plain btn--sm" [attr.aria-label]="'Resume file of ' + m.name" (click)="viewResume(m)">Resume</button>
+                    <a class="btn btn--plain btn--sm" [routerLink]="['/sales/resume', state.selected()!.id, m.profileId]" [attr.aria-label]="'Build a resume for ' + m.name">Tailor resume</a>
                     <button type="button" class="btn btn--sm" [class.btn--primary]="m.shortlisted" [class.btn--secondary]="!m.shortlisted" [attr.aria-pressed]="m.shortlisted" (click)="toggleShortlist(m)">
                       <tp-icon [name]="m.shortlisted ? 'check' : 'plus'" [size]="14" />{{ m.shortlisted ? 'Shortlisted' : 'Shortlist' }}
                     </button>
                     <button type="button" class="btn btn--sm btn--secondary" (click)="ask.set([{ profileId: m.profileId, name: m.name }])" [attr.aria-label]="'Ask a lead if ' + m.name + ' is free'"><tp-icon name="check-circle" [size]="14" />Ask lead</button>
-                    <label class="check sel"><input type="checkbox" [checked]="selected().has(m.profileId)" (change)="toggleSelect(m.profileId)"> Select</label>
-                    <button type="button" class="icon-btn icon-btn--sm" [attr.aria-label]="'Resume of ' + m.name" (click)="viewResume(m)"><tp-icon name="file" [size]="16" /></button>
+                    <label class="check sel" style="padding: 0"><input type="checkbox" [checked]="selected().has(m.profileId)" (change)="toggleSelect(m.profileId)"> Select</label>
                   </div>
                 </div>
               </article>
@@ -124,7 +123,7 @@ import { SalesState } from './sales-state.service';
     <tp-resume-viewer [link]="resumeLink()" [name]="resumeName()" (closed)="resumeLink.set(null)" />
     <tp-ask-lead [people]="ask()" [requirementId]="reqId()" (closed)="ask.set([])" (done)="selected.set(newSet())" />
   `,
-  styles: [`
+    styles: [`
     .chip--sm { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
     .link-sm { margin-left: 8px; font: 500 12px var(--font-ui); color: var(--link); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -138,14 +137,15 @@ import { SalesState } from './sales-state.service';
     .m__foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 92px; }
     .sel { min-height: 34px; padding: 0 10px; font-size: 13px; }
     .more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 0 4px; }
-    .notebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
-    .notebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .notebar { position: fixed; left: var(--rail-w); right: 0; bottom: var(--dock-h); z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
+    .notebar__in { max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
     @media (max-width: 760px) {
       .m__params, .m__foot { padding-left: 0; }
+      .m__head { align-items: flex-start; gap: 10px; } .m__head .avatar { display: none; } .m__rank { width: 18px; line-height: 1.35; } .chip--sm { margin-left: 0; }
       .m__params { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-  `],
+  `]
 })
 export class RankedComponent {
   private readonly live = onLiveChange(['profiles', 'matches', 'shortlist', 'requirements', 'interest'], () => this.load());

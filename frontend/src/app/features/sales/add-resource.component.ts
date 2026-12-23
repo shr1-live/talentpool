@@ -7,11 +7,10 @@ import { DialogComponent, SkillEditorComponent } from '../../shared/ui';
 
 /** A manager adds a resource to the pool: someone who has no account yet. With an email, signing up later claims the profile. */
 @Component({
-  selector: 'tp-add-resource',
-  standalone: true,
-  imports: [FormsModule, DialogComponent, SkillEditorComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-add-resource',
+    imports: [FormsModule, DialogComponent, SkillEditorComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog heading="Add a resource to the pool" [open]="open()" (closed)="closed.emit()">
       <p class="small" style="margin:0 0 12px">For someone who is not on TalentPool yet. They join your team and show up in the talent pool and in matching. If you add their email, they can create an account later and take over this profile.</p>
       <div class="grid" style="--min: 200px; gap: 14px">
@@ -38,7 +37,7 @@ import { DialogComponent, SkillEditorComponent } from '../../shared/ui';
         <button type="button" class="btn btn--ghost" (click)="closed.emit()">Cancel</button>
       </div>
     </tp-dialog>
-  `,
+  `
 })
 export class AddResourceComponent {
   private api = inject(ApiService);

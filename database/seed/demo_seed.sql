@@ -1,6 +1,6 @@
 -- Demo data for 55 TalentPool: one small team and one connected story. Safe to re-run: it clears demo rows first.
 -- Same data as frontend/src/app/core/local/seed.ts. Walk-through: docs/DEMO-DATA.md.
--- Run after the migrations. Real sign-ups are kept (they have user_id set).
+-- Run after the migrations. Everything that is not demo data is kept.
 --
 -- People: Sales Paul Bennett and Emma Clarke, admin Sarah Mitchell, candidates John Carter, James Wilson,
 -- Sophie Taylor, Chloe Adams and Daniel Harris.
@@ -9,23 +9,18 @@ begin;
 
 set local search_path = talentpool, public;
 
-delete from resource_requests;
-delete from projects;
-delete from resumes where profile_id in (select id from profiles where user_id is null);
-delete from activity_log;
-delete from availability_alerts;
-delete from allocations where profile_id in (select id from profiles where user_id is null);
-delete from notifications;
-delete from interview_participants;
-delete from interviews;
-delete from shortlists;
-delete from interests;
-delete from match_scores;
-delete from requirement_skills;
-delete from requirements;
-delete from clients;
-delete from profile_skills where profile_id in (select id from profiles where user_id is null);
-delete from profiles where user_id is null;
+-- Only demo rows are removed. Real people, requirements, interviews and clients are never touched.
+create temp table demo_people on commit drop as select id from profiles where is_demo or email like '%@demo.55';
+create temp table demo_reqs on commit drop as select id from requirements where is_demo or created_by in (select id from demo_people);
+
+delete from resource_requests where profile_id in (select id from demo_people) or requirement_id in (select id from demo_reqs);
+delete from activity_log where actor_id in (select id from demo_people) or requirement_id in (select id from demo_reqs);
+delete from interviews where requirement_id in (select id from demo_reqs);      -- participants go with them
+delete from requirements where id in (select id from demo_reqs);                -- skills, scores, interests, shortlists go with them
+delete from clients where is_demo and id not in (select client_id from requirements where client_id is not null);
+update profiles set project_id = null where project_id in (select id from projects where is_demo);
+delete from projects where is_demo;
+delete from profiles where id in (select id from demo_people);                  -- skills, resumes, allocations, notifications go with them
 
 create or replace function demo_add_skills(p_email text, p_has text[], p_learning text[]) returns void language sql as $$
   insert into profile_skills (profile_id, skill_id, kind)
@@ -205,7 +200,7 @@ insert into resource_request_links (token, request_id, approver_id, expires_at)
 values (md5(random()::text) || md5(random()::text), '11111111-0000-0000-0000-000000000901', demo_id('maya.fernandes@demo.55'), now() + interval '14 days');
 
 -- Tag everything seeded here as demo, so registered users never see it (see migrations/0013_demo_scope.sql).
-update profiles set is_demo = true where user_id is null;
+update profiles set is_demo = true where email like '%@demo.55'; -- never by "no Supabase user": people a manager adds have none either
 update requirements set is_demo = true where created_by in (select id from profiles where is_demo);
 update clients set is_demo = true where id in (select client_id from requirements where is_demo and client_id is not null)
   and id not in (select client_id from requirements where not is_demo and client_id is not null);

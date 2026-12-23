@@ -488,7 +488,7 @@ create table if not exists availability_alerts (
 alter table notifications drop constraint if exists notifications_type_check;
 alter table notifications add constraint notifications_type_check
   check (type in ('match', 'note', 'invite', 'reschedule', 'interest', 'system',
-                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed'));
+                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed', 'approval')); -- 'approval' comes with 0010; listed here so a re-run accepts existing rows
 
 -- ---------------------------------------------------------------- email queue (sent by the API's background worker)
 create table if not exists email_outbox (
@@ -715,16 +715,24 @@ set search_path = talentpool, public;
 -- registered users see only real ones. Safe to re-run.
 set search_path = talentpool, public;
 
-alter table profiles     add column if not exists is_demo boolean not null default false;
-alter table requirements add column if not exists is_demo boolean not null default false;
-alter table clients      add column if not exists is_demo boolean not null default false;
-
--- Demo people are the seeded ones: they have no Supabase user.
-update profiles set is_demo = true where user_id is null and is_demo = false;
-update requirements set is_demo = true where is_demo = false and created_by in (select id from profiles where is_demo);
-update clients set is_demo = true where is_demo = false
-  and id in (select client_id from requirements where is_demo and client_id is not null)
-  and id not in (select client_id from requirements where not is_demo and client_id is not null);
+-- The backfill runs once, when the columns are first added. It must never run again: people a manager adds later also
+-- have no Supabase user, and a second run would turn those real people into demo people.
+do $$
+declare first_run boolean := not exists (
+  select 1 from information_schema.columns where table_schema = 'talentpool' and table_name = 'profiles' and column_name = 'is_demo');
+begin
+  alter table talentpool.profiles     add column if not exists is_demo boolean not null default false;
+  alter table talentpool.requirements add column if not exists is_demo boolean not null default false;
+  alter table talentpool.clients      add column if not exists is_demo boolean not null default false;
+  if first_run then
+    -- Demo people are the seeded ones: they have no Supabase user.
+    update talentpool.profiles set is_demo = true where user_id is null;
+    update talentpool.requirements set is_demo = true where created_by in (select id from talentpool.profiles where is_demo);
+    update talentpool.clients set is_demo = true
+      where id in (select client_id from talentpool.requirements where is_demo and client_id is not null)
+        and id not in (select client_id from talentpool.requirements where not is_demo and client_id is not null);
+  end if;
+end $$;
 
 -- A real client may share a name with a demo client ("Retail client"), so the name is unique per side.
 alter table clients drop constraint if exists clients_name_key;
@@ -774,10 +782,98 @@ alter table projects enable row level security;
 
 set search_path = talentpool, public;
 
+-- =============================================================== migrations/0015_resume_files.sql
+-- Resume files kept in the database when Supabase Storage is not set up, so a redeploy never loses them.
+-- Also the signing keys for the 3-minute download links (so a link still works after a restart).
+-- Safe to run more than once. Deny by default: only the API's own connection reads these tables.
+set search_path = talentpool, public;
+
+create table if not exists resume_files (
+  path          text primary key,
+  content       bytea not null,
+  content_type  text not null,
+  created_at    timestamptz not null default now()
+);
+alter table resume_files enable row level security;
+
+create table if not exists data_protection_keys (
+  id             serial primary key,
+  friendly_name  text,
+  xml            text
+);
+alter table data_protection_keys enable row level security;
+
+-- The anon and authenticated roles exist on Supabase only; plain Postgres (docker compose, CI) skips this.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on talentpool.resume_files, talentpool.data_protection_keys from anon, authenticated;
+  end if;
+end $$;
+
+set search_path = talentpool, public;
+
+-- =============================================================== migrations/0016_guardrails.sql
+-- Guardrails. Safe to run more than once.
+--  1. Nobody makes themselves staff: signing up as Sales or Manager records a request that an admin answers.
+--  2. A sign-up never takes over an existing profile before the email address is confirmed.
+--  3. Deleting a person no longer fails on the history they left behind (FK-BUG in TASKS.md).
+set search_path = talentpool, public;
+
+-- ---------------------------------------------------------------- 1. staff access is requested, then granted
+alter table profiles add column if not exists requested_role text;
+alter table profiles drop constraint if exists profiles_requested_role_check;
+alter table profiles add constraint profiles_requested_role_check check (requested_role is null or requested_role in ('sales', 'manager'));
+create index if not exists profiles_requested_role_idx on profiles (requested_role) where requested_role is not null;
+
+-- ---------------------------------------------------------------- 2. sign-up hook (Supabase calls it; harmless elsewhere)
+create or replace function talentpool.handle_new_user() returns trigger
+language plpgsql security definer set search_path = talentpool, public as $$
+declare
+  v_role text := new.raw_user_meta_data->>'role';
+begin
+  if coalesce(new.raw_user_meta_data->>'app', '') <> 'talentpool' then
+    return new;
+  end if;
+  begin
+    -- The role in the metadata is chosen by whoever signs up, so it is only ever a request.
+    insert into talentpool.profiles (user_id, email, full_name, role, requested_role)
+    values (new.id, lower(new.email), coalesce(nullif(new.raw_user_meta_data->>'full_name', ''), split_part(new.email, '@', 1)),
+            'candidate', case when v_role in ('sales', 'manager') then v_role end)
+    -- A profile with this email already exists (a manager added the person). The API links it on the first sign-in,
+    -- which Supabase only allows once the address is confirmed. Linking here would hand it to an unconfirmed address.
+    on conflict (email) do nothing;
+  exception when others then
+    raise warning 'talentpool.handle_new_user skipped for %: %', new.email, sqlerrm;
+  end;
+  return new;
+end $$;
+
+-- ---------------------------------------------------------------- 3. history survives the person who wrote it
+do $$
+declare c record;
+begin
+  for c in
+    select con.conname, con.conrelid::regclass as tbl, a.attname as col
+    from pg_constraint con
+    join pg_attribute a on a.attrelid = con.conrelid and a.attnum = con.conkey[1]
+    where con.contype = 'f' and con.confrelid = 'talentpool.profiles'::regclass
+      and con.confdeltype = 'a' and array_length(con.conkey, 1) = 1 and not a.attnotnull
+  loop
+    execute format('alter table %s drop constraint %I', c.tbl, c.conname);
+    execute format('alter table %s add constraint %I foreign key (%I) references talentpool.profiles(id) on delete set null', c.tbl, c.conname, c.col);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- dashboard queries
+create index if not exists interviews_starts_at_idx on interviews (starts_at) where status <> 'cancelled';
+create index if not exists shortlists_created_at_idx on shortlists (created_at);
+
+set search_path = talentpool, public;
+
 -- =============================================================== seed/demo_seed.sql
 -- Demo data for 55 TalentPool: one small team and one connected story. Safe to re-run: it clears demo rows first.
 -- Same data as frontend/src/app/core/local/seed.ts. Walk-through: docs/DEMO-DATA.md.
--- Run after the migrations. Real sign-ups are kept (they have user_id set).
+-- Run after the migrations. Everything that is not demo data is kept.
 --
 -- People: Sales Paul Bennett and Emma Clarke, admin Sarah Mitchell, candidates John Carter, James Wilson,
 -- Sophie Taylor, Chloe Adams and Daniel Harris.
@@ -786,23 +882,18 @@ begin;
 
 set local search_path = talentpool, public;
 
-delete from resource_requests;
-delete from projects;
-delete from resumes where profile_id in (select id from profiles where user_id is null);
-delete from activity_log;
-delete from availability_alerts;
-delete from allocations where profile_id in (select id from profiles where user_id is null);
-delete from notifications;
-delete from interview_participants;
-delete from interviews;
-delete from shortlists;
-delete from interests;
-delete from match_scores;
-delete from requirement_skills;
-delete from requirements;
-delete from clients;
-delete from profile_skills where profile_id in (select id from profiles where user_id is null);
-delete from profiles where user_id is null;
+-- Only demo rows are removed. Real people, requirements, interviews and clients are never touched.
+create temp table demo_people on commit drop as select id from profiles where is_demo or email like '%@demo.55';
+create temp table demo_reqs on commit drop as select id from requirements where is_demo or created_by in (select id from demo_people);
+
+delete from resource_requests where profile_id in (select id from demo_people) or requirement_id in (select id from demo_reqs);
+delete from activity_log where actor_id in (select id from demo_people) or requirement_id in (select id from demo_reqs);
+delete from interviews where requirement_id in (select id from demo_reqs);      -- participants go with them
+delete from requirements where id in (select id from demo_reqs);                -- skills, scores, interests, shortlists go with them
+delete from clients where is_demo and id not in (select client_id from requirements where client_id is not null);
+update profiles set project_id = null where project_id in (select id from projects where is_demo);
+delete from projects where is_demo;
+delete from profiles where id in (select id from demo_people);                  -- skills, resumes, allocations, notifications go with them
 
 create or replace function demo_add_skills(p_email text, p_has text[], p_learning text[]) returns void language sql as $$
   insert into profile_skills (profile_id, skill_id, kind)
@@ -982,7 +1073,7 @@ insert into resource_request_links (token, request_id, approver_id, expires_at)
 values (md5(random()::text) || md5(random()::text), '11111111-0000-0000-0000-000000000901', demo_id('maya.fernandes@demo.55'), now() + interval '14 days');
 
 -- Tag everything seeded here as demo, so registered users never see it (see migrations/0013_demo_scope.sql).
-update profiles set is_demo = true where user_id is null;
+update profiles set is_demo = true where email like '%@demo.55'; -- never by "no Supabase user": people a manager adds have none either
 update requirements set is_demo = true where created_by in (select id from profiles where is_demo);
 update clients set is_demo = true where id in (select client_id from requirements where is_demo and client_id is not null)
   and id not in (select client_id from requirements where not is_demo and client_id is not null);
@@ -1009,7 +1100,27 @@ commit;
 
 set search_path = talentpool, public;
 
--- Check: should list 20 tables, 94 skills and the demo people.
+-- Record the migrations, so database/migrate.sh continues from here.
+create table if not exists talentpool.schema_migrations (version text primary key, applied_at timestamptz not null default now());
+alter table talentpool.schema_migrations enable row level security;
+insert into talentpool.schema_migrations (version) values ('0001_init') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0002_supabase_auth_rls') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0003_seed_skills') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0004_phase2') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0005_resume_builder') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0006_resume_updated_by') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0007_integrations') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0008_scale_indexes') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0009_manager_role') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0010_resource_approvals') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0011_manager_signup') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0012_autoconfirm_testing') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0013_demo_scope') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0014_teams_and_projects') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0015_resume_files') on conflict do nothing;
+insert into talentpool.schema_migrations (version) values ('0016_guardrails') on conflict do nothing;
+
+-- Check: should list 24 tables, 94 skills and the demo people.
 select (select count(*) from pg_tables where schemaname = 'talentpool') as tables,
        (select count(*) from talentpool.skills) as skills,
        (select count(*) from talentpool.profiles) as profiles;

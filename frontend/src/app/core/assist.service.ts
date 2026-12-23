@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { SUGGESTIONS, refreshDelayMs, safeAssistUrl, tokenReply } from './assist';
+import { LOAD_RETRY_MS, SUGGESTIONS, loadWithRetry, refreshDelayMs, safeAssistUrl, tokenReply } from './assist';
 import { isLocal } from './local/data-source';
 
 /** What we assume the Atlas widget element offers. Each part is optional; see docs/ASSIST.md ("Assumptions"). */
@@ -45,12 +45,20 @@ export class AssistService {
       if (run !== this.run || !t.enabled || !t.token || !base) return;
       this.base = base;
       this.enabled.set(true);
-      this.wake(base);
-      await this.loadScript(base);
+      // A sleeping Atlas fails the first tries (the host answers with an error), so try again while it wakes up.
+      let tries = 0;
+      await loadWithRetry(n => { tries = n; this.wake(base); return this.loadScript(base, n); }, LOAD_RETRY_MS, undefined, () => run !== this.run);
       if (run !== this.run) return;
-      this.mount(base, t.token, t.expiresAt);
+      let { token, expiresAt } = t;
+      if (tries > 0) { // the first token may be old after a long wait
+        const again = await firstValueFrom(this.api.assistToken());
+        if (run !== this.run) return;
+        if (!again.enabled || !again.token) throw new Error('assistant off');
+        ({ token, expiresAt } = again);
+      }
+      this.mount(base, token, expiresAt);
     } catch {
-      this.enabled.set(false);
+      if (run === this.run) this.enabled.set(false); // an old run must not switch off the next person's assistant
     }
   }
 
@@ -83,15 +91,20 @@ export class AssistService {
     void fetch(`${base}/v1/assist/health`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => undefined);
   }
 
-  private loadScript(base: string): Promise<void> {
+  private loadScript(base: string, attempt = 0): Promise<void> {
     if (customElements.get('atlas-assist')) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = `${base}/widget/atlas-assist.js`;
+      // A browser can remember a failed module fetch per address, so each try uses its own.
+      s.src = `${base}/widget/atlas-assist.js${attempt > 0 ? `?try=${attempt}` : ''}`;
       s.type = 'module'; // the widget is an ES module: a plain script fails with "Unexpected token 'export'" and never starts
       s.async = true;
       s.referrerPolicy = 'no-referrer';
-      s.onload = () => customElements.whenDefined('atlas-assist').then(() => resolve());
+      s.onload = () => {
+        // The script loaded but the element must also register; a host error page that answers 200 never does.
+        const timer = setTimeout(() => { s.remove(); reject(new Error('widget did not start')); }, 10_000);
+        customElements.whenDefined('atlas-assist').then(() => { clearTimeout(timer); resolve(); });
+      };
       s.onerror = () => { s.remove(); reject(new Error('widget')); };
       document.head.appendChild(s);
     });

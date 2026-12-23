@@ -184,7 +184,7 @@ public class AssistSyncTests
             .AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(new FakeEnv(root))
             .AddSingleton<IOptions<TalentPool.Api.Auth.SupabaseOptions>>(Options.Create(new TalentPool.Api.Auth.SupabaseOptions()))
             .AddSingleton<IHttpClientFactory>(new Factory(new Recorder()))
-            .AddLogging().AddScoped<TalentPool.Api.Services.ResumeService>().BuildServiceProvider();
+            .AddLogging().AddDataProtection().Services.AddHttpContextAccessor().AddScoped<TalentPool.Api.Services.ResumeService>().BuildServiceProvider();
         using var scope = sp.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.Profiles.AddRange(people);

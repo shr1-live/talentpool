@@ -4,25 +4,22 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 
 ## Themes
 
-| Token | 55 (in-house) | Industry (Apple-style) | Used for |
+| Token | 55 (in-house) | Industry | Used for |
 |---|---|---|---|
-| `--bg` | `#F8F9FE` snow | `#F5F5F7` | Page background |
-| `--surface` | `#FFFFFF` | `#FFFFFF` | Cards |
-| `--ink` | `#000000` | `#1D1D1F` | Body text |
-| `--muted` | 70% black | `#6E6E73` | Secondary text |
-| `--head` | `#000090` navy | `#1D1D1F` | Headlines |
-| `--primary` | `#000099` | `#0071E3` | Primary buttons, selected states |
-| `--link` | `#000090` | `#0066CC` | Links, plain buttons |
-| `--good` / `--good-bg` | `#1E6B2E` / `#E3FFF0` | `#1D7A35` / `#E3F6E8` | Matched skills, positive KPIs |
-| `--warn` / `--warn-bg` | `#7A4300` / `#FFEDA9` | `#B64400` / `#FFF1E6` | Gaps, rescheduled |
-| `--learn` / `--learn-bg` | `#000090` / `#D4DBFF` | `#6E3FC9` / `#F1EBFF` | Skills being learned |
-| `--r-card` | 0 | 18px | Card corners |
-| `--r-control` | 0 | 12px | Inputs, panels |
-| `--r-pill` | 0 | 980px | Buttons, chips |
-| `--font` | Plus Jakarta Sans | SF Pro Display → Inter | Headlines and body |
-| `--font-ui` | Manrope | SF Pro Text → Inter | Buttons, labels, numbers |
+| `--bg` | `#F6F7FC` snow | `#F3F5F8` | Page background |
+| `--ink` / `--muted` | `#0A0A23` / `#4D4D63` | `#17202B` / `#465160` | Text |
+| `--primary` | `#000099` navy | `#1F5F9E` steel blue | Primary buttons, selected states |
+| `--link` | `#000090` | `#1A528A` | Links, plain buttons |
+| `--rail-bg` | `#00005C` | `#1B2733` | Side rail |
+| `--badge-bg` | `#FFD95A` | `#F5B942` | Waiting counts |
+| `--good` / `--good-bg` | `#1F2F9E` / `#E6E9FB` | `#0B6338` / `#DEF3E7` | Matched, positive |
+| `--warn` / `--warn-bg` | `#7A4300` / `#FFEDA9` | `#7D4300` / `#FDEBCD` | Gaps, needs attention |
+| `--learn` / `--learn-bg` | `#000090` / `#D4DBFF` | `#4A3FA8` / `#EBE9FB` | Skills being learned |
+| `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting` | `#2A3FD0`, `#2AA7C9`, `#E07B16`, `#C3C8D6` | `#12874E`, `#4F86D1`, `#D9731A`, `#C6CED8` | Interview outcomes |
+| `--r-card` / `--r-control` | 0 / 0 | 12px / 8px | Corners |
+| `--font` | Plus Jakarta Sans, Manrope | Inter | Type |
 
-55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry follows Apple's web style: generous white space, one action blue, pill buttons, segmented controls with a raised white thumb, iOS switches, no shadows on chrome.
+55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry is slate and steel blue with soft corners: blue means "you can press this", green is kept for good news. Avatars follow the theme instead of the stored per-person colour.
 
 ## Components (global classes and `shared/ui.ts`)
 
@@ -36,13 +33,10 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 | On/off setting | `<tp-switch label help>` |
 | Skill | `.chip` (`--good` has, `--learn` learning, `--warn` gap, `--brand` badge, `--tint` info) |
 | Match score | `<tp-ring [value]>` |
-| Number with context | `<tp-kpi label value note tone>` |
+| Number with context | `<tp-kpi label value note progress link>`: with `link` the whole card opens the people or items behind the number |
 | Proportion | `.track > span` or `<tp-bar-row>` |
-| Trend over time | `<tp-line-chart [labels] [series]>`: smooth lines with light area fill, y-axis ticks, hover crosshair and tooltip, clickable legend to hide a series |
-| Comparison across categories | `<tp-bar-chart [labels] [series]>`: grouped bars, hover tooltip |
-| Share of a whole | `<tp-donut [slices]>`: centre total, hover shows the slice and %, legend with values |
-| Steps / conversion | `<tp-funnel [steps]>`: bars with "% of previous step" |
-| KPI with a trend | `<tp-kpi [spark] [delta]>`: sparkline and ▲/▼ change vs the previous period |
+| Interview outcomes over time | `<tp-outcome-chart [points] [focus]>`: one bar per slice of the period, split by outcome; the bars add up to the card |
+| Steps / conversion | `<tp-pipeline-flow [steps]>`: one narrowing band; a list of bars on a narrow screen |
 | Page title | `<tp-page-header eyebrow title subtitle>` with actions as content |
 | Icon | `<tp-icon name size>` (stroke icons in `shared/icon.component.ts`) |
 | Empty state | `<tp-empty icon title text>` with an optional action inside |
@@ -52,7 +46,7 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 
 ## Page anatomy
 
-1. One sticky frosted header: brand, section tabs with icons (underline marks the current page), view switch (demo/admin only), notifications dropdown, account menu (theme switch, My profile, Sign out). Below 1080px the tabs move to a second row and scroll sideways.
+1. A side rail (`--rail-w`) with the brand and pages, and a slim bar with notifications and the account menu. Below 1024px the rail becomes a bottom bar (`--dock-h`) with the first four pages and More. Anything fixed to the bottom of the screen must sit above `var(--dock-h)`.
 2. Page header (`<tp-page-header eyebrow title subtitle>`): small eyebrow, a short plain title ("Dashboard", "Your profile"), one-line subtitle, actions on the right.
 3. Content in `.split` (main + side column) or `.grid` (auto-fit), so it stacks on phones.
 4. Forms with many fields save through a sticky bottom bar that appears only when something changed. Multi-select actions (e.g. notifying several people) use the same bottom bar.
@@ -62,7 +56,7 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
    - The right half is a decorative preview built from real chart components and it follows the form: dashboard cards for Sign in, matched roles for a new Candidate, a ranked shortlist for new Sales. Hidden below 900px.
    - No slogans or filler sentences anywhere: titles are nouns ("Dashboard", "Interviews"), helper text only where it prevents a mistake.
 
-Charts live in `frontend/src/app/shared/charts.ts`. They are plain SVG drawn at the element's real width (ResizeObserver), so text stays crisp at any size; colours are the `--c1…--c4` tokens and bar corners follow `--chart-r` (square in 55, rounded in Industry). Line charts shade only the first series so overlapping areas stay clean; bar groups are capped at 150px wide and centred, so one or two categories don't spread across the card.
+Outcomes keep one colour each everywhere: `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting`, checked for colour-blind separation in both themes. They always come with a written label and number. Every chart also has a table for screen readers. A number on screen must open what it counts.
 
 ## Writing
 

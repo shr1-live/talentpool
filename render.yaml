@@ -24,9 +24,9 @@ services:
       - key: Auth__DemoMode
         value: "true" # one-click demo accounts; set to false for real use
       - key: Cors__Origins
-        value: "*.vercel.app,http://localhost:4200"
+        sync: false   # your exact web address, e.g. https://talentpool-alpha.vercel.app (never *.vercel.app: anyone can host there)
       - key: Swagger__Enabled
-        value: "true"
+        value: "false" # the API map is not public; turn on only while debugging
       - key: Email__Provider
         value: log    # set to smtp and fill the Email__Smtp* values to send real email
       - key: Email__From

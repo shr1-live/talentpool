@@ -16,15 +16,14 @@ import { RESUME_LOGO, clientWordFile, enhanceAll, enhanceLine } from './resume-f
  * moves the most relevant bullets up and shows which of the job description's keywords are covered.
  */
 @Component({
-  selector: 'tp-resume-builder',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, LoadingComponent, EmptyComponent, RingComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-resume-builder',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, LoadingComponent, EmptyComponent, RingComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       @if (doc(); as doc) {
         <tp-page-header [title]="sales() ? doc.person.fullName + ' · resume' : doc.target ? 'Resume for ' + doc.target.title : 'Resume builder'"
-          [subtitle]="sales() ? 'For ' + doc.target?.title + ' · ' + (doc.target?.client ?? 'Internal') + (doc.editedBy ? ' · last edited by ' + doc.editedBy : '') : doc.target ? (doc.target.client ?? 'Internal') + ' · tailored from your master resume' + (doc.editedBy ? ' · edited by ' + doc.editedBy : '') : 'Your master resume. Tailor a copy for each role you go for.'">
+          [subtitle]="sales() ? 'For ' + $safeNavigationMigration(doc.target?.title) + ' · ' + (doc.target?.client ?? 'Internal') + (doc.editedBy ? ' · last edited by ' + doc.editedBy : '') : doc.target ? (doc.target.client ?? 'Internal') + ' · tailored from your master resume' + (doc.editedBy ? ' · edited by ' + doc.editedBy : '') : 'Your master resume. Tailor a copy for each role you go for.'">
           @if (sales()) {<a class="btn btn--ghost" routerLink="/sales/invites"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Interviews</a>}
           @else if (doc.target) {<a class="btn btn--ghost" routerLink="/candidate/resume"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Master resume</a>}
         </tp-page-header>
@@ -246,7 +245,7 @@ import { RESUME_LOGO, clientWordFile, enhanceAll, enhanceLine } from './resume-f
       } @else { <tp-loading [height]="420" /> }
     </div>
   `,
-  styles: [`
+    styles: [`
     .rb { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
     .side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 16px; }
     .side .card { gap: 12px; }
@@ -279,7 +278,7 @@ import { RESUME_LOGO, clientWordFile, enhanceAll, enhanceLine } from './resume-f
     .ai { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink); }
     .ai li { margin: 2px 0; }
     @media (max-width: 980px) { .rb { grid-template-columns: 1fr; } .side { position: static; order: -1; } }
-  `],
+  `]
 })
 export class ResumeBuilderComponent implements OnInit {
   private api = inject(ApiService);

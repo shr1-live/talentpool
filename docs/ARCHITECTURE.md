@@ -14,7 +14,7 @@
    └─ DashboardService → KPIs, trends, tech stack, clients
    │  Npgsql (session pooler)                 │  HTTPS (service role key)
    ▼                                          ▼
- Supabase Postgres                        Supabase Storage (resumes bucket)
+ Supabase Postgres                        Supabase Storage (resumes bucket), or the database when it is not set up
  Supabase Auth (sign-up, sign-in, Microsoft OAuth) ◄── browser talks to it directly for auth only
 ```
 

@@ -54,6 +54,8 @@ join lateral unnest(string_to_array(gen.skill_list, ',')) as k(slug) on true
 join skills s on s.slug = k.slug
 on conflict do nothing;
 
+update profiles set is_demo = true where email like '%@scale.55'; -- load-test people belong to the demo side
+
 commit;
 
 select count(*) as scale_people, count(*) filter (where 40 - hours_booked >= 20) as available

@@ -16,11 +16,10 @@ type Box = 'inbox' | 'sent' | 'all';
  * /sales/approvals?open={id}&d=approved, the request is highlighted with that answer ready to confirm.
  */
 @Component({
-  selector: 'tp-approvals',
-  standalone: true,
-  imports: [RouterLink, PageHeaderComponent, EmptyComponent, LoadingComponent, IconComponent, ApprovalCardComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-approvals',
+    imports: [RouterLink, PageHeaderComponent, EmptyComponent, LoadingComponent, IconComponent, ApprovalCardComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Approvals" [subtitle]="lead() ? 'Confirm who is free before Sales proposes them. One tap answers.' : 'Ask a team lead to confirm a person is free. You get the answer here and by notification.'">
         <a class="btn btn--secondary" routerLink="/sales/pool"><tp-icon name="plus" [size]="16" />Ask about someone</a>
@@ -73,11 +72,11 @@ type Box = 'inbox' | 'sent' | 'all';
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
     .bulk { position: sticky; top: 64px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: var(--nav-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--hair); border-radius: var(--r-card); }
     .phone { color: var(--link); align-self: flex-start; }
-  `],
+  `]
 })
 export class ApprovalsComponent implements OnInit {
   private readonly live = onLiveChange(['approvals', 'approval'], () => this.load());

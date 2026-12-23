@@ -10,7 +10,7 @@ public sealed record ProfileDto(
     string? CurrentProject, string? ProjectRole, int HoursBooked, int FreeHours, bool OpenToWork,
     bool NotifyInApp, bool NotifyEmail, string? ResumeFileName, DateTimeOffset? ResumeUpdatedAt,
     string AvatarHue, string[] Skills, string[] Learning, DateTimeOffset UpdatedAt,
-    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, Guid? ManagerId = null, Guid? ProjectId = null);
+    DateOnly? ProjectEndDate, DateTimeOffset? AvailableSince, Guid? ManagerId = null, Guid? ProjectId = null, string? RequestedRole = null);
 
 public sealed record UpdateProfileRequest(
     string? FullName, string? Title, decimal? YearsExperience, string? Location, string? CurrentProject,
@@ -99,16 +99,26 @@ public sealed record ClientDto(Guid Id, string Name, string? Location);
 
 public sealed record KpiDto(
     int RegisteredProfiles, int AvailableProfiles, int OpenRequirements, int InterviewsScheduled, int InterviewsAppeared,
-    int Selected, double ShowRate, double SelectionRate, double AvgDaysToShortlist);
+    int Selected, double ShowRate, double SelectionRate, double AvgDaysToShortlist,
+    int UpcomingInterviews, int NoShows, int AwaitingResult, int PrevInterviews, int PrevAppeared, int PrevSelected);
 
-public sealed record TrendPointDto(string Label, int Scheduled, int Appeared, int Selected);
+/// <summary>Scheduled = Appeared + NoShow + Waiting (no attendance recorded). Selected is part of Appeared.</summary>
+public sealed record TrendPointDto(string Label, int Scheduled, int Appeared, int Selected, int NoShow, int Waiting);
 public sealed record FunnelStepDto(string Label, int Value);
 public sealed record TechRowDto(string Skill, string Category, int Demand, int Supply, int Interviews, int Selected, string Status);
 public sealed record ClientRowDto(string Client, string TopStack, int OpenRequirements, int Interviews, int Appeared, int Selected, double Conversion);
 public sealed record AvailabilityBucketDto(string Label, int Count);
 
 public sealed record DashboardDto(
-    string Period, KpiDto Kpis, TrendPointDto[] Trend, FunnelStepDto[] Funnel, TechRowDto[] TechStack, ClientRowDto[] Clients, AvailabilityBucketDto[] Availability);
+    string Period, KpiDto Kpis, TrendPointDto[] Trend, FunnelStepDto[] Funnel, TechRowDto[] TechStack, ClientRowDto[] Clients, AvailabilityBucketDto[] Availability,
+    AttentionDto[] Attention);
+
+/// <summary>Something waiting for Sales. Kind: result_due, new_time, no_shortlist.</summary>
+public sealed record AttentionDto(string Kind, int Count);
+
+/// <summary>The rows behind one dashboard number. Total always equals the number on the card.</summary>
+public sealed record DashboardDetailDto(string Metric, string Period, int Total, DashboardItemDto[] Items);
+public sealed record DashboardItemDto(string Title, string? Subtitle, string? Status, DateTimeOffset? At, Guid? RequirementId, Guid? ProfileId, int? Value);
 
 public sealed record SkillDemandDto(string Skill, int OpenRequirements);
 public sealed record MonthCountDto(string Label, int Count);
@@ -128,7 +138,7 @@ public sealed record ReportDto(
     PersonDaysDto[] LongestAvailable, AvailableSoonDto[] AvailableSoon, CountDto[] RepeatNoShows);
 
 // ---------------------------------------------------------------- admin
-public sealed record AdminUserDto(Guid Id, string Name, string Email, string Role, bool Active, string? Title, DateTimeOffset UpdatedAt, bool Linked);
+public sealed record AdminUserDto(Guid Id, string Name, string Email, string Role, bool Active, string? Title, DateTimeOffset UpdatedAt, bool Linked, string? RequestedRole = null);
 public sealed record AdminUserUpdate(string? Role, bool? Active);
 public sealed record AdminClientDto(Guid Id, string Name, string? Location, int Requirements);
 public sealed record RenameRequest(string Name, string? Location = null);

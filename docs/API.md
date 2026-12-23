@@ -19,7 +19,8 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | GET | `/api/me` | | `ProfileDto` |
 | PUT | `/api/me/profile` | `UpdateProfileRequest` (all fields optional; `skills`/`learning` replace the lists; `projectEndDate` `yyyy-mm-dd`, `""` clears) | `ProfileDto`; freeing up hours checks open requirements and alerts Sales |
 | POST | `/api/me/resume` | multipart `file` (PDF, DOCX, TXT ≤ 5 MB) | `ResumeParseResult` (skills found, skills added, years detected, profile) |
-| GET | `/api/me/resume-url` | | `{ url }` signed for 10 minutes |
+| GET | `/api/me/resume-url` | | `{ url }` signed for 10 minutes (Supabase) or 3 minutes (database file) |
+| GET | `/api/files/db/{token}` | none (signed link) | The resume file. The token comes from a resume-url call, works for 3 minutes, and cannot be forged. Not rate-limited beyond the general limit. Replies `private, no-store` | 404 if expired or unknown |
 | GET | `/api/me/overview` | | `CandidateOverviewDto` |
 | GET | `/api/me/opportunities` | | `{ matched: OpportunityDto[], others: OpportunityDto[] }` |
 | POST | `/api/me/opportunities/{requirementId}/interest` | | 204; notifies the poster |
@@ -75,6 +76,7 @@ Base URL: `http://localhost:5080` locally, your Render URL in the demo. Swagger 
 | GET | `/api/profiles/{id}/resume-url` | | `{ url }` |
 | GET | `/api/clients` | | `ClientDto[]` |
 | GET | `/api/dashboard` | `?period=30d \| 90d \| 12m` | `DashboardDto` |
+| GET | `/api/dashboard/details` | `?metric=interviews \| upcoming \| attended \| hired \| open \| available&period=` | `DashboardDetailDto`: the rows behind one card (at most 50). `total` always equals the card |
 
 ## Admin (role `admin`)
 
@@ -142,3 +144,11 @@ Off until `Assist__BaseUrl`, `Assist__TenantId` and `Assist__PrivateKeyPem` are 
 Resume sync is not an endpoint: uploading a resume, saving a profile, a manager editing a person, and an admin changing a role or turning someone off each push or remove that person's resume documents in the background. A failure never fails the request.
 
 Local data mode answers `GET /api/assist/token` with `enabled: false`, so the app shows no assistant controls.
+
+## Health
+
+`GET /health` says the process is up (hosts restart the app when it fails). `GET /health/ready` answers 503 when the database is unreachable: point uptime monitoring there. Every response carries `X-Request-Id`; the same id is in the logs and in the 500 message.
+
+## Staff access
+
+A role chosen at sign-up is stored as `requestedRole` on the profile and gives no access. `PUT /api/admin/users/{id}` with `role` answers it: the asked-for role grants it, `candidate` declines it.

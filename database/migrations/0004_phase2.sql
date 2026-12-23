@@ -89,7 +89,7 @@ create table if not exists availability_alerts (
 alter table notifications drop constraint if exists notifications_type_check;
 alter table notifications add constraint notifications_type_check
   check (type in ('match', 'note', 'invite', 'reschedule', 'interest', 'system',
-                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed'));
+                  'available', 'reminder', 'result', 'rsvp', 'nudge', 'closed', 'approval')); -- 'approval' comes with 0010; listed here so a re-run accepts existing rows
 
 -- ---------------------------------------------------------------- email queue (sent by the API's background worker)
 create table if not exists email_outbox (

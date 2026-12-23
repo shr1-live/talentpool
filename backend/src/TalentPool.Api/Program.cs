@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Serialization;
@@ -32,6 +33,16 @@ builder.Services.AddSingleton<SkillCatalog>();
 builder.Services.AddScoped<RankingService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddHttpContextAccessor();
+// Behind Render's proxy: use the real scheme and host (for links we build) and the caller's address (for rate limits).
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+// Keys for the short-lived resume download links live in the database, so a restart or a second instance still accepts a link.
+builder.Services.AddDataProtection().SetApplicationName("talentpool").PersistKeysToDbContext<AppDbContext>();
 builder.Services.AddScoped<ResumeService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<ReportService>();
@@ -73,7 +84,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 
 var origins = (config["Cors:Origins"] ?? "http://localhost:4200").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .SetIsOriginAllowed(origin => origins.Contains(origin) || origins.Any(a => a.StartsWith("*.") && new Uri(origin).Host.EndsWith(a[1..])))
+    .SetIsOriginAllowed(origin => OriginRules.Allows(origins, origin))
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 // Abuse limits per client IP: a general cap, and a tighter one for AI calls (they cost money) and sign-in helpers.
@@ -81,7 +92,10 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.OnRejected = async (ctx, ct) => await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests. Wait a minute and try again." }, ct);
-    static string Key(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    // Per person once signed in, so one office behind one address does not share a single limit. A demo header is not proof of
+    // identity, so demo and anonymous calls count per address.
+    static string Key(HttpContext c) => c.User.FindFirst("sub")?.Value is { Length: > 0 } sub && c.User.FindFirst("demo") is null
+        ? "u:" + sub : "ip:" + (c.Connection.RemoteIpAddress?.ToString() ?? "unknown");
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c =>
         RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:PerMinute", 600), Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("ai", c => RateLimitPartition.GetFixedWindowLimiter(Key(c), _ => new FixedWindowRateLimiterOptions { PermitLimit = config.GetValue("RateLimit:AiPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
@@ -99,6 +113,8 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {
     var ex = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
@@ -106,13 +122,14 @@ app.UseExceptionHandler(e => e.Run(async ctx =>
         ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Errors")
             .LogError(ex, "Unhandled error on {Method} {Path} (trace {Trace})", ctx.Request.Method, ctx.Request.Path, ctx.TraceIdentifier);
     ctx.Response.StatusCode = ex is UnauthorizedAccessException ? 401 : 500;
-    await ctx.Response.WriteAsJsonAsync(new { error = ex is UnauthorizedAccessException ? "Sign in again." : "Something went wrong. It has been logged." });
+    await ctx.Response.WriteAsJsonAsync(new { error = ex is UnauthorizedAccessException ? "Sign in again." : $"Something went wrong. It has been logged as {ctx.TraceIdentifier}." });
 }));
 
 // Security headers on every API response.
 app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
+    h["X-Request-Id"] = ctx.TraceIdentifier; // the same id is in the logs
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
@@ -126,8 +143,8 @@ if (!app.Environment.IsDevelopment() && config.GetValue<bool>("Auth:DemoMode"))
 
 app.UseResponseCompression();
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter(); // after sign-in is read, so limits can be per person
 app.UseAuthorization();
 
 // Demo sign-ins see only demo data; registered users see only real data (see DataScope). Public endpoints and workers see all.
@@ -143,6 +160,11 @@ if (app.Environment.IsDevelopment() || config.GetValue<bool>("Swagger:Enabled"))
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// /health: the process is up (hosts restart the app when this fails, so a database outage must not fail it).
+// /health/ready: the database answers too; point uptime monitoring here.
+app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.Json(new { status = "database unavailable" }, statusCode: 503));
 
 app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync(ct), demoMode = config.GetValue<bool>("Auth:DemoMode") }));
@@ -181,6 +203,15 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Resume files kept in the database: opened with a signed 3-minute link made by ResumeService.SignedUrlAsync.
+app.MapGet("/api/files/db/{token}", async (string token, HttpContext ctx, ResumeService resumes, CancellationToken ct) =>
+{
+    var file = await resumes.OpenDbLinkAsync(token, ct);
+    if (file is null) return Results.NotFound();
+    ctx.Response.Headers.CacheControl = "private, no-store";
+    return Results.File(file.Value.Bytes, file.Value.ContentType);
+});
+
 app.MapMe();
 app.MapSales();
 app.MapAdmin();
@@ -197,3 +228,16 @@ app.Run();
 public partial class Program { }
 
 public sealed record ClientErrorReport(string? Message, string? Stack, string? Url, string? Release);
+
+/// <summary>Which web addresses may call the API: exact origins, or "*.host" for any subdomain over https.</summary>
+public static class OriginRules
+{
+    public static bool Allows(string[] allowed, string? origin)
+    {
+        if (string.IsNullOrEmpty(origin)) return false;
+        if (allowed.Contains(origin.TrimEnd('/'), StringComparer.OrdinalIgnoreCase)) return true;
+        // "null" (sandboxed pages, files) and malformed values are refused, not thrown on.
+        return Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps
+            && allowed.Any(a => a.StartsWith("*.", StringComparison.Ordinal) && u.Host.EndsWith(a[1..], StringComparison.OrdinalIgnoreCase));
+    }
+}

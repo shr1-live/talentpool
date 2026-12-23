@@ -9,11 +9,10 @@ import { DialogComponent, IconComponent } from './ui';
  * Download and "Open in a new tab" are always separate buttons the person has to choose.
  */
 @Component({
-  selector: 'tp-resume-viewer',
-  standalone: true,
-  imports: [DialogComponent, IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-resume-viewer',
+    imports: [DialogComponent, IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog [heading]="'Resume · ' + name()" [open]="!!link()" [wide]="true" (closed)="closed.emit()">
       @if (link(); as l) {
         @if (isPdf()) {
@@ -34,13 +33,13 @@ import { DialogComponent, IconComponent } from './ui';
       }
     </tp-dialog>
   `,
-  styles: [`
+    styles: [`
     :host { display: contents; }
     .rv__frame { width: 100%; height: min(72vh, 780px); border: 1px solid var(--hair); border-radius: var(--r-control, 10px); background: var(--surface); }
     .rv__nopreview { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 36px 12px; color: var(--muted); }
     .rv__nopreview p { margin: 0; }
     .rv__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
-  `],
+  `]
 })
 export class ResumeViewerComponent {
   private readonly sanitizer = inject(DomSanitizer);

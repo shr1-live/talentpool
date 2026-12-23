@@ -29,8 +29,8 @@ public static class TeamEndpoints
                 .Where(r => scope is null || (r.CreatedBy != null && scope.Contains(r.CreatedBy.Value))).ToList();
             var reqOwner = reqs.Where(r => r.CreatedBy != null).ToDictionary(r => r.Id, r => r.CreatedBy!.Value);
             var reqIds = reqs.Select(r => r.Id).ToHashSet();
-            var shortlists = (await db.Shortlists.AsNoTracking().Select(s => new { s.RequirementId, s.AddedBy, s.Stage, s.CreatedAt }).ToListAsync(ct))
-                .Where(s => reqIds.Contains(s.RequirementId)).ToList();
+            var allShortlists = await db.Shortlists.AsNoTracking().Select(s => new { s.RequirementId, s.ProfileId, s.AddedBy, s.Stage, s.CreatedAt }).ToListAsync(ct);
+            var shortlists = allShortlists.Where(s => reqIds.Contains(s.RequirementId)).ToList();
             var interviews = (await db.Interviews.AsNoTracking().Where(i => i.Status != InterviewStatuses.Cancelled && i.StartsAt >= since)
                 .Select(i => new { i.Id, i.RequirementId, i.CreatedBy, i.StartsAt }).ToListAsync(ct))
                 .Where(i => scope is null || (i.CreatedBy != null && scope.Contains(i.CreatedBy.Value))).ToList();
@@ -41,7 +41,9 @@ public static class TeamEndpoints
             var lastLog = (await db.ActivityLog.AsNoTracking().Where(a => a.ActorId != null).GroupBy(a => a.ActorId!.Value)
                 .Select(x => new { Id = x.Key, At = x.Max(a => a.CreatedAt) }).ToListAsync(ct)).ToDictionary(x => x.Id, x => x.At);
 
-            var inPeriod = parts.Where(p => p.StartsAt >= since && p.StartsAt <= now.AddDays(60)).ToList();
+            // A manager's totals are about their own people and the roles their people posted, never the whole company.
+            bool Mine(Guid profileId, Guid requirementId) => scope is null || scope.Contains(profileId) || reqIds.Contains(requirementId);
+            var inPeriod = parts.Where(p => p.StartsAt >= since && p.StartsAt <= now.AddDays(60) && Mine(p.ProfileId, p.RequirementId)).ToList();
             var ivOwner = interviews.Where(i => i.CreatedBy != null).ToDictionary(i => i.Id, i => i.CreatedBy!.Value);
 
             var managerNames = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Manager || p.Role == Roles.Admin).ToDictionaryAsync(p => p.Id, p => p.FullName, ct);
@@ -84,8 +86,8 @@ public static class TeamEndpoints
             var past = inPeriod.Where(p => p.StartsAt <= now).ToList();
             var appeared = past.Count(p => p.Attendance == AttendanceStatus.Appeared);
             var selected = past.Count(p => p.Outcome == Outcomes.Selected);
-            var totals = new TeamTotalsDto(owners.Count, reqs.Count(r => r.Status == "open"), interviews.Count(i => i.StartsAt <= now), selected,
-                shortlists.Count(s => s.Stage == PipelineStages.Joined), past.Count(p => p.Attendance == AttendanceStatus.NoShow), appeared == 0 ? null : Math.Round(100.0 * selected / appeared, 0));
+            var totals = new TeamTotalsDto(owners.Count, reqs.Count(r => r.Status == "open"), past.Count, selected,
+                allShortlists.Count(s => s.Stage == PipelineStages.Joined && Mine(s.ProfileId, s.RequirementId)), past.Count(p => p.Attendance == AttendanceStatus.NoShow), appeared == 0 ? null : Math.Round(100.0 * selected / appeared, 0));
             return new TeamDto(totals, members, track, period, pendingApprovals);
         });
     }
