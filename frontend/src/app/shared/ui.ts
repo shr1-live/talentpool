@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, input, model, output, signal, viewChild } from '@angular/core';
 import { scoreTone } from '../core/format';
+import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { IconComponent } from './icon.component';
-import { SparklineComponent } from './charts';
-
-export * from './charts';
 
 export { IconComponent } from './icon.component';
 
@@ -72,52 +71,40 @@ export class RingComponent {
 
 /** KPI tile with an icon and a context line. */
 @Component({
-    selector: 'tp-kpi',
-    imports: [IconComponent, SparklineComponent],
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    template: `
-    <div class="kpi">
-      <div class="kpi__top"><span class="kpi__label">{{ label() }}</span>@if (icon()) {<span class="kpi__icon"><tp-icon [name]="icon()" [size]="16" /></span>}</div>
-      <div class="kpi__mid">
-        <span class="kpi__value">{{ value() }}</span>
-        @if (delta() !== null && delta() !== 0) {<span class="kpi__delta" [class.kpi__delta--down]="delta()! < 0" [attr.title]="deltaHint()" [attr.aria-label]="(delta()! > 0 ? 'Up ' : 'Down ') + abs(delta()!) + ' percent ' + deltaHint()">{{ delta()! > 0 ? '▲' : '▼' }} {{ abs(delta()!) }}%</span>}
-      </div>
-      @if (progress() !== null) {<div class="kpi__bar" role="img" [attr.aria-label]="progress() + ' percent'"><span [style.width.%]="progress()"></span></div>}
-      @if (spark().length) {<tp-spark [values]="spark()" [color]="sparkColor()" [height]="30" />}
-      @if (note()) {<span class="kpi__note" [class.kpi__note--good]="tone() === 'good'" [class.kpi__note--warn]="tone() === 'warn'">{{ note() }}</span>}
-    </div>`,
-    styles: [`
+  selector: 'tp-kpi',
+  imports: [NgTemplateOutlet, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (link()) {<a class="kpi kpi--link" [routerLink]="link()"><ng-container [ngTemplateOutlet]="body" /></a>}
+    @else {<div class="kpi"><ng-container [ngTemplateOutlet]="body" /></div>}
+    <ng-template #body>
+      <span class="kpi__label">{{ label() }}</span>
+      <span class="kpi__value">{{ value() }}</span>
+      @if (progress() !== null) {<span class="kpi__bar" aria-hidden="true"><i [style.width.%]="progress()"></i></span>}
+      @if (note()) {<span class="kpi__note" [class.kpi__note--warn]="tone() === 'warn'">{{ note() }}</span>}
+    </ng-template>`,
+  styles: [`
     :host { display: block; min-width: 0; }
-    .kpi { height: 100%; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
-    .kpi__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .kpi__label { font: 500 13px/1.3 var(--font-ui); color: var(--muted); }
-    .kpi__icon { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--tint); color: var(--link); }
-    :host-context([data-theme='ff55']) .kpi__icon { border-radius: 0; }
-    .kpi__mid { display: flex; align-items: baseline; gap: 10px; }
-    .kpi__value { font: 600 30px/1.1 var(--font); color: var(--head); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-    .kpi__delta { font: 700 12px/1 var(--font-ui); color: var(--good); white-space: nowrap; }
-    .kpi__delta--down { color: var(--alert); }
-    .kpi__bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-    .kpi__bar span { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
-    .kpi__note { font: 500 12px/1.4 var(--font-ui); color: var(--faint); }
-    .kpi__note--good { color: var(--muted); } .kpi__note--warn { color: var(--warn); }
-  `]
+    .kpi { height: 100%; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; color: inherit; text-decoration: none; }
+    .kpi--link:hover { border-color: var(--primary); }
+    .kpi--link:hover .kpi__label { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+    .kpi__label { font: 600 13.5px/1.3 var(--font-ui); color: var(--muted); }
+    .kpi__value { font: 600 32px/1.08 var(--font); color: var(--ink); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .kpi__bar { height: 5px; margin: 3px 0 1px; background: var(--track); border-radius: var(--chart-r); overflow: hidden; }
+    .kpi__bar i { display: block; height: 100%; background: var(--o-hired); }
+    .kpi__note { font: 500 12.5px/1.4 var(--font-ui); color: var(--faint); }
+    .kpi__note--warn { color: var(--warn); }
+  `],
 })
 export class KpiComponent {
   label = input.required<string>();
   value = input.required<string | number>();
   note = input('');
-  icon = input('');
   tone = input<'good' | 'warn' | ''>('');
-  spark = input<number[]>([]);
-  sparkColor = input('var(--c1)');
-  /** Percent change vs the previous period; null hides it. */
-  delta = input<number | null>(null);
-  /** What the change is measured against, shown on hover and read out by screen readers. */
-  deltaHint = input('');
-  /** 0 to 100: draws a thin bar under the number, for rates and shares. */
+  /** 0 to 100: a thin bar under the number, for rates and shares. */
   progress = input<number | null>(null);
-  abs = Math.abs;
+  /** Where the people or items behind this number are. Makes the whole card a link. */
+  link = input('');
 }
 
 /** Page title: eyebrow, title, one-line subtitle, actions on the right. */
@@ -136,7 +123,7 @@ export class KpiComponent {
     </header>`,
   styles: [`
     .ph { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
-    .ph__text { flex: 1 1 420px; min-width: 0; }
+    .ph__text { flex: 1 1 200px; min-width: 0; }
     .ph__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .ph__actions:empty { display: none; }
   `],

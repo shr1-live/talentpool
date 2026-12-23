@@ -35,6 +35,18 @@ type Tab = 'users' | 'clients' | 'skills';
       <section class="card card--flush">
         @switch (tab()) {
           @case ('users') {
+            @if (asking().length) {
+              <div class="asks">
+                <h2 class="h2">{{ asking().length === 1 ? '1 person is' : asking().length + ' people are' }} waiting for access</h2>
+                <ul>
+                  @for (u of asking(); track u.id) {
+                    <li><div class="grow"><span class="strong">{{ u.name }}</span><div class="small">{{ u.email }}, asked for {{ roleLabel(u.requestedRole!) }}</div></div>
+                      <button type="button" class="btn btn--primary btn--sm" (click)="grant(u)">Give {{ roleLabel(u.requestedRole!) }} access</button>
+                      <button type="button" class="btn btn--secondary btn--sm" (click)="decline(u)">Keep as candidate</button></li>
+                  }
+                </ul>
+              </div>
+            }
             @if (users(); as rows) {
               <div class="scroll-x">
                 <table class="table">
@@ -45,8 +57,8 @@ type Tab = 'users' | 'clients' | 'skills';
                         <td><div class="row row--nowrap" style="gap: 12px"><span class="avatar avatar--sm" style="background: var(--tint)">{{ initials(u.name) }}</span>
                           <div><div class="strong">{{ u.name }}@if (u.id === meId()) { <span class="tiny">(you)</span>}</div><div class="tiny">{{ u.email }}@if (u.title) { · {{ u.title }}}</div></div></div></td>
                         <td>
-                          <select class="select select--sm" [value]="u.role" [disabled]="u.id === meId()" (change)="setRole(u, $any($event.target).value)" [attr.aria-label]="'Role for ' + u.name">
-                            @for (r of roles; track r) {<option [value]="r">{{ roleLabel(r) }}</option>}
+                          <select class="select select--sm" [disabled]="u.id === meId()" (change)="setRole(u, $any($event.target).value)" [attr.aria-label]="'Role for ' + u.name">
+                            @for (r of roles; track r) {<option [value]="r" [selected]="r === u.role">{{ roleLabel(r) }}</option>}
                           </select>
                         </td>
                         <td>
@@ -122,8 +134,8 @@ type Tab = 'users' | 'clients' | 'skills';
                           }
                         </td>
                         <td>
-                          <select class="select select--sm" [value]="s.category" (change)="setCategory(s, $any($event.target).value)" [attr.aria-label]="'Category for ' + s.name">
-                            @for (c of categories(); track c) {<option [value]="c">{{ c }}</option>}
+                          <select class="select select--sm" (change)="setCategory(s, $any($event.target).value)" [attr.aria-label]="'Category for ' + s.name">
+                            @for (c of categories(); track c) {<option [value]="c" [selected]="c === s.category">{{ c }}</option>}
                           </select>
                         </td>
                         <td class="tiny num">{{ s.people }} people · {{ s.requirements }} reqs</td>
@@ -159,6 +171,7 @@ type Tab = 'users' | 'clients' | 'skills';
     </tp-dialog>
   `,
     styles: [`
+    .asks { padding: 18px 20px; background: var(--warn-bg); display: grid; gap: 8px; } .asks ul { list-style: none; margin: 0; padding: 0; } .asks li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; }
     .muted-row td { opacity: 0.6; }
     .select--sm, .input--sm { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
     .select--sm { width: auto; min-width: 120px; }
@@ -222,6 +235,9 @@ export class AdminComponent implements OnInit {
     finally { this.busy.set(false); }
   }
 
+  readonly asking = computed(() => (this.users() ?? []).filter(u => u.requestedRole && u.active));
+  grant(u: AdminUser) { this.run(firstValueFrom(this.api.adminUpdateUser(u.id, { role: u.requestedRole! })), `${u.name} now has ${this.roleLabel(u.requestedRole!)} access.`); }
+  decline(u: AdminUser) { this.run(firstValueFrom(this.api.adminUpdateUser(u.id, { role: 'candidate' })), `${u.name} stays a candidate.`); }
   setRole(u: AdminUser, role: Role) {
     if (role === u.role) return;
     this.run(firstValueFrom(this.api.adminUpdateUser(u.id, { role })), `${u.name} is now ${this.roleLabel(role).toLowerCase()}.`);

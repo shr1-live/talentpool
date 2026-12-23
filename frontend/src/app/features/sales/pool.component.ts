@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { AddResourceComponent } from './add-resource.component';
@@ -136,7 +136,7 @@ import { SalesState } from './sales-state.service';
     .av .chip--sm { justify-self: start; }
     .chip--more { background: transparent; border: 1px dashed var(--hair); color: var(--muted); }
     :host ::ng-deep .table td { padding-top: 18px; padding-bottom: 18px; vertical-align: middle; }
-    .float { position: fixed; left: 24px; bottom: 24px; z-index: 40; }
+    .float { position: fixed; left: calc(24px + var(--rail-w)); bottom: calc(24px + var(--dock-h)); z-index: 40; }
     .float__bar, .float__pill { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--hair); border-radius: 999px; padding: 6px 8px 6px 14px; box-shadow: 0 10px 30px -8px rgba(0,0,60,.4); }
     .float__pill { cursor: pointer; font: 700 13px var(--font-ui); color: var(--link); padding: 10px 16px; }
     .float__t { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--font-ui); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -156,6 +156,19 @@ import { SalesState } from './sales-state.service';
     .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
     .menu__item:hover { background: var(--surface-2); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    /* Phones: each person is a block instead of a row that runs off the screen. */
+    @media (max-width: 760px) {
+      .table thead { display: none; }
+      .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 16px; border-bottom: 1px solid var(--hair); }
+      .table tbody tr:last-child { border-bottom: none; }
+      :host ::ng-deep .table td { padding: 0; border: none; }
+      .table td:first-child { grid-column: 1; } .table td:has(.ms) { grid-column: 2; grid-row: 1; }
+      .table td:nth-child(2), .table td:nth-child(3), .table td:last-child { grid-column: 1 / -1; }
+      .table td:nth-child(4) { display: none; }
+      .who, .av { min-width: 0; } .acts { justify-content: flex-start; }
+      .float__t { display: none; } .float__bar { padding-left: 8px; gap: 4px; } .float__chip { padding: 6px 9px; }
+      .float { left: 12px; bottom: calc(12px + var(--dock-h)); }
+    }
   `]
 })
 export class PoolComponent implements OnInit {
@@ -172,7 +185,8 @@ export class PoolComponent implements OnInit {
   private readonly raw = signal<PoolEntry[] | null>(null);
   private readonly scores = signal<Map<string, Match>>(new Map());
   readonly hasScores = computed(() => this.scores().size > 0);
-  readonly barMin = signal(false);
+  /** Starts folded on a phone, where it would sit on top of the list. */
+  readonly barMin = signal(window.innerWidth < 760);
   readonly top3 = computed(() => [...this.scores().values()].sort((a, b) => b.total - a.total).slice(0, 3));
   scoreOf(id: string) { return this.scores().get(id); }
   /** With a requirement chosen, the best match comes first. */
@@ -203,7 +217,9 @@ export class PoolComponent implements OnInit {
   soon = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  ngOnInit() { this.state.ensureLoaded(); this.load(); }
+  private route = inject(ActivatedRoute);
+  /** The overview links here with a name or skill already typed in. */
+  ngOnInit() { this.q = this.route.snapshot.queryParamMap.get('q') ?? ''; this.state.ensureLoaded(); this.load(); }
 
   debounced() { clearTimeout(this.timer); this.timer = setTimeout(() => this.load(), 300); }
 

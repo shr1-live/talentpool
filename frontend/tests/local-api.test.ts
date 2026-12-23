@@ -146,3 +146,52 @@ test('the Atlas assistant is reported off in local data mode, for every role', a
     assert.deepEqual(t, { enabled: false, token: null, expiresAt: null, apiUrl: null });
   }
 });
+
+test('every dashboard card equals its chart and its list, for every period', async () => {
+  for (const period of ['30d', '90d', '12m']) {
+    const d = await call(SALES, 'GET', '/api/dashboard', null, { period });
+    const sum = (k: string) => d.trend.reduce((n: number, t: any) => n + t[k], 0);
+    const total = async (metric: string) => (await call(SALES, 'GET', '/api/dashboard/details', null, { period, metric })).total;
+    assert.equal(d.kpis.interviewsScheduled, sum('scheduled'), `${period} chart adds up`);
+    assert.equal(d.kpis.interviewsScheduled, d.kpis.interviewsAppeared + d.kpis.noShows + d.kpis.awaitingResult);
+    for (const t of d.trend) assert.equal(t.scheduled, t.appeared + t.noShow + t.waiting);
+    assert.equal(await total('interviews'), d.kpis.interviewsScheduled);
+    assert.equal(await total('attended'), d.kpis.interviewsAppeared);
+    assert.equal(await total('hired'), d.kpis.selected);
+    assert.equal(await total('upcoming'), d.kpis.upcomingInterviews);
+    assert.equal(await total('open'), d.kpis.openRequirements);
+    assert.equal(await total('available'), d.kpis.availableProfiles);
+  }
+  assert.equal(await status(call(SALES, 'GET', '/api/dashboard/details', null, { metric: 'salaries' })), 400);
+  assert.equal(await status(call(CANDIDATE, 'GET', '/api/dashboard/details', null, { metric: 'hired' })), 403);
+});
+
+test('signing up as staff asks for access; an admin grants it', async () => {
+  const ADMIN = 'sarah.mitchell@demo.55';
+  await localRegister({ fullName: 'Ravi Menon', email: 'ravi@b.co', password: 'river7stone', role: 'manager', skills: [] });
+  const me = await call('ravi@b.co', 'GET', '/api/me');
+  assert.equal(me.role, 'candidate');
+  assert.equal(me.requestedRole, 'manager');
+  assert.equal(await status(call('ravi@b.co', 'GET', '/api/profiles')), 403);
+  const users = await call(ADMIN, 'GET', '/api/admin/users');
+  assert.equal(users[0].email, 'ravi@b.co', 'waiting requests come first');
+  await call(ADMIN, 'PUT', `/api/admin/users/${me.id}`, { role: 'manager' });
+  const after = await call('ravi@b.co', 'GET', '/api/me');
+  assert.equal(after.role, 'manager');
+  assert.equal(after.requestedRole, null);
+  assert.equal(await status(call('ravi@b.co', 'GET', '/api/profiles')), 200);
+});
+
+test('an interview cannot be moved into the past', async () => {
+  const [r] = (await call(SALES, 'GET', '/api/requirements')).filter((x: any) => x.shortlistCount > 0);
+  const [iv] = (await call(SALES, 'GET', `/api/requirements/${r.id}/interviews`)).filter((x: any) => new Date(x.startsAt) > new Date());
+  assert.ok(iv, 'the story has an upcoming interview');
+  assert.equal(await status(call(SALES, 'PUT', `/api/interviews/${iv.id}/reschedule`, { startsAt: new Date(Date.now() - 86_400_000).toISOString() })), 400);
+});
+
+test('a candidate can list managers and projects to choose their own', async () => {
+  const managers = await call(CANDIDATE, 'GET', '/api/directory/managers');
+  assert.ok(managers.some((m: any) => m.fullName === 'Maya Fernandes'));
+  assert.ok((await call(CANDIDATE, 'GET', '/api/directory/projects')).length > 0);
+  assert.equal(await status(call(CANDIDATE, 'GET', '/api/team/projects')), 403);
+});

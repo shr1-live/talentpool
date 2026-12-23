@@ -70,3 +70,10 @@ requirements 1─* activity_log
 ## projects, profiles.manager_id, profiles.project_id (0014)
 
 `projects`: `name` (unique, case-insensitive), `client_name`, `manager_id` (owner), `status` (active, closed). `profiles.manager_id` is who a person reports to; `profiles.project_id` is the project they are on, and `current_project` keeps its name. The migration turns existing free-text projects into rows and links people to them.
+
+## Migration record and guardrails (0016)
+
+- `schema_migrations`: which files ran. `database/migrate.sh` applies each file once, in its own transaction. Never paste old migrations again by hand.
+- `profiles.requested_role`: `sales` or `manager` asked for at sign-up, null once an admin has answered.
+- Every "who did this" column (`created_by`, `sender_id`, `actor_id`, `feedback_by`...) becomes null when that person is deleted; the history stays.
+- `demo_seed.sql` replaces rows marked `is_demo` only.

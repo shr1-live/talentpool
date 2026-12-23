@@ -130,8 +130,8 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
     .drop__icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--tint); color: var(--link); }
     :host-context([data-theme='ff55']) .drop__icon { border-radius: 0; }
     .drop--busy { opacity: .6; cursor: progress; }
-    .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
-    .savebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .savebar { position: fixed; left: var(--rail-w); right: 0; bottom: var(--dock-h); z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
+    .savebar__in { max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
   `]
 })

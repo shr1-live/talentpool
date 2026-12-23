@@ -5,7 +5,7 @@
 #   DATABASE_URL=postgresql://... database/migrate.sh            apply what is missing
 #   DATABASE_URL=... BASELINE=0015 database/migrate.sh           first run on a database that was set up by hand:
 #                                                                 records everything up to 0015 as done, then continues
-#   DATABASE_URL=... SEED=1 database/migrate.sh                  also (re)load the demo data
+#   DATABASE_URL=... SEED=1 database/migrate.sh                  also (re)load the demo data (SEED=if-empty: only into an empty database)
 #
 # Supabase-only files (they need auth.users) are skipped on plain Postgres and not recorded.
 set -euo pipefail
@@ -38,5 +38,6 @@ for f in migrations/*.sql; do
   echo "applied  $v"
 done
 
-if [ "${SEED:-}" = 1 ]; then PGOPTIONS="-c client_min_messages=warning" q -f seed/demo_seed.sql >/dev/null; echo "demo data loaded"; fi
+people=$(q -Atc "select count(*) from talentpool.profiles")
+if [ "${SEED:-}" = 1 ] || { [ "${SEED:-}" = if-empty ] && [ "$people" = 0 ]; }; then PGOPTIONS="-c client_min_messages=warning" q -f seed/demo_seed.sql >/dev/null; echo "demo data loaded"; fi
 echo "Database is up to date."

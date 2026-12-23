@@ -36,13 +36,10 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 | On/off setting | `<tp-switch label help>` |
 | Skill | `.chip` (`--good` has, `--learn` learning, `--warn` gap, `--brand` badge, `--tint` info) |
 | Match score | `<tp-ring [value]>` |
-| Number with context | `<tp-kpi label value note tone>` |
+| Number with context | `<tp-kpi label value note progress link>`: with `link` the whole card opens the people or items behind the number |
 | Proportion | `.track > span` or `<tp-bar-row>` |
-| Trend over time | `<tp-line-chart [labels] [series]>`: smooth lines with light area fill, y-axis ticks, hover crosshair and tooltip, clickable legend to hide a series |
-| Comparison across categories | `<tp-bar-chart [labels] [series]>`: grouped bars, hover tooltip |
-| Share of a whole | `<tp-donut [slices]>`: centre total, hover shows the slice and %, legend with values |
-| Steps / conversion | `<tp-funnel [steps]>`: bars with "% of previous step" |
-| KPI with a trend | `<tp-kpi [spark] [delta]>`: sparkline and ▲/▼ change vs the previous period |
+| Interview outcomes over time | `<tp-outcome-chart [points] [focus]>`: one bar per slice of the period, split by outcome; the bars add up to the card |
+| Steps / conversion | `<tp-pipeline-flow [steps]>`: one narrowing band; a list of bars on a narrow screen |
 | Page title | `<tp-page-header eyebrow title subtitle>` with actions as content |
 | Icon | `<tp-icon name size>` (stroke icons in `shared/icon.component.ts`) |
 | Empty state | `<tp-empty icon title text>` with an optional action inside |
@@ -52,7 +49,7 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 
 ## Page anatomy
 
-1. One sticky frosted header: brand, section tabs with icons (underline marks the current page), view switch (demo/admin only), notifications dropdown, account menu (theme switch, My profile, Sign out). Below 1080px the tabs move to a second row and scroll sideways.
+1. A side rail (`--rail-w`) with the brand and pages, and a slim bar with notifications and the account menu. Below 1024px the rail becomes a bottom bar (`--dock-h`) with the first four pages and More. Anything fixed to the bottom of the screen must sit above `var(--dock-h)`.
 2. Page header (`<tp-page-header eyebrow title subtitle>`): small eyebrow, a short plain title ("Dashboard", "Your profile"), one-line subtitle, actions on the right.
 3. Content in `.split` (main + side column) or `.grid` (auto-fit), so it stacks on phones.
 4. Forms with many fields save through a sticky bottom bar that appears only when something changed. Multi-select actions (e.g. notifying several people) use the same bottom bar.
@@ -62,7 +59,7 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
    - The right half is a decorative preview built from real chart components and it follows the form: dashboard cards for Sign in, matched roles for a new Candidate, a ranked shortlist for new Sales. Hidden below 900px.
    - No slogans or filler sentences anywhere: titles are nouns ("Dashboard", "Interviews"), helper text only where it prevents a mistake.
 
-Charts live in `frontend/src/app/shared/charts.ts`. They are plain SVG drawn at the element's real width (ResizeObserver), so text stays crisp at any size; colours are the `--c1…--c4` tokens and bar corners follow `--chart-r` (square in 55, rounded in Industry). Line charts shade only the first series so overlapping areas stay clean; bar groups are capped at 150px wide and centred, so one or two categories don't spread across the card.
+Outcomes keep one colour each everywhere: `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting`, the same in both themes and checked for colour-blind separation. Two of them are below 3:1 on white, so they always come with a written label and number. Every chart also has a table for screen readers. A number on screen must open what it counts.
 
 ## Writing
 

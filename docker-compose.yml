@@ -13,18 +13,18 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d talentpool"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d talentpool"]
       interval: 5s
       retries: 10
 
-  # Applies database/migrations once each, loads the demo data, then stops. A new migration needs no change here.
+  # Applies database/migrations once each, loads the demo data the first time, then stops. A new migration needs no change here.
   migrate:
     image: postgres:16
     depends_on:
       db: { condition: service_healthy }
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/talentpool
-      SEED: "1"
+      SEED: if-empty
     volumes: ["./database:/database:ro"]
     command: ["bash", "/database/migrate.sh"]
 

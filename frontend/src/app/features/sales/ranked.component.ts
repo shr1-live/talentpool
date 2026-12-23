@@ -137,8 +137,8 @@ import { SalesState } from './sales-state.service';
     .m__foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-left: 92px; }
     .sel { min-height: 34px; padding: 0 10px; font-size: 13px; }
     .more { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 8px 0 4px; }
-    .notebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
-    .notebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .notebar { position: fixed; left: var(--rail-w); right: 0; bottom: var(--dock-h); z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
+    .notebar__in { max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
     @media (max-width: 760px) {
       .m__params, .m__foot { padding-left: 0; }

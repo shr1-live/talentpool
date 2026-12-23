@@ -10,7 +10,7 @@ Two themes: **55** (in-house, from the FiftyFive Design System) and **Industry**
 
 | Layer | Tech | Demo hosting |
 |---|---|---|
-| Web | Angular 18 (standalone components, signals), SCSS design tokens | Vercel |
+| Web | Angular 22 (standalone components, signals), SCSS design tokens | Vercel |
 | API | .NET 8 minimal APIs, EF Core + Npgsql, SignalR, PdfPig/OpenXML resume parsing | Render (Docker) |
 | Database | PostgreSQL (SQL migrations in `database/`) | Supabase |
 | Auth | Supabase Auth (email/password, Microsoft) + demo accounts | Supabase |
@@ -32,7 +32,7 @@ AGENTS.md           Instructions for any AI coding agent (Copilot, Cursor, Codex
 
 ## Run it locally (about 5 minutes)
 
-Prerequisites: Docker Desktop, .NET 8 SDK, Node 20+.
+Prerequisites: Docker Desktop, .NET 8 SDK, Node 22.22+ or 24.
 
 ```bash
 # 1. database + API (demo data, demo sign-in on)
@@ -46,7 +46,7 @@ npm start                       # http://localhost:4200
 
 Sign in with a demo account on the sign-in page (John Carter is a candidate, Paul Bennett is Sales). With the API, demo accounts need `Auth:DemoMode=true`; turn it off for real use.
 
-**Front end only (no Docker, no .NET):** run just step 2. When the API doesn't answer, the app switches to local data: the same demo people, requirements and interview history, kept in your browser. Everything works (profiles, resumes, ranking, notes, shortlists, invites, reschedules, dashboards, creating accounts), and changes show live in other tabs of the same browser. Sign in as Sales in one browser and as a candidate in another (or a private window) to watch notifications arrive. The account menu shows "Data saved in this browser" and has **Reset demo data**.
+**Front end only (no Docker, no .NET):** run just step 2. In development, when the API doesn't answer, the app switches to local data (a production build with `NG_API_URL` never does; it waits for the server): the same demo people, requirements and interview history, kept in your browser. Everything works (profiles, resumes, ranking, notes, shortlists, invites, reschedules, dashboards, creating accounts), and changes show live in other tabs of the same browser. Sign in as Sales in one browser and as a candidate in another (or a private window) to watch notifications arrive. The account menu shows "Data saved in this browser" and has **Reset demo data**.
 
 All demo accounts use the password **`Test@1234`** in browser-data mode (the sign-in page shows one-click buttons for each). Each account sees only its own area: Sales and admin land on the Sales dashboard, candidates on their own overview. Sign out to switch.
 

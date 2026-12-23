@@ -126,8 +126,8 @@ export function adminRoutes(db: Db, req: HttpRequest<unknown>, path: string, sel
   if (path === '/api/admin/users' && m === 'GET') {
     return db.profiles
       .filter(p => !q || p.fullName.toLowerCase().includes(q) || p.email.toLowerCase().includes(q))
-      .sort((a, b) => a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName))
-      .map((p): AdminUser => ({ id: p.id, name: p.fullName, email: p.email, role: p.role, active: p.active, title: p.title, updatedAt: p.updatedAt, linked: !!p.passwordHash }));
+      .sort((a, b) => Number(!!b.requestedRole) - Number(!!a.requestedRole) || a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName))
+      .map((p): AdminUser => ({ id: p.id, name: p.fullName, email: p.email, role: p.role, active: p.active, title: p.title, updatedAt: p.updatedAt, linked: !!p.passwordHash, requestedRole: p.requestedRole ?? null }));
   }
   if ((seg = path.match(/^\/api\/admin\/users\/([^/]+)$/)) && m === 'PUT') {
     if (seg[1] === self.id) throw bad("You can't change your own role or turn off your own account.");
@@ -137,6 +137,7 @@ export function adminRoutes(db: Db, req: HttpRequest<unknown>, path: string, sel
     if (role !== undefined && role !== 'candidate' && role !== 'sales' && role !== 'manager' && role !== 'admin') throw bad('Role must be candidate, sales, manager or admin.');
     const changes: string[] = [];
     if (role && role !== p.role) { changes.push(`role ${p.role} → ${role}`); p.role = role as DbProfile['role']; }
+    if (role && p.requestedRole) { if (!changes.length) changes.push(`request for ${p.requestedRole} access declined`); p.requestedRole = null; }
     if (typeof active === 'boolean' && active !== p.active) { changes.push(active ? 'turned on' : 'turned off'); p.active = active; }
     if (changes.length === 0) return undefined;
     p.updatedAt = new Date().toISOString();

@@ -15,7 +15,7 @@ import { GuideService } from '../core/guide.service';
 import { AssistService } from '../core/assist.service';
 import { GuideComponent } from './guide.component';
 
-interface Tab { path: string; label: string; icon: string; badge?: number; }
+interface Tab { path: string; label: string; icon: string; badge?: number; /** Shorter label for the phone bar. */ short?: string; }
 
 const NOTE_ICON: Record<AppNotification['type'], string> = {
   match: 'target', note: 'mail', invite: 'calendar', reschedule: 'clock', interest: 'sparkle', system: 'info',
@@ -27,27 +27,30 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, GuideComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-    <a class="sr-only" href="#main">Skip to content</a>
-    <header class="top">
-      <div class="top__in">
+    <a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
+    <div class="app">
+      <aside class="rail">
         <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
           <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
         </a>
-        @if (auth.role(); as r) {<span class="area" [class.area--sales]="r !== 'candidate'">{{ r === 'candidate' ? 'Candidate' : r === 'admin' ? 'Admin' : r === 'manager' ? 'Manager' : 'Sales' }}</span>}
-
-        <nav class="tabs" aria-label="Main">
+        <nav class="nav" aria-label="Main">
           @for (t of tabs(); track t.path) {
-            <a [routerLink]="t.path" routerLinkActive="is-active" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null" class="tab">
-              <tp-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>@if (t.badge) {<span class="tab__badge" [attr.aria-label]="t.badge + ' waiting'">{{ t.badge > 9 ? '9+' : t.badge }}</span>}
+            <a [routerLink]="t.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" class="nav__a">
+              <tp-icon [name]="t.icon" [size]="19" /><span>{{ t.label }}</span>@if (t.badge) {<span class="nav__badge" [attr.aria-label]="t.badge + ' waiting'">{{ t.badge > 9 ? '9+' : t.badge }}</span>}
             </a>
           }
         </nav>
+        <button type="button" class="nav__a nav__guide" [attr.aria-pressed]="guide.showing()" (click)="guide.toggle()">
+          <tp-icon name="info" [size]="19" /><span>{{ guide.showing() ? 'Close the guide' : 'Show me around' }}</span>
+        </button>
+      </aside>
 
-        <div class="tools">
-          <button type="button" class="guide-toggle" role="switch" [attr.aria-checked]="guide.on()" (click)="guide.toggle()" title="Show or hide the step-by-step guide">
-            <span class="guide-toggle__label">Guide</span><span class="guide-toggle__track" aria-hidden="true"><span class="guide-toggle__knob"></span></span>
-          </button>
-          @if (guide.on()) {<button type="button" class="btn btn--plain btn--sm guide-restart" (click)="restartTour()" title="Start the guided tour again">Restart tour</button>}
+      <div class="body">
+        <header class="top">
+          <a class="brand brand--top" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home"><span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span></a>
+          <span class="where">{{ area() }}</span>
+          @if (local) {<span class="demo" title="Nothing here is real. It is saved in this browser only.">Demo data</span>}
+          <div class="tools">
           <div class="pop-anchor">
             <button type="button" class="icon-btn" [attr.aria-label]="'Notifications, ' + rt.unread() + ' unread'" [attr.aria-expanded]="open() === 'bell'" (click)="toggle('bell')">
               <tp-icon name="bell" [size]="20" />
@@ -134,41 +137,60 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
               }
             </div>
           }
-        </div>
+          </div>
+        </header>
+        <tp-guide />
+        <main id="main" tabindex="-1"><router-outlet /></main>
       </div>
-    </header>
 
-    <tp-guide />
-    <main id="main"><router-outlet /></main>
+      <nav class="dock" aria-label="Main">
+        @for (t of dock(); track t.path) {
+          <a [routerLink]="t.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" class="dock__a" (click)="more.set(false)">
+            <span class="dock__i"><tp-icon [name]="t.icon" [size]="21" />@if (t.badge) {<i class="dock__dot"><span class="sr-only">{{ t.badge }} waiting</span></i>}</span><span>{{ t.short ?? t.label }}</span>
+          </a>
+        }
+        @if (rest().length) {
+          <button type="button" class="dock__a" [class.is-active]="inRest()" [attr.aria-expanded]="more()" (click)="more.set(!more())">
+            <span class="dock__i"><tp-icon name="menu" [size]="21" />@if (restBadge()) {<i class="dock__dot"><span class="sr-only">Something is waiting</span></i>}</span><span>More</span>
+          </button>
+        }
+      </nav>
+      @if (more()) {
+        <button type="button" class="scrim" aria-label="Close menu" (click)="more.set(false)"></button>
+        <div class="sheet" role="dialog" aria-label="More pages">
+          @for (t of rest(); track t.path) {
+            <a [routerLink]="t.path" routerLinkActive="is-active" class="sheet__a" (click)="more.set(false)"><tp-icon [name]="t.icon" [size]="20" />{{ t.label }}@if (t.badge) {<span class="nav__badge">{{ t.badge }}</span>}</a>
+          }
+          <button type="button" class="sheet__a" (click)="guide.toggle(); more.set(false)"><tp-icon name="info" [size]="20" />{{ guide.showing() ? 'Close the guide' : 'Show me around' }}</button>
+        </div>
+      }
+    </div>
   `,
     styles: [`
-    .top { position: sticky; top: 0; z-index: 30; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
-    .top__in { max-width: 1240px; margin: 0 auto; padding: 0 24px; min-height: 60px; display: flex; align-items: center; gap: 8px 24px; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--head); flex: 0 0 auto; }
-    .brand__mark { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); letter-spacing: -0.02em; }
-    :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
-    .brand__name { font: 700 17px/1 var(--font); letter-spacing: -0.02em; }
-    .area { margin-left: -14px; padding: 4px 8px; border-radius: var(--r-pill); background: var(--learn-bg); color: var(--learn); font: 700 10px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; flex: 0 0 auto; }
-    .area--sales { background: var(--warn-bg); color: var(--warn); }
-    @media (max-width: 720px) { .area { display: none; } }
-    .guide-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px; border: none; background: none; cursor: pointer; font: 600 13px var(--font-ui); color: var(--muted); }
-    .guide-toggle__track { position: relative; width: 36px; height: 20px; border-radius: 999px; background: var(--switch-off); transition: background .2s; }
-    .guide-toggle__knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .2s; }
-    .guide-toggle[aria-checked='true'] { color: var(--head); }
-    .guide-toggle[aria-checked='true'] .guide-toggle__track { background: var(--switch-on); }
-    .guide-toggle[aria-checked='true'] .guide-toggle__knob { transform: translateX(16px); }
-    :host-context([data-theme='ff55']) .guide-toggle__track, :host-context([data-theme='ff55']) .guide-toggle__knob { border-radius: 0; }
-    @media (max-width: 720px) { .guide-toggle__label { display: none; } }
-    @media (max-width: 900px) { .guide-restart { display: none; } }
-    .tabs { display: flex; align-items: stretch; gap: 2px; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
-    .tabs::-webkit-scrollbar { display: none; }
-    .tab__badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: var(--on-primary, #fff); font: 700 11px/18px var(--font-ui); text-align: center; }
-    .tab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); text-decoration: none; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
-    .tab:hover { color: var(--ink); }
-    .tab.is-active { color: var(--head); }
-    .tab.is-active::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px; }
+    .app { min-height: 100vh; }
+    .skip { position: fixed; left: 12px; top: -60px; z-index: 80; padding: 10px 16px; background: var(--surface); color: var(--link); }
+    .skip:focus { top: 12px; box-shadow: var(--shadow-pop); }
+    main:focus { outline: none; }
+
+    /* The rail carries the brand; everything beside it stays quiet. */
+    .rail { position: fixed; inset: 0 auto 0 0; z-index: 32; width: var(--rail-w); display: flex; flex-direction: column; gap: 20px; padding: 18px 12px 14px; overflow-y: auto; background: var(--rail-bg); border-right: 1px solid var(--rail-line); }
+    .body { margin-left: var(--rail-w); min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; min-height: 40px; text-decoration: none; color: var(--rail-ink); }
+    .brand__mark { width: 32px; height: 32px; display: grid; place-items: center; background: var(--rail-mark-bg); color: var(--rail-mark-ink); border-radius: var(--r-mark); font: 800 14px/1 var(--font-ui); letter-spacing: -0.02em; }
+    .brand__name { font: 700 18px/1 var(--font); letter-spacing: -0.02em; }
+    .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+    .nav__a { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: none; background: none; border-radius: var(--r-control); color: var(--rail-muted); font: 600 14px/1 var(--font-ui); text-decoration: none; text-align: left; cursor: pointer; }
+    .nav__a:hover { color: var(--rail-ink); background: var(--rail-hover); }
+    .nav__a.is-active { color: var(--rail-on-ink); background: var(--rail-on-bg); }
+    .nav__a:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: -2px; }
+    .nav__badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 10px; background: var(--badge-bg); color: var(--badge-ink); font: 700 11px/1 var(--font-ui); }
+
+    .top { position: sticky; top: 0; z-index: 30; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 28px; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
+    .brand--top { display: none; padding: 0; color: var(--head); }
+    .brand--top .brand__mark { background: var(--primary); color: var(--on-primary); }
+    .where { font: 500 13px var(--font-ui); color: var(--muted); }
+    .demo { padding: 5px 9px; border-radius: var(--r-pill); background: var(--warn-bg); color: var(--warn); font: 600 12px/1 var(--font-ui); white-space: nowrap; }
     .tools { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-    .view { margin-right: 6px; }
     .badge { position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; background: var(--alert); color: #fff; border-radius: 999px; font: 700 10px/1 var(--font-ui); border: 2px solid var(--surface); }
     .me { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 4px; border: none; background: transparent; border-radius: 999px; cursor: pointer; color: var(--ink); }
     :host-context([data-theme='ff55']) .me { border-radius: 0; }
@@ -199,22 +221,28 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .menu__theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0 10px; font: 500 14px var(--font-ui); color: var(--ink); }
     .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
     .menu__item:hover { background: var(--surface-2); }
-    /* Sales and managers have seven or eight tabs: they get their own row so none is hidden behind the edge. */
-    .top__in:has(.tab:nth-child(7)) { flex-wrap: wrap; }
-    .top__in:has(.tab:nth-child(7)) .tabs { order: 3; flex: 1 0 100%; min-height: 46px; border-top: 1px solid var(--hair); }
-    @media (max-width: 1080px) {
-      .top__in { flex-wrap: wrap; padding: 0 16px; }
-      .tabs { order: 3; flex: 1 0 100%; min-height: 46px; margin: 0 -8px; border-top: 1px solid var(--hair); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
-      .tab[aria-current=page] { scroll-margin-inline: 24px; }
-      .tab span { font-size: 13px; }
+
+    .dock, .scrim, .sheet { display: none; }
+    @media (max-width: 1023px) {
+      .rail { display: none; }
+      .body { margin-left: 0; padding-bottom: var(--dock-h); }
+      .top { padding: 0 16px; min-height: 56px; }
+      .brand--top { display: flex; }
+      .where { display: none; }
+      .dock { position: fixed; inset: auto 0 0 0; z-index: 38; display: flex; height: var(--dock-h); padding: 0 4px env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 1px solid var(--hair); }
+      .dock__a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: none; background: none; color: var(--muted); font: 600 11px/1 var(--font-ui); text-decoration: none; cursor: pointer; }
+      .dock__a > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .dock__a.is-active { color: var(--link); box-shadow: inset 0 3px 0 var(--primary); }
+      .dock__i { position: relative; display: inline-flex; }
+      .dock__dot { position: absolute; top: -2px; right: -5px; width: 9px; height: 9px; border-radius: 9px; background: var(--alert); border: 2px solid var(--surface); box-sizing: content-box; }
+      .scrim { position: fixed; inset: 0; z-index: 36; display: block; border: none; background: rgba(10, 10, 35, .35); }
+      .sheet { position: fixed; inset: auto 0 var(--dock-h) 0; z-index: 37; display: flex; flex-direction: column; padding: 8px; background: var(--surface); border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: var(--shadow-pop); }
+      .sheet__a { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 14px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); font: 600 15px var(--font-ui); text-decoration: none; text-align: left; cursor: pointer; }
+      .sheet__a.is-active { background: var(--tint); color: var(--link); }
     }
-    @media (max-width: 560px) {
-      .me__name, .tab tp-icon { display: none; }
-      .tab { padding: 0 9px; }
-      .tab span { font-size: 12.5px; }
-      .tabs { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
-      .view button { padding: 0 8px; }
-    }
+    @media (max-width: 560px) { .me__name { display: none; } }
+    @media (max-width: 380px) { .brand--top .brand__name { display: none; } }
+    @media print { .rail, .top, .dock { display: none; } .body { margin: 0; padding: 0; } }
   `]
 })
 export class ShellComponent implements OnInit, OnDestroy {
@@ -242,21 +270,30 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly tabs = computed<Tab[]>(() => this.isCandidateArea()
     ? [
         { path: '/candidate/overview', label: 'Overview', icon: 'overview' },
-        { path: '/candidate/opportunities', label: 'Opportunities', icon: 'target' },
+        { path: '/candidate/opportunities', label: 'Opportunities', icon: 'target', short: 'Roles' },
         { path: '/candidate/interviews', label: 'Interviews', icon: 'calendar' },
         { path: '/candidate/resume', label: 'Resume', icon: 'file' },
-        { path: '/candidate/profile', label: 'My profile', icon: 'user' },
+        { path: '/candidate/profile', label: 'My profile', icon: 'user', short: 'Profile' },
       ]
     : [
         { path: '/sales/dashboard', label: 'Overview', icon: 'overview' },
-        ...(this.auth.role() === 'manager' ? [] : [{ path: '/sales/requirements', label: 'Requirements', icon: 'briefcase' }]),
+        ...(this.auth.role() === 'manager' ? [] : [{ path: '/sales/requirements', label: 'Requirements', icon: 'briefcase', short: 'Roles' }]),
         { path: '/sales/ranked', label: 'Ranked', icon: 'ranking' },
-        { path: '/sales/pool', label: 'Talent pool', icon: 'users' },
+        { path: '/sales/pool', label: 'Talent pool', icon: 'users', short: 'Pool' },
         { path: '/sales/invites', label: 'Interviews', icon: 'calendar' },
         { path: '/sales/approvals', label: 'Approvals', icon: 'check-circle', badge: this.approvalBadge() },
         { path: '/sales/reports', label: 'Reports', icon: 'trend' },
-        ...(this.isManager() ? [{ path: '/sales/team', label: 'Team', icon: 'users' } as Tab] : []),
+        ...(this.isManager() ? [{ path: '/sales/team', label: 'Team', icon: 'team' } as Tab] : []),
+        ...(this.auth.role() === 'admin' ? [{ path: '/sales/admin', label: 'Admin', icon: 'settings' } as Tab] : []),
       ]);
+  /** Phones: everything when it fits in five, otherwise the first four and a More sheet. */
+  readonly dock = computed(() => this.tabs().length <= 5 ? this.tabs() : this.tabs().slice(0, 4));
+  readonly rest = computed(() => this.tabs().length <= 5 ? [] : this.tabs().slice(4));
+  readonly restBadge = computed(() => this.rest().some(t => t.badge));
+  readonly inRest = computed(() => this.rest().some(t => this.url().startsWith(t.path)));
+  readonly more = signal(false);
+  readonly area = computed(() => ({ candidate: 'Candidate workspace', sales: 'Sales workspace', manager: 'Manager workspace', admin: 'Admin workspace' })[this.auth.role() ?? 'candidate']);
+  skip(e: Event) { e.preventDefault(); this.host.nativeElement.querySelector('#main')?.focus(); }
   readonly isManager = computed(() => this.auth.role() === 'manager' || this.auth.role() === 'admin');
   /** Leads: requests waiting for their answer. Sales: their own questions still open. */
   readonly approvalBadge = signal(0);
@@ -298,7 +335,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   @HostListener('document:keydown.escape')
-  onEscape() { this.open.set(null); }
+  onEscape() { this.open.set(null); this.more.set(false); }
 
   toggle(which: 'bell' | 'menu') {
     this.open.set(this.open() === which ? null : which);

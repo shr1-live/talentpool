@@ -10,7 +10,7 @@ const HIT = 'tp-guide-hit';
 /**
  * The guided walkthrough: a small floating coach panel that follows the user through their role's tour.
  * Next and Back move the router; the current step follows the route if the user navigates on their own.
- * Switched on and off with the Guide switch in the header.
+ * Switched on and off with Guide in the side rail (or More on a phone).
  */
 @Component({
     selector: 'tp-guide',
@@ -18,20 +18,20 @@ const HIT = 'tp-guide-hit';
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
     template: `
-    @if (guide.on() && tour(); as t) {
+    @if (guide.on() && !guide.collapsed() && tour(); as t) {
       <div class="coach" [class.coach--min]="guide.collapsed()" role="dialog" aria-label="Guided tour">
         <button type="button" class="coach__bar" [attr.aria-expanded]="!guide.collapsed()" aria-controls="coach-body"
-                [attr.aria-label]="(guide.collapsed() ? 'Open guide: ' : 'Fold guide: ') + label()" (click)="guide.setCollapsed(!guide.collapsed())">
+                [attr.aria-label]="'Close guide: ' + label()" (click)="guide.setCollapsed(true)">
           <tp-icon [name]="done() ? 'check-circle' : 'info'" [size]="16" />
           <span class="coach__label">{{ label() }}</span>
-          <tp-icon class="coach__chev" [name]="'chevron-down'" [size]="16" />
+          <tp-icon class="coach__chev" name="x" [size]="16" />
         </button>
         @if (!guide.collapsed()) {
           <div class="coach__body" id="coach-body">
             <div aria-live="polite" aria-atomic="true">
               @if (done()) {
                 <h2 class="coach__title">You are all set</h2>
-                <p class="coach__text">That was the whole workflow. You can restart the tour any time from Guide in the header.</p>
+                <p class="coach__text">That was the whole workflow. You can restart the tour any time from your account menu.</p>
               } @else {
                 @if (step(); as s) {
                   <h2 class="coach__title">{{ s.title }}</h2>
@@ -66,7 +66,7 @@ const HIT = 'tp-guide-hit';
   `,
     styles: [`
     tp-guide { display: contents; }
-    .coach { position: fixed; right: 16px; bottom: 16px; z-index: 25; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto;
+    .coach { position: fixed; right: 16px; bottom: calc(16px + var(--dock-h)); z-index: 25; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto;
       background: var(--surface); color: var(--ink); border: 1px solid var(--hair); border-top: 3px solid var(--primary); border-radius: var(--r-card, 12px); box-shadow: var(--shadow-pop); }
     .coach--min { width: auto; max-width: calc(100vw - 32px); border-radius: var(--r-pill, 999px); border-top-width: 1px; }
     .coach__bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border: none; background: none; cursor: pointer; color: var(--primary); font: 700 13px var(--font-ui); text-align: left; }
@@ -85,8 +85,8 @@ const HIT = 'tp-guide-hit';
     .coach__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .coach__spacer { flex: 1; }
     @media (max-width: 720px) {
-      .coach { left: 0; right: 0; bottom: 0; width: auto; max-height: 60vh; border-radius: var(--r-card, 12px) var(--r-card, 12px) 0 0; border-left: 0; border-right: 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
-      .coach--min { left: auto; right: 12px; bottom: 12px; border-radius: var(--r-pill, 999px); border: 1px solid var(--hair); padding-bottom: 0; }
+      .coach { left: 0; right: 0; bottom: var(--dock-h); width: auto; max-height: 60vh; border-radius: var(--r-card, 12px) var(--r-card, 12px) 0 0; border-left: 0; border-right: 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+      .coach--min { left: auto; right: 12px; bottom: calc(12px + var(--dock-h)); border-radius: var(--r-pill, 999px); border: 1px solid var(--hair); padding-bottom: 0; }
     }
     .tp-guide-hit { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: var(--r-control, 8px); }
     @media (prefers-reduced-motion: no-preference) {

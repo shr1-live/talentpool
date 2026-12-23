@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   Activity, AddResource, UnassignedPerson, AdminClient, EditCandidate, ManagerOption, ProjectInfo, SaveProject, Approval, ApprovalLink, ApprovalSummary, Approver, CreateApproval, AdminSkill, AdminUser, Allocation, AppNotification, CandidateOverview, Clash, ClosedReason, CreateRequirement,
-  CreateRequirementResult, Dashboard, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
+  CreateRequirementResult, Dashboard, DashboardDetail, DashboardMetric, Team, DemoAccount, Feedback, FeedbackDue, Interview, Match, Opportunities, PipelineEntry, PoolEntry, Portfolio,
   AssistToken, Profile, Report, Requirement, ResumeAiReview, ResumeLink, ResumeData, ResumeDoc, ResumeListItem, ResumeParseResult, Role, Rsvp, RsvpReason, ScheduleInterview, Skill, Stage, UpdateProfile,
 } from './models';
 
@@ -79,6 +79,7 @@ export class ApiService {
   clients(): Observable<{ id: string; name: string; location: string | null }[]> { return this.http.get<{ id: string; name: string; location: string | null }[]>(this.url('/api/clients')); }
   team(period: '30d' | '90d' | '12m'): Observable<Team> { return this.http.get<Team>(this.url('/api/team'), { params: { period } }); }
   dashboard(period: '30d' | '90d' | '12m'): Observable<Dashboard> { return this.http.get<Dashboard>(this.url('/api/dashboard'), { params: { period } }); }
+  dashboardDetails(metric: DashboardMetric, period: '30d' | '90d' | '12m'): Observable<DashboardDetail> { return this.http.get<DashboardDetail>(this.url('/api/dashboard/details'), { params: { metric, period } }); }
 
   // ---------------------------------------------------------------- phase 2: lifecycle, pipeline, interviews
   updateRequirement(id: string, body: CreateRequirement): Observable<CreateRequirementResult> { return this.http.put<CreateRequirementResult>(this.url(`/api/requirements/${id}`), body); }

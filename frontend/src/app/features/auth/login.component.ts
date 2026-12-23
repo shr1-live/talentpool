@@ -6,15 +6,16 @@ import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { initials } from '../../core/format';
-import { DemoAccount } from '../../core/models';
+import { DemoAccount, TrendPoint } from '../../core/models';
 import { isLocal } from '../../core/local/data-source';
 import { TEST_PASSWORD } from '../../core/local/seed';
 import { UiService } from '../../core/ui.service';
-import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartComponent, RingComponent, SkillEditorComponent, busyFlag } from '../../shared/ui';
+import { OutcomeChartComponent } from '../../shared/outcome-chart.component';
+import { IconComponent, RingComponent, SkillEditorComponent, busyFlag } from '../../shared/ui';
 
 @Component({
     selector: 'tp-login',
-    imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, LineChartComponent, DonutComponent],
+    imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, OutcomeChartComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <main class="auth">
@@ -40,7 +41,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
           </div>
 
           <h1 class="auth__title">{{ mode() === 'signin' ? 'Welcome back' : 'Create your account' }}</h1>
-          <p class="auth__sub">{{ mode() === 'signin' ? 'Sign in to continue to your workspace.' : 'Takes a minute. Pick your role and you are in.' }}</p>
+          <p class="auth__sub">{{ mode() === 'signin' ? 'Sign in to continue to your workspace.' : 'Takes a minute. Sales and Manager access is approved by an admin.' }}</p>
 
           <form class="stack" style="--gap: 16px" (ngSubmit)="submit()" novalidate>
             @if (mode() === 'register') {
@@ -131,7 +132,6 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
       <!-- product preview (decorative), changes with the form -->
       <section class="showcase">
         <div class="promise">
-          <span class="promise__eyebrow">TalentPool by FiftyFive</span>
           <p class="promise__h">The right people, on the right project, sooner.</p>
           <ul class="promise__list">
             <li><tp-icon name="check" [size]="16" />Ranked matches from skills and free hours</li>
@@ -143,15 +143,10 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
         @if (mode() === 'signin') {
           <div class="showcase__in">
             <div class="pv pv--wide">
-              <div class="pv__head"><span class="pv__title">Interviews</span><span class="pv__chip">Last 6 weeks</span></div>
-              <div class="pv__kpis">
-                <div><span>Scheduled</span><b>58</b></div>
-                <div><span>Appeared</span><b>46</b></div>
-                <div><span>Hired</span><b class="good">17</b></div>
-              </div>
-              <tp-line-chart [labels]="pvLabels" [series]="pvSeries" [height]="210" [legend]="false" />
+              <div class="pv__head"><span class="pv__title">How interviews turned out</span><span class="pv__chip">Example</span></div>
+              <tp-outcome-chart [points]="pvTrend" />
             </div>
-            <div class="pv">
+            <div class="pv pv--wide">
               <div class="mock__row">
                 <span class="avatar" style="background:#D4DBFF">JC</span>
                 <div class="mock__who"><b>John Carter</b><span>.NET Lead · 20 h free</span></div>
@@ -162,10 +157,6 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
                   <div class="param"><span>{{ p.label }}</span><b>{{ p.value }}</b><i><em [style.width.%]="p.pct"></em></i></div>
                 }
               </div>
-            </div>
-            <div class="pv">
-              <span class="pv__title">Availability</span>
-              <tp-donut [slices]="pvAvail" [size]="124" centerLabel="profiles" />
             </div>
           </div>
         } @else if (role() === 'candidate') {
@@ -256,11 +247,11 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .remember { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); color: var(--ink); cursor: pointer; }
     .remember input { width: 17px; height: 17px; accent-color: var(--primary); }
     .btn--block tp-icon { margin-left: 2px; }
-    .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; font: 600 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+    .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; font: 600 11px var(--font-ui); color: var(--faint); }
     .or span { flex: 1; height: 1px; background: var(--hair); }
     .demo { margin-top: 8px; display: flex; flex-direction: column; gap: 10px; }
     .demo .or { margin: 16px 0 4px; }
-    .demo__label { font: 600 11px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-top: 6px; }
+    .demo__label { font: 600 11px/1 var(--font-ui); color: var(--faint); margin-top: 6px; }
     .demo__btn:disabled { opacity: .6; cursor: progress; }
     .demo__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
     .demo__btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 44px; text-align: left; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; color: var(--faint); transition: border-color 140ms ease, background 140ms ease; }
@@ -273,8 +264,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .showcase { background: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 48px 56px; overflow: hidden; color: var(--on-primary); }
     :host-context([data-theme='industry']) .showcase { color: var(--ink); }
     .promise, .showcase__pv { width: 100%; max-width: 640px; }
-    .promise__eyebrow { font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
-    .promise__h { margin: 14px 0 18px; font: 700 clamp(28px, 3vw, 40px)/1.12 var(--font); letter-spacing: -0.02em; max-width: 18em; }
+    .promise__h { margin: 0 0 18px; font: 700 clamp(28px, 3vw, 40px)/1.12 var(--font); letter-spacing: -0.02em; max-width: 18em; }
     .promise__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
     .promise__list li { display: flex; align-items: center; gap: 10px; font: 600 15px/1.35 var(--font-ui); }
     .promise__list tp-icon { flex: 0 0 auto; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.18); border-radius: 999px; }
@@ -289,16 +279,10 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     :host-context([data-theme='industry']) .pv { box-shadow: 0 12px 40px rgba(0,0,0,.08); }
     .pv--wide { grid-column: 1 / -1; }
     .pv--row { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
-    .pv tp-donut { align-self: center; }
-    .pv ::ng-deep .donut__legend { display: none; }
     .pv__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .pv__title { font: 700 18px/1.25 var(--font); color: var(--head); letter-spacing: -0.01em; }
     .pv__chip { flex: 0 0 auto; font: 600 12px var(--font-ui); color: var(--link); background: var(--tint); padding: 5px 10px; border-radius: 999px; }
     :host-context([data-theme='ff55']) .pv__chip { border-radius: 0; }
-    .pv__kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .pv__kpis div, .stat { display: flex; flex-direction: column; gap: 2px; }
-    .pv__kpis span, .stat span { font: 500 13px var(--font-ui); color: var(--faint); }
-    .pv__kpis b, .stat b { font: 700 30px/1.1 var(--font); color: var(--head); letter-spacing: -0.02em; }
     .good { color: var(--good) !important; }
     .mock__row { display: flex; align-items: center; gap: 12px; }
     .mock__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -320,7 +304,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
     .next { display: flex; align-items: center; gap: 12px; }
     .next__date { width: 52px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--tint); color: var(--link); font: 700 20px/1 var(--font); border-radius: 12px; }
     :host-context([data-theme='ff55']) .next__date { border-radius: 0; }
-    .next__date small { font: 700 10px var(--font-ui); letter-spacing: .06em; }
+    .next__date small { font: 700 10px var(--font-ui); }
     .next > span:last-child { display: flex; flex-direction: column; gap: 2px; } .next b { font: 700 15px var(--font); } .next small { font: 500 13px var(--font-ui); color: var(--faint); }
     .rk { display: grid; grid-template-columns: 20px 32px 1fr auto; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--hair); }
     .rk__n { font: 700 15px var(--font); color: var(--link); }
@@ -351,17 +335,8 @@ export class LoginComponent implements OnInit {
   readonly supabaseOn = !!this.auth.supabase;
   readonly initials = initials;
   // Static sample data for the decorative preview panel.
-  readonly pvLabels = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
-  readonly pvSeries: ChartSeries[] = [
-    { name: 'Scheduled', color: 'var(--c2)', values: [6, 8, 7, 11, 10, 14] },
-    { name: 'Appeared', color: 'var(--c1)', values: [5, 6, 6, 9, 8, 12] },
-    { name: 'Hired', color: 'var(--c3)', values: [1, 2, 2, 3, 3, 5] },
-  ];
-  readonly pvAvail: DonutSlice[] = [
-    { label: 'Booked', value: 41, color: 'var(--c1)' }, { label: 'Part-time', value: 29, color: 'var(--c2)' },
-    { label: 'Available', value: 34, color: 'var(--c3)' },
-  ];
-
+  readonly pvTrend: TrendPoint[] = ([['2 Nov', 9, 7, 2, 2], ['9 Nov', 11, 9, 3, 1], ['16 Nov', 8, 7, 2, 1], ['23 Nov', 12, 10, 4, 1], ['30 Nov', 14, 12, 5, 2]] as const)
+    .map(([label, scheduled, appeared, selected, noShow]) => ({ label, scheduled, appeared, selected, noShow, waiting: scheduled - appeared - noShow }));
   readonly pvParams = [
     { label: 'Must-have skills', value: '3/3', pct: 100 },
     { label: 'Experience', value: '8 yrs', pct: 100 },
@@ -413,6 +388,7 @@ export class LoginComponent implements OnInit {
   skills: string[] = [];
 
   ngOnInit() {
+    if (new URLSearchParams(location.search).has('ended')) this.error.set('Your session has ended. Sign in again.');
     if (environment.demoMode) this.api.demoAccounts().subscribe({ next: list => this.demo.set(list), error: () => {} });
   }
 
@@ -439,10 +415,10 @@ export class LoginComponent implements OnInit {
         } else {
           const needsConfirm = await this.auth.register({ fullName: this.fullName.trim(), email, password: this.password, role: this.role(), skills: this.skills });
           if (needsConfirm) { this.ui.say('Check your inbox to confirm your email, then sign in.', 6000); this.setMode('signin'); return; }
-          this.ui.say(this.role() === 'candidate' ? 'Account created. Add your resume to finish your profile.' : 'Account created.');
+          this.ui.say(this.role() === 'candidate' ? 'Account created. Add your resume to finish your profile.' : `Account created. An admin has been asked to give you ${this.role() === 'manager' ? 'Manager' : 'Sales'} access.`, 7000);
         }
         const role = this.auth.role();
-        await this.router.navigateByUrl(this.mode() === 'register' && role === 'candidate' ? '/candidate/profile' : this.auth.homeFor(role));
+        await this.router.navigateByUrl(this.mode() === 'register' && this.role() === 'candidate' ? '/candidate/profile' : this.auth.homeFor(role));
       } catch (e) {
         this.error.set(this.ui.errorText(e));
       }

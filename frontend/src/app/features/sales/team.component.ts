@@ -40,12 +40,12 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
 
       @if (data(); as d) {
         <div class="grid grid--stretch kpis" style="--min: 160px; gap: 14px">
-          <tp-kpi label="Waiting for you" icon="check-circle" [value]="inbox().length" [note]="inbox().length ? 'Availability questions' : 'All answered'" [tone]="inbox().length ? 'warn' : 'good'" />
-          <tp-kpi label="Open requirements" icon="briefcase" [value]="d.totals.openRequirements" />
-          <tp-kpi label="Interviews held" icon="calendar" [value]="d.totals.interviewsInPeriod" [note]="upcomingTotal() + ' coming up'" />
-          <tp-kpi label="Selected" icon="check-circle" [value]="d.totals.selections" [note]="d.totals.selectionRate === null ? '' : d.totals.selectionRate + '% of attended'" tone="good" />
-          <tp-kpi label="No-shows" icon="clock" [value]="d.totals.noShows" />
-          <tp-kpi label="Joined" icon="users" [value]="d.totals.joined" />
+          <tp-kpi label="Waiting for you" [value]="inbox().length" [note]="inbox().length ? 'Availability questions' : 'All answered'" [tone]="inbox().length ? 'warn' : 'good'" />
+          <tp-kpi label="Open requirements" [value]="d.totals.openRequirements" />
+          <tp-kpi label="Interviews held" [value]="d.totals.interviewsInPeriod" [note]="upcomingTotal() + ' coming up'" />
+          <tp-kpi label="Selected" [value]="d.totals.selections" [note]="d.totals.selectionRate === null ? '' : d.totals.selectionRate + '% of attended'" tone="good" />
+          <tp-kpi label="No-shows" [value]="d.totals.noShows" />
+          <tp-kpi label="Joined" [value]="d.totals.joined" />
         </div>
 
         @if (!d.candidates.length && d.members.length <= 1 && auth.role() === 'manager') {
@@ -229,7 +229,7 @@ export class TeamComponent implements OnInit {
   private readonly live = onLiveChange('any', () => this.load());
   private api = inject(ApiService);
   private ui = inject(UiService);
-  readonly periods: { key: Period; label: string }[] = [{ key: '30d', label: '30 days' }, { key: '90d', label: 'Quarter' }, { key: '12m', label: 'Year' }];
+  readonly periods: { key: Period; label: string }[] = [{ key: '30d', label: '30 days' }, { key: '90d', label: '90 days' }, { key: '12m', label: '12 months' }];
   readonly filters: { key: Filter; label: string }[] = [
     { key: 'mine', label: 'My team' }, { key: 'all', label: 'All' }, { key: 'upcoming', label: 'Interview coming up' }, { key: 'interviewing', label: 'In progress' },
     { key: 'free', label: 'Free 20 h+' }, { key: 'noproject', label: 'Not on a project' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },

@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 const KEY = 'tp.guide';
 const TOUR_KEY = 'tp.guide.tour';
@@ -11,11 +11,13 @@ export interface TourProgress { step: number; done: boolean; }
 @Injectable({ providedIn: 'root' })
 export class GuideService {
   readonly on = signal(read());
-  /** The coach panel is folded down to its small "Step 3 of 8" pill. */
+  /** The coach panel is put away. It starts away: Guide in the side rail opens it, so it never covers the page uninvited. */
   readonly collapsed = signal(readFlag(MIN_KEY));
   private readonly progress = signal<Record<string, TourProgress>>(readProgress());
 
-  toggle() { this.set(!this.on()); }
+  readonly showing = computed(() => this.on() && !this.collapsed());
+  /** The Guide button: opens the panel where you left off, or closes it. */
+  toggle() { const open = !this.showing(); if (open) this.set(true); this.setCollapsed(!open); }
   set(v: boolean) { this.on.set(v); save(KEY, v ? '1' : '0'); }
 
   setCollapsed(v: boolean) { this.collapsed.set(v); save(MIN_KEY, v ? '1' : '0'); }
@@ -43,7 +45,7 @@ function read(): boolean {
   try { return localStorage.getItem(KEY) !== '0'; } catch { return true; }
 }
 function readFlag(key: string): boolean {
-  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+  try { return localStorage.getItem(key) !== '0'; } catch { return true; }
 }
 function readProgress(): Record<string, TourProgress> {
   try {

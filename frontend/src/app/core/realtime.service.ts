@@ -31,16 +31,21 @@ export class RealtimeService {
     await this.stop();
     this.refresh();
     if (isLocal()) { this.startLocal(); return; }
-    const { token, demoEmail } = this.auth.credentials();
+    const { demoEmail } = this.auth.credentials();
     const query = demoEmail ? `?demo_email=${encodeURIComponent(demoEmail)}` : '';
     this.hub = new HubConnectionBuilder()
-      .withUrl(`${environment.apiUrl}/hubs/notifications${query}`, { accessTokenFactory: () => token ?? '' })
-      .withAutomaticReconnect()
+      .withUrl(`${environment.apiUrl}/hubs/notifications${query}`, {
+        // Asked again on every reconnect: a sign-in token lasts an hour, a working day does not.
+        accessTokenFactory: () => this.auth.credentials().token ?? '',
+      })
+      .withAutomaticReconnect([0, 2000, 10_000, 30_000, 60_000, 60_000, 60_000])
       .configureLogging(LogLevel.Warning)
       .build();
 
     this.hub.on('notification', (n: AppNotification) => this.receive(n));
     this.hub.on('changed', (topic: string) => this.changed$.next(topic));
+    // Whatever happened while the connection was away is fetched now.
+    this.hub.onreconnected(() => { this.refresh(); this.changed$.next('reconnected'); });
 
     try { await this.hub.start(); } catch { /* the app still works without live updates */ }
   }

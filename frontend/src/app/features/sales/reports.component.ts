@@ -24,14 +24,14 @@ type Kind = 'pool' | 'pipeline' | 'interviews';
       </tp-page-header>
 
       @if (data(); as d) {
-        <div class="grid grid--stretch" style="--min: 190px; gap: 16px">
-          <tp-kpi label="Attended" icon="check-circle" [value]="d.appeared" />
-          <tp-kpi label="Selected" icon="sparkle" [value]="d.selected" tone="good" [note]="d.appeared ? pct(d.selected, d.appeared) + '% of attended' : ''" />
-          <tp-kpi label="No-shows" icon="alert" [value]="d.noShows" [tone]="d.noShowRate >= 15 ? 'warn' : ''" [note]="d.noShowRate + '% of interviews'" />
-          <tp-kpi label="Days to select" icon="clock" [value]="d.avgDaysToSelect" note="Posted to selected, average" />
+        <div class="grid grid--stretch" style="--min: 150px; gap: 16px">
+          <tp-kpi label="Attended" [value]="d.appeared" [progress]="100 - d.noShowRate" [note]="(100 - d.noShowRate) + '% turned up'" />
+          <tp-kpi label="Selected" [value]="d.selected" tone="good" [note]="d.appeared ? pct(d.selected, d.appeared) + '% of those who attended' : ''" [progress]="pct(d.selected, d.appeared)" />
+          <tp-kpi label="No-shows" [value]="d.noShows" [tone]="d.noShowRate >= 15 ? 'warn' : ''" [note]="d.noShowRate + '% of interviews'" />
+          <tp-kpi label="Days to select" [value]="d.avgDaysToSelect" note="Posted to selected, average" />
         </div>
 
-        <div class="grid" style="--min: 420px; gap: 16px">
+        <div class="grid grid--stretch" style="--min: 420px; gap: 16px">
           @for (b of breakdowns(d); track b.title) {
             <section class="card">
               <div class="card__head"><h2 class="h2">{{ b.title }}</h2><span class="tiny num">{{ sum(b.rows) }}</span></div>
