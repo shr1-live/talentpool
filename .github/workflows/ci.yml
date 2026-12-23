@@ -1,13 +1,21 @@
 name: CI
 
 on:
-  push: { branches: [main] }
+  push: { branches: [main, develop01] }
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   api:
     name: .NET API
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
@@ -16,33 +24,61 @@ jobs:
       - run: dotnet restore TalentPool.sln
       - run: dotnet build TalentPool.sln -c Release --no-restore
       - run: dotnet test TalentPool.sln -c Release --no-build --logger "trx;LogFileName=results.trx"
+      - name: Known vulnerabilities in packages
+        run: |
+          dotnet list TalentPool.sln package --vulnerable --include-transitive | tee audit.txt
+          ! grep -qE '\b(High|Critical)\b' audit.txt
 
   web:
     name: Angular app
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
+      - run: npm test
       - run: npm run build
         env: { NG_API_URL: https://example.invalid }
+      - run: npm audit --audit-level=high
 
   database:
     name: SQL migrations
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: talentpool }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
-    env: { PGPASSWORD: postgres }
+    env: { DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/talentpool" }
     steps:
       - uses: actions/checkout@v4
-      - name: Apply migrations and seed twice (must be repeatable)
+      - name: Every migration, then the demo data, twice
         run: |
-          for f in database/migrations/0001_init.sql database/migrations/0003_seed_skills.sql database/seed/demo_seed.sql database/seed/demo_seed.sql; do
-            psql -h localhost -U postgres -d talentpool -v ON_ERROR_STOP=1 -f "$f"
-          done
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/tests/supabase-stub.sql
+          SEED=1 database/migrate.sh
+          SEED=1 database/migrate.sh
+      - name: Guardrails hold in the database
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/tests/guardrails.sql
+          database/tests/seed-keeps-real-data.sh
+      - name: supabase/setup.sql is up to date and runs
+        run: |
+          database/build-supabase-setup.sh
+          git diff --exit-code database/supabase/setup.sql
+          createdb -h localhost -U postgres setup
+          psql -h localhost -U postgres -d setup -v ON_ERROR_STOP=1 -q -f database/tests/supabase-stub.sql
+          psql -h localhost -U postgres -d setup -v ON_ERROR_STOP=1 -q -f database/supabase/setup.sql > /dev/null
+        env: { PGPASSWORD: postgres }
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t talentpool-api backend

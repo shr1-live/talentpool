@@ -149,6 +149,8 @@ public class Profile
     public string Email { get; set; } = "";
     public string FullName { get; set; } = "";
     public string Role { get; set; } = Roles.Candidate;
+    /// <summary>Staff role asked for at sign-up (sales or manager). An admin grants or dismisses it; it gives no access by itself.</summary>
+    public string? RequestedRole { get; set; }
     public string? Title { get; set; }
     public decimal YearsExperience { get; set; }
     public string? Location { get; set; }

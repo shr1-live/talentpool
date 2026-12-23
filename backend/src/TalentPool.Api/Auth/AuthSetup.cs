@@ -63,6 +63,8 @@ public static class AuthSetup
                     ClockSkew = TimeSpan.FromMinutes(1),
                     IssuerSigningKeyResolver = (_, _, kid, _) => keys.Resolve(kid),
                     NameClaimType = "email",
+                    // Only what Supabase signs with. Never "none", never a key type we do not expect.
+                    ValidAlgorithms = new[] { "HS256", "RS256", "ES256" },
                 };
                 // SignalR sends the token on the query string because browsers can't set headers on WebSockets.
                 o.Events = new JwtBearerEvents
@@ -174,8 +176,8 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
         {
             if (user.FindFirstValue("demo") == "true" || email is null) throw new UnauthorizedAccessException("Unknown demo user.");
             // First request after sign-up when the database trigger is not installed (local Postgres): create the profile here.
-            var (role, name) = ReadMetadata(user.FindFirstValue("user_metadata"));
-            p = new Profile { UserId = userId, Email = email, FullName = name ?? email.Split('@')[0], Role = role };
+            var (requested, name) = ReadMetadata(user.FindFirstValue("user_metadata"));
+            p = new Profile { UserId = userId, Email = email, FullName = name ?? email.Split('@')[0], Role = Roles.Candidate, RequestedRole = requested };
             db.Profiles.Add(p);
             await db.SaveChangesAsync(ct);
         }
@@ -192,17 +194,18 @@ public sealed class CurrentUser(IHttpContextAccessor http, AppDbContext db)
         return _profile = p;
     }
 
-    private static (string Role, string? Name) ReadMetadata(string? json)
+    /// <summary>user_metadata is written by the person signing up, so a role in it is a request, never a grant.</summary>
+    internal static (string? RequestedRole, string? Name) ReadMetadata(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json)) return (Roles.Candidate, null);
+        if (string.IsNullOrWhiteSpace(json)) return (null, null);
         try
         {
             using var doc = JsonDocument.Parse(json);
             var role = doc.RootElement.TryGetProperty("role", out var r) ? r.GetString() : null;
             var name = doc.RootElement.TryGetProperty("full_name", out var n) ? n.GetString() : null;
-            return (role is Roles.Sales or Roles.Manager ? role : Roles.Candidate, name);
+            return (role is Roles.Sales or Roles.Manager ? role : null, name);
         }
-        catch (JsonException) { return (Roles.Candidate, null); }
+        catch (JsonException) { return (null, null); }
     }
 }
 

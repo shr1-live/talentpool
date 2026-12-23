@@ -117,7 +117,7 @@ public static class SalesEndpoints
         }).AddEndpointFilter(new SalesPostsRequirements());
 
         // Close with a reason. Everyone still in the pipeline who wasn't selected is released and told.
-        g.MapPost("/requirements/{id:guid}/close", async (Guid id, CloseRequirementRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, CancellationToken ct) =>
+        g.MapPost("/requirements/{id:guid}/close", async (Guid id, CloseRequirementRequest body, CurrentUser cu, AppDbContext db, NotificationService notify, MicrosoftGraph graph, CancellationToken ct) =>
         {
             if (!ClosedReasons.All.Contains(body.Reason)) return Results.BadRequest(new { error = "Reason must be filled, cancelled or no_candidates." });
             var r = await db.Requirements.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -134,11 +134,13 @@ public static class SalesEndpoints
             // Pending results on this role become "not selected: role closed"; upcoming interviews are cancelled.
             var pending = await db.InterviewParticipants.Where(p => p.Interview!.RequirementId == id && p.Outcome == Outcomes.Pending).ToListAsync(ct);
             foreach (var p in pending) { p.Outcome = Outcomes.Rejected; p.OutcomeReason = "role_closed"; p.FeedbackAt = now; p.FeedbackBy = me.Id; }
+            var outlook = await db.Interviews.Where(i => i.RequirementId == id && i.StartsAt > now && i.Status != InterviewStatuses.Cancelled && i.GraphEventId != null).Select(i => i.GraphEventId!).ToListAsync(ct);
             await db.Interviews.Where(i => i.RequirementId == id && i.StartsAt > now && i.Status != InterviewStatuses.Cancelled)
                 .ExecuteUpdateAsync(x => x.SetProperty(i => i.Status, InterviewStatuses.Cancelled).SetProperty(i => i.IcalSequence, i => i.IcalSequence + 1), ct);
             db.ActivityLog.Add(new ActivityLog { ActorId = me.Id, RequirementId = id, Message = $"Requirement closed ({body.Reason.Replace('_', ' ')}): {r.Title}", CreatedAt = now });
             await db.SaveChangesAsync(ct);
 
+            foreach (var ev in outlook) await graph.CancelAsync(ev, "This requirement is closed.", ct);
             if (release.Count > 0)
                 await notify.SendAsync(release.Select(s => s.ProfileId), NotificationTypes.Closed, $"{r.Title} is now closed",
                     "Thanks for your time on this one. You're back in the pool for new roles.", r.Id, null, me, ct);
@@ -321,10 +323,13 @@ public static class SalesEndpoints
                 return Results.BadRequest(new { error = "The meeting link must be a full https:// address." });
 
             var people = body.ProfileIds is { Length: > 0 }
-                ? body.ProfileIds.ToList()
-                : await db.Shortlists.Where(s => s.RequirementId == id).OrderBy(s => s.CreatedAt).Select(s => s.ProfileId).ToListAsync(ct);
+                ? body.ProfileIds.Distinct().ToList()
+                : await db.Shortlists.Where(s => s.RequirementId == id && (s.Stage == PipelineStages.Shortlisted || s.Stage == PipelineStages.Interview)).OrderBy(s => s.CreatedAt).Select(s => s.ProfileId).ToListAsync(ct);
             if (people.Count == 0) return Results.BadRequest(new { error = "Shortlist at least one person first." });
             if (r.Status == "closed") return Results.BadRequest(new { error = "This requirement is closed." });
+            if (people.Count > 50) return Results.BadRequest(new { error = "Invite at most 50 people at a time." });
+            if (await db.Profiles.CountAsync(p => people.Contains(p.Id) && p.Role == Roles.Candidate && p.Active, ct) != people.Count)
+                return Results.BadRequest(new { error = "Someone on that list is no longer in the talent pool. Refresh and try again." });
 
             var me = await cu.GetAsync(ct);
             var duration = (short)Math.Clamp(body.DurationMinutes, 15, 240);
@@ -384,6 +389,9 @@ public static class SalesEndpoints
         {
             var iv = await db.Interviews.Include(i => i.Participants).Include(i => i.Requirement).FirstOrDefaultAsync(i => i.Id == id, ct);
             if (iv is null) return Results.NotFound();
+            if (iv.Status is InterviewStatuses.Cancelled or InterviewStatuses.Completed) return Results.BadRequest(new { error = $"This interview is {iv.Status}. Schedule a new one instead." });
+            if (body.StartsAt < DateTimeOffset.UtcNow.AddMinutes(-5)) return Results.BadRequest(new { error = "Pick a time in the future." });
+            if (body.StartsAt > DateTimeOffset.UtcNow.AddYears(1)) return Results.BadRequest(new { error = "Pick a time within the next year." });
             if (body.StartsAt == iv.StartsAt) return Results.BadRequest(new { error = "Pick a different time to reschedule." });
             var me = await cu.GetAsync(ct);
             var was = iv.StartsAt;
@@ -488,9 +496,10 @@ public static class SalesEndpoints
             var me = await cu.GetAsync(ct);
             var now = DateTimeOffset.UtcNow;
             var project = r.Client?.Name is { } client ? $"{r.Title} ({client})" : r.Title;
+            var allocationId = Guid.NewGuid();
             db.Allocations.Add(new Allocation
             {
-                Id = Guid.NewGuid(), ProfileId = person.Id, RequirementId = r.Id, Project = project, HoursPerWeek = (short)body.HoursPerWeek,
+                Id = allocationId, ProfileId = person.Id, RequirementId = r.Id, Project = project, HoursPerWeek = (short)body.HoursPerWeek,
                 StartDate = body.StartDate, EndDate = body.EndDate, CreatedBy = me.Id, CreatedAt = now,
             });
             person.HoursBooked = (short)(person.HoursBooked + body.HoursPerWeek);
@@ -506,13 +515,14 @@ public static class SalesEndpoints
             await notify.SendAsync(new[] { person.Id }, NotificationTypes.Result, $"You're allocated to {r.Title}",
                 $"Starts {body.StartDate:d MMM yyyy}, {body.HoursPerWeek} h/week{(body.EndDate is { } e ? $", until {e:d MMM yyyy}" : "")}. Your booked hours are updated.", r.Id, null, me, ct);
             await notify.LogAsync(me.Id, r.Id, $"{person.FullName} joined from {body.StartDate:d MMM} ({body.HoursPerWeek} h/week)", ct);
-            return Results.Ok(new AllocationDto(Guid.Empty, project, body.HoursPerWeek, body.StartDate, body.EndDate, now));
+            return Results.Ok(new AllocationDto(allocationId, project, body.HoursPerWeek, body.StartDate, body.EndDate, now));
         });
 
         g.MapDelete("/interviews/{id:guid}", async (Guid id, CurrentUser cu, AppDbContext db, NotificationService notify, MicrosoftGraph graph, CancellationToken ct) =>
         {
             var iv = await db.Interviews.Include(i => i.Participants).Include(i => i.Requirement).FirstOrDefaultAsync(i => i.Id == id, ct);
             if (iv is null) return Results.NotFound();
+            if (iv.Status == InterviewStatuses.Cancelled) return Results.NoContent(); // already told everyone
             iv.Status = InterviewStatuses.Cancelled;
             iv.IcalSequence++;
             await db.SaveChangesAsync(ct);
@@ -602,6 +612,10 @@ public static class SalesEndpoints
             (await db.Clients.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct)).Select(c => new ClientDto(c.Id, c.Name, c.Location)).ToArray());
 
         g.MapGet("/dashboard", async (string? period, DashboardService dash, CancellationToken ct) => await dash.BuildAsync(period ?? "30d", ct));
+
+        // The people, interviews or roles behind one card.
+        g.MapGet("/dashboard/details", async (string? metric, string? period, DashboardService dash, CancellationToken ct) =>
+            await dash.DetailsAsync(metric ?? "", period ?? "30d", ct) is { } d ? Results.Ok(d) : Results.BadRequest(new { error = "Metric must be interviews, attended, hired, open or available." }));
     }
 
     public sealed record StatusBody(string Status);

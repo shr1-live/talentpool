@@ -164,7 +164,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, DataScope? sco
         b.Entity<ActivityLog>(e =>
         {
             e.ToTable("activity_log");
-            e.HasQueryFilter(x => DemoScope == null || x.RequirementId == null ? Profiles.Any(p => p.Id == x.ActorId) : Requirements.Any(r => r.Id == x.RequirementId));
+            e.HasQueryFilter(x => DemoScope == null || (x.RequirementId == null ? Profiles.Any(p => p.Id == x.ActorId) : Requirements.Any(r => r.Id == x.RequirementId)));
             // Declares the FK so EF inserts the requirement before its log row (a new requirement and its log are saved together).
             e.HasOne<Requirement>().WithMany().HasForeignKey(x => x.RequirementId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("now()");

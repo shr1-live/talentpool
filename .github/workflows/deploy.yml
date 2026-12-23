@@ -7,6 +7,17 @@ on:
     branches: [main]
     paths: ["database/migrations/**"]
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: First run only. The last migration the live database already has, e.g. 0015
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
 
 jobs:
   migrate:
@@ -14,11 +25,8 @@ jobs:
     if: ${{ vars.RUN_DB_MIGRATIONS == 'true' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Apply migrations to Supabase
+      - name: Apply new migrations to Supabase
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}   # postgresql://postgres.<ref>:<password>@<host>:5432/postgres
-        run: |
-          sudo apt-get install -y postgresql-client >/dev/null
-          for f in database/migrations/*.sql; do
-            echo "Applying $f"; psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
-          done
+          BASELINE: ${{ inputs.baseline }}
+        run: database/migrate.sh   # each file runs once; see talentpool.schema_migrations
