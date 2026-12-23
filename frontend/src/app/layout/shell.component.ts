@@ -28,20 +28,23 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
-    <div class="app">
+    <div class="app" [class.is-min]="min()">
       <aside class="rail">
         <a class="brand" [routerLink]="auth.homeFor(auth.role())" aria-label="55 TalentPool home">
           <span class="brand__mark" aria-hidden="true">55</span><span class="brand__name">TalentPool</span>
         </a>
         <nav class="nav" aria-label="Main">
           @for (t of tabs(); track t.path) {
-            <a [routerLink]="t.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" class="nav__a">
+            <a [routerLink]="t.path" routerLinkActive="is-active" ariaCurrentWhenActive="page" class="nav__a" [attr.title]="min() ? t.label : null" [attr.aria-label]="min() ? t.label : null">
               <tp-icon [name]="t.icon" [size]="19" /><span>{{ t.label }}</span>@if (t.badge) {<span class="nav__badge" [attr.aria-label]="t.badge + ' waiting'">{{ t.badge > 9 ? '9+' : t.badge }}</span>}
             </a>
           }
         </nav>
-        <button type="button" class="nav__a nav__guide" [attr.aria-pressed]="guide.showing()" (click)="guide.toggle()">
+        <button type="button" class="nav__a nav__guide" [attr.aria-pressed]="guide.showing()" [attr.title]="min() ? 'Show me around' : null" (click)="guide.toggle()">
           <tp-icon name="info" [size]="19" /><span>{{ guide.showing() ? 'Close the guide' : 'Show me around' }}</span>
+        </button>
+        <button type="button" class="nav__a nav__fold" [attr.aria-pressed]="min()" [attr.aria-label]="min() ? 'Expand the side menu' : 'Collapse the side menu'" [attr.title]="min() ? 'Expand the side menu' : null" (click)="toggleMin()">
+          <tp-icon [name]="min() ? 'chevron-right' : 'chevron-left'" [size]="19" /><span>Collapse menu</span>
         </button>
       </aside>
 
@@ -183,6 +186,18 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     .nav__a:hover { color: var(--rail-ink); background: var(--rail-hover); }
     .nav__a.is-active { color: var(--rail-on-ink); background: var(--rail-on-bg); }
     .nav__a:focus-visible { outline: 2px solid var(--rail-ink); outline-offset: -2px; }
+    .nav__fold { display: none; }
+    @media (min-width: 1024px) {
+      .nav__fold { display: flex; }
+      .rail { transition: width .18s ease; }
+      .body { transition: margin-left .18s ease; }
+      .app.is-min .rail { padding-inline: 10px; overflow-x: hidden; }
+      .app.is-min .brand { padding: 0; justify-content: center; }
+      .app.is-min .brand__name, .app.is-min .nav__a > span:not(.nav__badge) { display: none; }
+      .app.is-min .nav__a { justify-content: center; padding: 0; position: relative; }
+      .app.is-min .nav__badge { position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .rail, .body { transition: none; } }
     .nav__badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 10px; background: var(--badge-bg); color: var(--badge-ink); font: 700 11px/1 var(--font-ui); }
 
     .top { position: sticky; top: 0; z-index: 30; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 28px; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
@@ -254,6 +269,16 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly initials = initials;
   readonly ago = ago;
   readonly open = signal<'bell' | 'menu' | null>(null);
+  /** Side menu folded to icons. Remembered per browser; only applies on wide screens. */
+  readonly min = signal(this.readMin());
+  private readMin() { try { return localStorage.getItem('tp.rail') === 'min'; } catch { return false; } }
+  toggleMin() {
+    const v = !this.min();
+    this.min.set(v);
+    try { localStorage.setItem('tp.rail', v ? 'min' : 'full'); } catch { /* ignore */ }
+  }
+  /** The width token is shared by the pool pill and the save bars, so it lives on the root element. */
+  private railAttr = effect(() => { const v = this.min(); document.documentElement.setAttribute('data-rail', v ? 'min' : 'full'); });
   private url = signal(this.router.url);
 
   /** Each account sees only its own area: candidates theirs, Sales and admins the Sales area. Sign out to switch. */
@@ -325,7 +350,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     resetLocalData();
     location.reload();
   }
-  ngOnDestroy() { this.sub.unsubscribe(); this.approvalSub.unsubscribe(); this.rt.stop(); this.assist.stop(); }
+  ngOnDestroy() { document.documentElement.removeAttribute('data-rail'); this.sub.unsubscribe(); this.approvalSub.unsubscribe(); this.rt.stop(); this.assist.stop(); }
 
   @HostListener('document:click', ['$event'])
   onDocClick(e: MouseEvent) {
