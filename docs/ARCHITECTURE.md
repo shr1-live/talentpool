@@ -5,7 +5,7 @@
    │  HTTPS JSON + Authorization: Bearer <Supabase JWT>  (or X-Demo-Email in demo mode)
    │  WebSocket /hubs/notifications (SignalR)
    ▼
- .NET 8 API (Docker on Render)
+ .NET 10 API (Docker on Render)
    ├─ Auth: validates Supabase JWT (JWKS or HS256 secret) or demo header → CurrentUser (profiles row)
    ├─ Endpoints: /api/me/* (any signed-in person), /api/* sales routes (RequireRole sales)
    ├─ RankingService → MatchingEngine (pure) → match_scores cache → auto-notify
