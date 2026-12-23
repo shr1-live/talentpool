@@ -315,7 +315,7 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
     .theme__pv i { display: block; }
     .theme__pv i:first-child { grid-row: 1 / 3; }
     .theme__pv[data-pv='ff55'] { background: #f6f7fc; } .theme__pv[data-pv='ff55'] i { background: #fff; border: 1px solid #dfe2ef; } .theme__pv[data-pv='ff55'] i:first-child { background: #00005c; }
-    .theme__pv[data-pv='industry'] { background: #f2f6f5; border-radius: 10px; } .theme__pv[data-pv='industry'] i { background: #fff; border: 1px solid #dbe5e2; border-radius: 5px; } .theme__pv[data-pv='industry'] i:first-child { background: #0b2b27; }
+    .theme__pv[data-pv='industry'] { background: #f3f5f8; border-radius: 10px; } .theme__pv[data-pv='industry'] i { background: #fff; border: 1px solid #dce3eb; border-radius: 5px; } .theme__pv[data-pv='industry'] i:first-child { background: #1b2733; }
     .faq { list-style: none; margin: 0; padding: 0; }
     .faq li { border-top: 1px solid var(--hair); padding: 12px 0; }
     .faq li:first-child { border-top: none; padding-top: 0; }

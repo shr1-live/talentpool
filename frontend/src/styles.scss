@@ -76,74 +76,75 @@
 }
 
 [data-theme='industry'] {
-  /* Industry: evergreen and slate, soft corners. Every text pair is 4.5:1 or better. */
-  --bg: #f2f6f5;
+  /* Industry: slate and steel blue, soft corners. Blue means "you can press this"; green is kept for good news
+     (matched, strong score, hired). Every text pair is 4.5:1 or better. */
+  --bg: #f3f5f8;
   --surface: #ffffff;
-  --surface-2: #f5f9f8;
-  --surface-3: #e6eeec;
-  --ink: #14211f;
-  --muted: #4a5b58;
-  --faint: #5c6d6a;
-  --head: #14211f;
-  --primary: #0b6e63;
-  --primary-hover: #095a51;
+  --surface-2: #f7f9fb;
+  --surface-3: #e8edf3;
+  --ink: #17202b;
+  --muted: #465160;
+  --faint: #5b6675;
+  --head: #17202b;
+  --primary: #1f5f9e;
+  --primary-hover: #194e83;
   --on-primary: #ffffff;
-  --link: #0a6258;
-  --hair: #dfe8e5;
-  --card-border: #dbe5e2;
-  --input-border: #b5c5c1;
+  --link: #1a528a;
+  --hair: #e1e7ee;
+  --card-border: #dce3eb;
+  --input-border: #b8c3cf;
   --input-bg: #ffffff;
-  --tint: #e2f1ee;
+  --tint: #e4eef8;
   --nav-bg: rgba(255, 255, 255, 0.92);
-  --good: #0a5f55;
-  --good-bg: #dcf1ec;
+  --good: #0b6338;
+  --good-bg: #def3e7;
   --warn: #7d4300;
   --warn-bg: #fdebcd;
   --learn: #4a3fa8;
   --learn-bg: #ebe9fb;
   --alert: #b42318;
-  --c1: #00876f;
+  --c1: #1f5f9e;
   --c2: #d9731a;
-  --c3: #6a8ff0;
-  --c4: #8a9a97;
-  --c5: #dcebe8;
-  --track: #e3ecea;
-  --switch-on: #0b6e63;
-  --switch-off: #b9c8c4;
-  --seg-bg: #e3ecea;
+  --c3: #4f86d1;
+  --c4: #8794a3;
+  --c5: #dfe9f3;
+  --track: #e5eaf0;
+  --switch-on: #1f5f9e;
+  --switch-off: #bcc6d1;
+  --seg-bg: #e5eaf0;
   --seg-on-bg: #ffffff;
-  --seg-on-ink: #0a6258;
+  --seg-on-ink: #1a528a;
   --r-card: 12px;
   --r-control: 8px;
   --r-pill: 8px;
   --r-seg: 8px;
-  --shadow-card: 0 1px 2px rgba(11, 43, 39, 0.05);
-  --shadow-pop: 0 18px 44px rgba(11, 43, 39, 0.18), 0 0 0 1px rgba(11, 43, 39, 0.08);
+  --shadow-card: 0 1px 2px rgba(23, 32, 43, 0.05);
+  --shadow-pop: 0 18px 44px rgba(23, 32, 43, 0.18), 0 0 0 1px rgba(23, 32, 43, 0.08);
   --font: Inter, -apple-system, 'Segoe UI', sans-serif;
   --font-ui: Inter, -apple-system, 'Segoe UI', sans-serif;
   --w-head: 600;
   --track-head: -0.022em;
-  --toast-bg: #0b2b27;
+  --toast-bg: #1b2733;
   --chart-r: 3px;
   --r-mark: 8px;
-  --rail-bg: #0b2b27;
+  --rail-bg: #1b2733;
   --rail-line: transparent;
   --rail-ink: #ffffff;
-  --rail-muted: #a9c6c0;
+  --rail-muted: #b3c0cf;
   --rail-hover: rgba(255, 255, 255, 0.07);
-  --rail-on-bg: #17544c;
+  --rail-on-bg: #2f4a66;
   --rail-on-ink: #ffffff;
   --rail-mark-bg: #f5b942;
-  --rail-mark-ink: #0b2b27;
+  --rail-mark-ink: #1b2733;
   --badge-bg: #f5b942;
   --badge-ink: #33230a;
-  --o-hired: #00876f;
-  --o-attended: #6a8ff0;
+  --o-hired: #12874e;
+  --o-attended: #4f86d1;
   --o-missed: #d9731a;
-  --o-waiting: #c5d0cd;
+  --o-waiting: #c6ced8;
 }
 /* Avatar colours are stored per person for the 55 look; here they follow the theme. */
-[data-theme='industry'] .avatar { background: #d5e9e5 !important; color: #0a5047; }
+[data-theme='industry'] .avatar { background: #dbe7f3 !important; color: #1a4a7a; }
 
 /* Interview outcomes (--o-*) keep one colour each everywhere within a theme, checked for colour-blind separation.
    They always come with a written label and number. */
@@ -248,7 +249,7 @@ svg { flex-shrink: 0; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed='true'], .seg button[aria-checked='true'], .seg button[aria-selected='true'] { background: var(--seg-on-bg); color: var(--seg-on-ink); }
 [data-theme='industry'] .seg button[aria-pressed='true'], [data-theme='industry'] .seg button[aria-checked='true'],
-[data-theme='industry'] .seg button[aria-selected='true'] { box-shadow: 0 1px 2px rgba(11, 43, 39, 0.18); }
+[data-theme='industry'] .seg button[aria-selected='true'] { box-shadow: 0 1px 2px rgba(23, 32, 43, 0.18); }
 .seg--block { display: flex; } .seg--block button { flex: 1 1 0; }
 .seg--sm button { min-height: 28px; padding: 0 10px; font-size: 12px; }
 

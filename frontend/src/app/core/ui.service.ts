@@ -46,7 +46,7 @@ export class UiService {
 
   private apply(theme: ThemeName) {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ff55' ? '#00005c' : '#0b2b27');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'ff55' ? '#00005c' : '#1b2733');
   }
 
   private readTheme(): ThemeName {

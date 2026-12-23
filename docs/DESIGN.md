@@ -6,20 +6,20 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 
 | Token | 55 (in-house) | Industry | Used for |
 |---|---|---|---|
-| `--bg` | `#F6F7FC` snow | `#F2F6F5` | Page background |
-| `--ink` / `--muted` | `#0A0A23` / `#4D4D63` | `#14211F` / `#4A5B58` | Text |
-| `--primary` | `#000099` navy | `#0B6E63` evergreen | Primary buttons, selected states |
-| `--link` | `#000090` | `#0A6258` | Links, plain buttons |
-| `--rail-bg` | `#00005C` | `#0B2B27` | Side rail |
+| `--bg` | `#F6F7FC` snow | `#F3F5F8` | Page background |
+| `--ink` / `--muted` | `#0A0A23` / `#4D4D63` | `#17202B` / `#465160` | Text |
+| `--primary` | `#000099` navy | `#1F5F9E` steel blue | Primary buttons, selected states |
+| `--link` | `#000090` | `#1A528A` | Links, plain buttons |
+| `--rail-bg` | `#00005C` | `#1B2733` | Side rail |
 | `--badge-bg` | `#FFD95A` | `#F5B942` | Waiting counts |
-| `--good` / `--good-bg` | `#1F2F9E` / `#E6E9FB` | `#0A5F55` / `#DCF1EC` | Matched, positive |
+| `--good` / `--good-bg` | `#1F2F9E` / `#E6E9FB` | `#0B6338` / `#DEF3E7` | Matched, positive |
 | `--warn` / `--warn-bg` | `#7A4300` / `#FFEDA9` | `#7D4300` / `#FDEBCD` | Gaps, needs attention |
 | `--learn` / `--learn-bg` | `#000090` / `#D4DBFF` | `#4A3FA8` / `#EBE9FB` | Skills being learned |
-| `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting` | `#2A3FD0`, `#2AA7C9`, `#E07B16`, `#C3C8D6` | `#00876F`, `#6A8FF0`, `#D9731A`, `#C5D0CD` | Interview outcomes |
+| `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting` | `#2A3FD0`, `#2AA7C9`, `#E07B16`, `#C3C8D6` | `#12874E`, `#4F86D1`, `#D9731A`, `#C6CED8` | Interview outcomes |
 | `--r-card` / `--r-control` | 0 / 0 | 12px / 8px | Corners |
 | `--font` | Plus Jakarta Sans, Manrope | Inter | Type |
 
-55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry is evergreen and slate with soft corners. Avatars follow the theme instead of the stored per-person colour.
+55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry is slate and steel blue with soft corners: blue means "you can press this", green is kept for good news. Avatars follow the theme instead of the stored per-person colour.
 
 ## Components (global classes and `shared/ui.ts`)
 
