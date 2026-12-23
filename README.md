@@ -11,7 +11,7 @@ Two themes: **55** (in-house, from the FiftyFive Design System) and **Industry**
 | Layer | Tech | Demo hosting |
 |---|---|---|
 | Web | Angular 22 (standalone components, signals), SCSS design tokens | Vercel |
-| API | .NET 8 minimal APIs, EF Core + Npgsql, SignalR, PdfPig/OpenXML resume parsing | Render (Docker) |
+| API | .NET 10 minimal APIs, EF Core + Npgsql, SignalR, PdfPig/OpenXML resume parsing | Render (Docker) |
 | Database | PostgreSQL (SQL migrations in `database/`) | Supabase |
 | Auth | Supabase Auth (email/password, Microsoft) + demo accounts | Supabase |
 | Files | Supabase Storage (`resumes` bucket) | Supabase |
@@ -19,7 +19,7 @@ Two themes: **55** (in-house, from the FiftyFive Design System) and **Industry**
 ## Repository map
 
 ```
-backend/            .NET 8 API (TalentPool.Api) and xUnit tests (TalentPool.Tests)
+backend/            .NET 10 API (TalentPool.Api) and xUnit tests (TalentPool.Tests)
 frontend/           Angular app
 database/           SQL migrations (source of truth) and demo seed
 design/             Interactive design prototype (reference for UI work)
@@ -32,7 +32,7 @@ AGENTS.md           Instructions for any AI coding agent (Copilot, Cursor, Codex
 
 ## Run it locally (about 5 minutes)
 
-Prerequisites: Docker Desktop, .NET 8 SDK, Node 22.22+ or 24.
+Prerequisites: Docker Desktop, .NET 10 SDK, Node 22.22+ or 24.
 
 ```bash
 # 1. database + API (demo data, demo sign-in on)
