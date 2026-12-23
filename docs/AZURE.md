@@ -8,7 +8,7 @@ Moving those three to Azure-native services is a planned, separate step (phase 2
 
 | Piece | Azure service | Status |
 |---|---|---|
-| .NET 8 API | **Azure Container Apps** (the existing `backend/Dockerfile`, `/health` probes) | Ready: `infra/azure/main.bicep` |
+| .NET 10 API | **Azure Container Apps** (the existing `backend/Dockerfile`, `/health` probes) | Ready: `infra/azure/main.bicep` |
 | Angular web app | **Azure Static Web Apps** (SPA fallback and security headers in `frontend/staticwebapp.config.json`) | Ready |
 | Logs, API errors, browser errors | **Log Analytics + Application Insights** (API errors and `/api/client-errors` go to the container log) | Ready |
 | Secrets | Container App secrets (move to **Key Vault** references when IT wants central rotation) | Ready |

@@ -36,6 +36,8 @@ public class AssistEndpointTests : IClassFixture<AssistEndpointTests.ApiFactory>
             builder.ConfigureServices(s =>
             {
                 s.RemoveAll<DbContextOptions<AppDbContext>>();
+                // EF Core 9+ keeps the provider setup in a separate registration; drop it so only InMemory is left.
+                foreach (var d in s.Where(d => d.ServiceType.IsGenericType && d.ServiceType.Name.StartsWith("IDbContextOptionsConfiguration") && d.ServiceType.GenericTypeArguments[0] == typeof(AppDbContext)).ToList()) s.Remove(d);
                 s.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(_db));
                 using var sp = s.BuildServiceProvider();
                 using var scope = sp.CreateScope();
@@ -129,6 +131,8 @@ public class AssistDisabledEndpointTests : IClassFixture<AssistDisabledEndpointT
             builder.ConfigureServices(s =>
             {
                 s.RemoveAll<DbContextOptions<AppDbContext>>();
+                // EF Core 9+ keeps the provider setup in a separate registration; drop it so only InMemory is left.
+                foreach (var d in s.Where(d => d.ServiceType.IsGenericType && d.ServiceType.Name.StartsWith("IDbContextOptionsConfiguration") && d.ServiceType.GenericTypeArguments[0] == typeof(AppDbContext)).ToList()) s.Remove(d);
                 var name = Guid.NewGuid().ToString();
                 s.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(name));
                 using var sp = s.BuildServiceProvider();

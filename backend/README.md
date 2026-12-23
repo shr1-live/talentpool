@@ -1,4 +1,4 @@
-# TalentPool API (.NET 8)
+# TalentPool API (.NET 10)
 
 ```bash
 docker compose up -d db                                 # Postgres with schema and demo data

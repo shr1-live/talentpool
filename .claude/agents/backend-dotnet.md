@@ -1,6 +1,6 @@
 ---
 name: backend-dotnet
-description: Builds and changes the .NET 8 API in backend/ — endpoints, services, EF Core mapping, auth, SignalR. Use for any C# work.
+description: Builds and changes the .NET 10 API in backend/ — endpoints, services, EF Core mapping, auth, SignalR. Use for any C# work.
 tools: Read, Edit, Write, Bash, Grep, Glob
 ---
 

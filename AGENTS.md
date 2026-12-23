@@ -4,7 +4,7 @@ Instructions for AI coding agents working in this repository (Claude Code, GitHu
 
 ## What this is
 
-55 TalentPool matches candidates to client requirements. Angular 22 frontend, .NET 8 API, PostgreSQL (Supabase). Read `docs/PRD.md` for the product and `docs/ARCHITECTURE.md` for how the pieces fit.
+55 TalentPool matches candidates to client requirements. Angular 22 frontend, .NET 10 API, PostgreSQL (Supabase). Read `docs/PRD.md` for the product and `docs/ARCHITECTURE.md` for how the pieces fit.
 
 ## Commands
 
@@ -39,7 +39,7 @@ Run the API build and tests, and the web build, before you say a change is done.
 
 ## Code style
 
-- **C#**: .NET 8, nullable on, file-scoped namespaces, primary constructors for services, minimal API endpoint groups. Async all the way with `CancellationToken`. Return `Results.*` for non-200 cases. Use `AsNoTracking()` for reads.
+- **C#**: .NET 10, nullable on, file-scoped namespaces, primary constructors for services, minimal API endpoint groups. Async all the way with `CancellationToken`. Return `Results.*` for non-200 cases. Use `AsNoTracking()` for reads.
 - **TypeScript/Angular**: standalone components, `ChangeDetectionStrategy.OnPush`, signals for state, `inject()` over constructor injection, new control flow (`@if`, `@for`). Inline templates are fine for components under about 200 lines. No arrow functions in templates.
 - **SQL**: lower snake_case, `text` with `check` constraints instead of Postgres enums, explicit indexes for foreign keys you filter on.
 - **Accessibility**: real `<button>`/`<a>`/`<label>`, `aria-*` on icon-only buttons, text contrast 4.5:1, touch targets ≥ 44px.
