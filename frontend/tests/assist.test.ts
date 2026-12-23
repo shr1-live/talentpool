@@ -59,3 +59,24 @@ test('loading gives up after the last try with the last error, and stops quietly
   assert.equal(more, 1);
   assert.ok(LOAD_RETRY_MS.reduce((a, b) => a + b, 0) >= 60_000); // covers a free-tier wake-up
 });
+
+test('each try gets its attempt number; a cancelled run ends quietly; a real failure still throws', async () => {
+  const seen: number[] = [];
+  await loadWithRetry(async n => { seen.push(n); if (n < 2) throw new Error('502'); }, LOAD_RETRY_MS, async () => undefined);
+  assert.deepEqual(seen, [0, 1, 2]);
+
+  let signedOut = false;
+  await loadWithRetry(async () => { signedOut = true; throw new Error('late failure'); }, [0], async () => undefined, () => signedOut); // no throw
+  await assert.rejects(loadWithRetry(async () => { throw new Error('real failure'); }, [0], async () => undefined), /real failure/);
+});
+
+test('no waiting when Atlas is awake, and no sleep after sign-out', async () => {
+  let slept = 0;
+  await loadWithRetry(async () => undefined, LOAD_RETRY_MS, async () => { slept++; });
+  assert.equal(slept, 0);
+
+  let calls = 0;
+  await loadWithRetry(async () => { calls++; }, LOAD_RETRY_MS, async () => { slept++; }, () => true); // already cancelled
+  assert.equal(calls, 0);
+  assert.equal(slept, 0);
+});

@@ -24,19 +24,21 @@ export function refreshDelayMs(expiresAt: string | null | undefined, now = Date.
 /** Waits (ms) before each try to load the widget script. A sleeping free-tier Atlas takes up to about 60 seconds to wake. */
 export const LOAD_RETRY_MS: readonly number[] = [0, 8_000, 15_000, 25_000, 40_000];
 
-/** Runs load() until it works, waiting between tries. Throws the last error when every try failed. Stops quietly when cancelled() is true. */
+/** Runs load(attempt) until it works, waiting between tries. Throws the last error when every try failed. Returns quietly when cancelled() is true. */
 export async function loadWithRetry(
-  load: () => Promise<void>,
+  load: (attempt: number) => Promise<void>,
   delays: readonly number[] = LOAD_RETRY_MS,
   sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
   cancelled: () => boolean = () => false,
 ): Promise<void> {
   let last: unknown = new Error('no tries');
-  for (const wait of delays) {
-    if (wait > 0) await sleep(wait);
+  for (let i = 0; i < delays.length; i++) {
     if (cancelled()) return;
-    try { await load(); return; } catch (e) { last = e; }
+    if (delays[i] > 0) await sleep(delays[i]);
+    if (cancelled()) return;
+    try { await load(i); return; } catch (e) { last = e; }
   }
+  if (cancelled()) return; // signed out (or in as someone else) during the last try: not an error for the new session
   throw last;
 }
 
