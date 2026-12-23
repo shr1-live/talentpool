@@ -69,81 +69,87 @@
   --rail-mark-ink: #000090;
   --badge-bg: #ffd95a;
   --badge-ink: #33260a;
-}
-
-[data-theme='industry'] {
-  /* Industry standard: Apple-style neutrals, one action blue, pills and soft cards */
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --surface-2: #f5f5f7;
-  --surface-3: #ececf0;
-  --ink: #1d1d1f;
-  --muted: #5e5e63;
-  --faint: #6e6e73;
-  --head: #1d1d1f;
-  --primary: #0071e3;
-  --primary-hover: #0077ed;
-  --on-primary: #ffffff;
-  --link: #0066cc;
-  --hair: #e8e8ed;
-  --card-border: transparent;
-  --input-border: #d2d2d7;
-  --input-bg: #ffffff;
-  --tint: #f0f6ff;
-  --nav-bg: rgba(251, 251, 253, 0.82);
-  --good: #0a4fa8;
-  --good-bg: #e6f0fd;
-  --warn: #a33d00;
-  --warn-bg: #fff1e6;
-  --learn: #6e3fc9;
-  --learn-bg: #f1ebff;
-  --alert: #e30000;
-  --c1: #0071e3;
-  --c2: #ff9500;
-  --c3: #af52de;
-  --c4: #8e8e93;
-  --c5: #e8eef7;
-  --track: #ececf0;
-  --switch-on: #0071e3;
-  --switch-off: #d2d2d7;
-  --seg-bg: rgba(118, 118, 128, 0.12);
-  --seg-on-bg: #ffffff;
-  --seg-on-ink: #1d1d1f;
-  --r-card: 18px;
-  --r-control: 12px;
-  --r-pill: 980px;
-  --r-seg: 980px;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-pop: 0 20px 50px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, 'Segoe UI', sans-serif;
-  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif;
-  --w-head: 600;
-  --track-head: -0.022em;
-  --toast-bg: #1d1d1f;
-  --chart-r: 4px;
-  --r-mark: 9px;
-  --rail-bg: #fbfbfd;
-  --rail-line: #e8e8ed;
-  --rail-ink: #1d1d1f;
-  --rail-muted: #55555b;
-  --rail-hover: rgba(0, 0, 0, 0.04);
-  --rail-on-bg: #e6f0fd;
-  --rail-on-ink: #0058b8;
-  --rail-mark-bg: #0071e3;
-  --rail-mark-ink: #ffffff;
-  --badge-bg: #0071e3;
-  --badge-ink: #ffffff;
-}
-
-/* Same in both themes. Interview outcomes keep one colour each, everywhere. Checked for colour-blind separation;
-   the lighter two are below 3:1 on white, so they always come with a written label and number. */
-:root {
-  --rail-w: 224px;
-  --dock-h: 0px;
   --o-hired: #2a3fd0;
   --o-attended: #2aa7c9;
   --o-missed: #e07b16;
   --o-waiting: #c3c8d6;
+}
+
+[data-theme='industry'] {
+  /* Industry: evergreen and slate, soft corners. Every text pair is 4.5:1 or better. */
+  --bg: #f2f6f5;
+  --surface: #ffffff;
+  --surface-2: #f5f9f8;
+  --surface-3: #e6eeec;
+  --ink: #14211f;
+  --muted: #4a5b58;
+  --faint: #5c6d6a;
+  --head: #14211f;
+  --primary: #0b6e63;
+  --primary-hover: #095a51;
+  --on-primary: #ffffff;
+  --link: #0a6258;
+  --hair: #dfe8e5;
+  --card-border: #dbe5e2;
+  --input-border: #b5c5c1;
+  --input-bg: #ffffff;
+  --tint: #e2f1ee;
+  --nav-bg: rgba(255, 255, 255, 0.92);
+  --good: #0a5f55;
+  --good-bg: #dcf1ec;
+  --warn: #7d4300;
+  --warn-bg: #fdebcd;
+  --learn: #4a3fa8;
+  --learn-bg: #ebe9fb;
+  --alert: #b42318;
+  --c1: #00876f;
+  --c2: #d9731a;
+  --c3: #6a8ff0;
+  --c4: #8a9a97;
+  --c5: #dcebe8;
+  --track: #e3ecea;
+  --switch-on: #0b6e63;
+  --switch-off: #b9c8c4;
+  --seg-bg: #e3ecea;
+  --seg-on-bg: #ffffff;
+  --seg-on-ink: #0a6258;
+  --r-card: 12px;
+  --r-control: 8px;
+  --r-pill: 8px;
+  --r-seg: 8px;
+  --shadow-card: 0 1px 2px rgba(11, 43, 39, 0.05);
+  --shadow-pop: 0 18px 44px rgba(11, 43, 39, 0.18), 0 0 0 1px rgba(11, 43, 39, 0.08);
+  --font: Inter, -apple-system, 'Segoe UI', sans-serif;
+  --font-ui: Inter, -apple-system, 'Segoe UI', sans-serif;
+  --w-head: 600;
+  --track-head: -0.022em;
+  --toast-bg: #0b2b27;
+  --chart-r: 3px;
+  --r-mark: 8px;
+  --rail-bg: #0b2b27;
+  --rail-line: transparent;
+  --rail-ink: #ffffff;
+  --rail-muted: #a9c6c0;
+  --rail-hover: rgba(255, 255, 255, 0.07);
+  --rail-on-bg: #17544c;
+  --rail-on-ink: #ffffff;
+  --rail-mark-bg: #f5b942;
+  --rail-mark-ink: #0b2b27;
+  --badge-bg: #f5b942;
+  --badge-ink: #33230a;
+  --o-hired: #00876f;
+  --o-attended: #6a8ff0;
+  --o-missed: #d9731a;
+  --o-waiting: #c5d0cd;
+}
+/* Avatar colours are stored per person for the 55 look; here they follow the theme. */
+[data-theme='industry'] .avatar { background: #d5e9e5 !important; color: #0a5047; }
+
+/* Interview outcomes (--o-*) keep one colour each everywhere within a theme, checked for colour-blind separation.
+   They always come with a written label and number. */
+:root {
+  --rail-w: 224px;
+  --dock-h: 0px;
 }
 @media (max-width: 1023px) { :root { --rail-w: 0px; --dock-h: calc(60px + env(safe-area-inset-bottom, 0px)); } }
 
@@ -200,6 +206,7 @@ svg { flex-shrink: 0; }
 [data-theme='ff55'] .card--accent { box-shadow: inset 0 0 0 1px var(--primary); }
 .card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .card__foot { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--hair); flex-wrap: wrap; }
+.page > .seg { align-self: flex-start; }
 .section-label { margin: 0; font: 600 12px/1.2 var(--font-ui); color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
 
 /* ---------------------------------------------------------------- buttons */
@@ -241,7 +248,7 @@ svg { flex-shrink: 0; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed='true'], .seg button[aria-checked='true'], .seg button[aria-selected='true'] { background: var(--seg-on-bg); color: var(--seg-on-ink); }
 [data-theme='industry'] .seg button[aria-pressed='true'], [data-theme='industry'] .seg button[aria-checked='true'],
-[data-theme='industry'] .seg button[aria-selected='true'] { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+[data-theme='industry'] .seg button[aria-selected='true'] { box-shadow: 0 1px 2px rgba(11, 43, 39, 0.18); }
 .seg--block { display: flex; } .seg--block button { flex: 1 1 0; }
 .seg--sm button { min-height: 28px; padding: 0 10px; font-size: 12px; }
 
@@ -252,7 +259,7 @@ svg { flex-shrink: 0; }
 }
 .pill:hover { border-color: var(--input-border); }
 .pill[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-[data-theme='ff55'] .pill[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.pill[aria-pressed='true'], [data-theme='ff55'] .pill[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
 /* ---------------------------------------------------------------- chips and badges */
 .chip {
@@ -365,7 +372,7 @@ a:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; }
 /* select: one custom arrow, no native chrome */
 .select {
   appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px; text-overflow: ellipsis;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6b80' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235c6473' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
 }
 .select:focus { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }

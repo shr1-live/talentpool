@@ -19,6 +19,7 @@ Instructions for AI coding agents working in this repository (Claude Code, GitHu
 | Run web | `cd frontend && npm start` (http://localhost:4200) |
 | Build web | `cd frontend && npm run build` |
 | Test web | `cd frontend && npm test` |
+| Browser tests (journeys, layout, accessibility; both themes, desktop and phone) | `cd frontend && npm run build && npm run test:e2e` |
 | Apply new migrations | `DATABASE_URL=... database/migrate.sh` |
 | Reset local DB | `docker compose down -v && docker compose up -d` |
 

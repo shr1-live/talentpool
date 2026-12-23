@@ -39,7 +39,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
                   @if (!o.interested) {
                     <button type="button" class="btn btn--primary" (click)="interested(o)">I'm interested</button>
                   } @else {
-                    <span class="chip chip--good" role="status"><tp-icon name="check" [size]="13" />Interest sent</span>
+                    <span class="chip chip--good sent" role="status"><tp-icon name="check" [size]="13" />Interest sent</span>
                   }
                   <a class="btn btn--ghost btn--sm" [routerLink]="['/candidate/resume', o.requirementId]"><tp-icon name="file" [size]="15" />Tailor resume</a>
                 </div>
@@ -64,8 +64,10 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
             <ul class="others">
               @for (o of d.others; track o.requirementId) {
                 <li>
-                  <div class="grow"><div class="strong">{{ o.title }}</div><div class="small">{{ o.client ?? 'Internal' }}@if (o.missing.length) { · missing {{ o.missing.join(', ') }}}</div></div>
-                  <span class="score num" [style.color]="o.score >= 60 ? 'var(--link)' : 'var(--faint)'">{{ o.score }}%</span>
+                  <div class="grow"><div class="strong">{{ o.title }}</div><div class="small">{{ o.client ?? 'Internal' }}@if (o.missing.length) { · you'd need {{ o.missing.join(', ') }}}</div></div>
+                  <span class="score num" [style.color]="o.score >= 60 ? 'var(--link)' : 'var(--faint)'">{{ o.score }}% match</span>
+                  @if (o.interested) {<span class="chip chip--good" role="status"><tp-icon name="check" [size]="13" />Interest sent</span>}
+                  @else {<button type="button" class="btn btn--secondary btn--sm" (click)="interested(o)" [attr.aria-label]="'I am interested in ' + o.title">I'm interested</button>}
                 </li>
               }
             </ul>
@@ -79,11 +81,12 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
     styles: [`
     .opp__main { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
     .opp__cta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+    .sent { justify-content: center; min-height: 34px; }
     .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
     .meta span { display: inline-flex; align-items: center; gap: 6px; }
     .note { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r-control); background: var(--surface-2); font: 400 14px/1.55 var(--font); }
     .others { list-style: none; margin: 0; padding: 0 24px 8px; }
-    .others li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--hair); }
+    .others li { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--hair); }
     .score { font: 700 16px var(--font-ui); }
   `]
 })

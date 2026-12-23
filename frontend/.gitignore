@@ -5,3 +5,5 @@ out-tsc/
 
 # unit test bundle
 tests/.out/
+test-results/
+playwright-report/

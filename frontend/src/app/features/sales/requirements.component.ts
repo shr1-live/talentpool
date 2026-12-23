@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PrefsService } from '../../core/prefs.service';
 import { ApiService } from '../../core/api.service';
-import { ago } from '../../core/format';
+import { ago, dateOnly } from '../../core/format';
 import { ClosedReason, Requirement, label } from '../../core/models';
 import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
@@ -17,14 +17,16 @@ import { SalesState } from './sales-state.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="page">
-      <tp-page-header title="Requirements" />
+      <tp-page-header title="Requirements">
+        @if (!composing()) {<button type="button" class="btn btn--primary" (click)="compose()"><tp-icon name="plus" [size]="16" />New requirement</button>}
+      </tp-page-header>
 
-      <div class="split">
-        <form class="card" (ngSubmit)="post()" novalidate>
-          @if (editing(); as e) {
-            <div class="row row--between"><h2 class="h2">Edit requirement</h2><button type="button" class="btn btn--ghost btn--sm" (click)="clear()">Stop editing</button></div>
-            <p class="help" style="margin:-6px 0 0">Saving re-ranks everyone. {{ e.notified ? 'People already notified are not notified again.' : '' }}</p>
-          }
+      @if (composing()) {
+        <form class="card card--accent compose" (ngSubmit)="post()" novalidate>
+          <div>
+            <h2 class="h2">{{ editing() ? 'Edit requirement' : 'New requirement' }}</h2>
+            <p class="help">{{ editing() ? 'Saving ranks everyone again. People already told are not told twice.' : 'Post it and everyone in the pool is ranked straight away.' }}</p>
+          </div>
           <div class="grid" style="--min: 240px; gap: 14px">
             <label class="field">Role title<input class="input" name="title" [(ngModel)]="f.title" placeholder="e.g. Senior Angular Developer"></label>
             <label class="field">Client<input class="input" name="client" [(ngModel)]="f.client" placeholder="e.g. Insurance client" list="clients"></label>
@@ -44,8 +46,8 @@ import { SalesState } from './sales-state.service';
             <label class="field">Start date<input class="input" type="date" name="start" [(ngModel)]="f.start"></label>
           </div>
 
-          <label class="field">Job description <span class="field__hint">Skills found here are added as nice-to-have.</span>
-            <textarea class="textarea" name="jd" rows="4" [(ngModel)]="f.jd" placeholder="Paste the JD"></textarea>
+          <label class="field"><span>Job description <span class="field__hint">(skills found here are added as nice to have)</span></span>
+            <textarea class="textarea" name="jd" rows="4" [(ngModel)]="f.jd" placeholder="Paste the job description"></textarea>
           </label>
 
           <div class="opts">
@@ -56,57 +58,57 @@ import { SalesState } from './sales-state.service';
           @if (error()) {<p class="field__error" role="alert"><tp-icon name="alert" [size]="15" />{{ error() }}</p>}
           <div class="card__foot">
             <button type="submit" class="btn btn--primary" [disabled]="flag.busy()"><tp-icon name="sparkle" [size]="16" />{{ flag.busy() ? 'Ranking profiles…' : editing() ? 'Save and re-rank' : 'Post and rank' }}</button>
-            <button type="button" class="btn btn--ghost" (click)="clear()">{{ editing() ? 'Cancel' : 'Clear' }}</button>
+            <button type="button" class="btn btn--ghost" (click)="clear()">Cancel</button>
           </div>
         </form>
+      }
 
-        <section class="card card--flush">
-          <div class="card__head" style="padding: 20px 20px 12px; flex-wrap: wrap; gap: 10px">
-            <div class="seg seg--sm" role="tablist" aria-label="Requirement status">
-              @for (t of tabs; track t.key) {
-                <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)">{{ t.label }}@if (tab() === t.key) { <span class="num">· {{ list().length }}</span>}</button>
-              }
-            </div>
+      <section class="card card--flush">
+        <div class="bar">
+          <div class="seg" role="tablist" aria-label="Requirement status">
+            @for (t of tabs; track t.key) {<button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)">{{ t.label }}@if (tab() === t.key) { <span class="num">{{ list().length }}</span>}</button>}
           </div>
-          <ul class="feed">
-            @for (r of list(); track r.id) {
-              <li>
-                <div class="feed__item" [class.is-on]="r.id === state.selected()?.id">
-                  <button type="button" class="feed__main" (click)="open(r)" [disabled]="r.status === 'closed'">
-                    <div class="row row--between row--nowrap" style="align-items:flex-start">
-                      <span class="strong">{{ r.title }}</span>
-                      @if (r.topScore !== null && r.status !== 'closed') {<span class="score num">{{ r.topScore }}%</span>}
-                    </div>
-                    <span class="small">{{ r.client ?? 'Internal' }} · {{ r.hoursNeeded }} h/wk · {{ r.status === 'closed' && r.closedAt ? 'closed ' + ago(r.closedAt) : ago(r.createdAt) }}</span>
-                  </button>
-                  <div class="row row--between" style="gap: 6px">
-                    <div class="row" style="gap: 6px">
-                      @if (r.status === 'closed') {
-                        <span class="chip" [class.chip--good]="r.closedReason === 'filled'">{{ label(r.closedReason) || 'Closed' }}</span>
-                      } @else {
-                        @if (r.status === 'on_hold') {<span class="chip chip--warn">On hold</span>}
-                        <span class="chip" [class.chip--good]="r.interviewsScheduled" [class.chip--tint]="!r.interviewsScheduled && r.notified">{{ r.interviewsScheduled ? 'Interviewing' : r.notified ? 'Top 3 notified' : 'Not notified' }}</span>
-                        @if (r.shortlistCount) {<span class="chip">{{ r.shortlistCount }} shortlisted</span>}
-                      }
-                    </div>
-                    <div class="row acts" style="gap: 2px">
-                      @if (r.status === 'closed') {
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="reopen(r)">Reopen</button>
-                      } @else {
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="edit(r)">Edit</button>
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="hold(r)">{{ r.status === 'on_hold' ? 'Resume' : 'Hold' }}</button>
-                        <button type="button" class="btn btn--ghost btn--sm" (click)="closing.set(r); closeReason.set('filled')">Close</button>
-                      }
-                    </div>
-                  </div>
-                </div>
-              </li>
-            } @empty {
-              <li><tp-empty icon="briefcase" [title]="tab() === 'open' ? 'No open requirements' : tab() === 'on_hold' ? 'Nothing on hold' : 'Nothing closed yet'" [text]="tab() === 'open' ? 'Post the first one on the left.' : ''" /></li>
-            }
-          </ul>
-        </section>
-      </div>
+          <span class="input-icon find"><tp-icon name="search" [size]="17" /><input class="input" type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" [ngModelOptions]="{ standalone: true }" placeholder="Search role, client or skill" aria-label="Search requirements"></span>
+        </div>
+        <ul class="reqs">
+          @for (r of shown(); track r.id) {
+            <li [class.is-on]="editing()?.id === r.id">
+              <div class="reqs__t">
+                @if (r.status === 'closed') {<strong>{{ r.title }}</strong>}
+                @else {<button type="button" class="reqs__open" (click)="open(r)">{{ r.title }}</button>}
+                <span class="small">{{ r.client ?? 'Internal' }}, {{ r.status === 'closed' && r.closedAt ? 'closed ' + ago(r.closedAt) : 'posted ' + ago(r.createdAt) }}@if (r.postedBy) { by {{ r.postedBy }}}</span>
+                <ul class="chips" aria-label="Must-have skills">@for (k of r.must.slice(0, 5); track k) {<li class="chip">{{ k }}</li>}@if (r.must.length > 5) {<li class="tiny">+{{ r.must.length - 5 }}</li>}</ul>
+              </div>
+              <dl class="reqs__f">
+                <div><dt>Needs</dt><dd>{{ r.hoursNeeded }} h a week</dd></div>
+                <div><dt>Starts</dt><dd>{{ r.startDate ? dateOnly(r.startDate) : 'Not set' }}</dd></div>
+                <div><dt>Shortlisted</dt><dd>{{ r.shortlistCount || 'Nobody' }}</dd></div>
+              </dl>
+              <div class="reqs__s">
+                @if (r.status === 'closed') {<span class="chip" [class.chip--good]="r.closedReason === 'filled'">{{ label(r.closedReason) || 'Closed' }}</span>}
+                @else {
+                  <span class="best"><b>{{ r.topScore ?? '–' }}@if (r.topScore !== null) {%}</b> best match</span>
+                  <span class="chip" [class.chip--warn]="r.status === 'on_hold' || !r.shortlistCount" [class.chip--good]="r.status !== 'on_hold' && r.interviewsScheduled" [class.chip--tint]="r.status !== 'on_hold' && r.shortlistCount && !r.interviewsScheduled">{{ stageOf(r) }}</span>
+                }
+              </div>
+              <div class="reqs__a">
+                @if (r.status === 'closed') {<button type="button" class="btn btn--secondary btn--sm" (click)="reopen(r)">Reopen</button>}
+                @else {
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="open(r)">See people</button>
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="edit(r)" [attr.aria-label]="'Edit ' + r.title">Edit</button>
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="hold(r)" [attr.aria-label]="(r.status === 'on_hold' ? 'Resume ' : 'Put on hold ') + r.title">{{ r.status === 'on_hold' ? 'Resume' : 'Hold' }}</button>
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="closing.set(r); closeReason.set('filled')" [attr.aria-label]="'Close ' + r.title">Close</button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="none">
+              @if (q()) {<tp-empty icon="search" title="Nothing matches that search" />}
+              @else {<tp-empty icon="briefcase" [title]="tab() === 'open' ? 'No open requirements' : tab() === 'on_hold' ? 'Nothing on hold' : 'Nothing closed yet'" [text]="tab() === 'open' ? 'Post one and the pool is ranked for it straight away.' : ''">@if (tab() === 'open' && !composing()) {<button type="button" class="btn btn--primary" (click)="compose()">New requirement</button>}</tp-empty>}
+            </li>
+          }
+        </ul>
+      </section>
     </div>
 
     <tp-dialog [heading]="'Close ' + (closing()?.title ?? '')" [open]="!!closing()" (closed)="closing.set(null)">
@@ -129,15 +131,21 @@ import { SalesState } from './sales-state.service';
     .unit .input { padding-right: 52px; }
     .unit span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 500 13px var(--font-ui); color: var(--faint); }
     .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 24px; }
-    .feed { list-style: none; margin: 0; padding: 0 8px 8px; }
-    .feed__item { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-top: 1px solid var(--hair); }
-    .feed li:first-child .feed__item { border-top: none; }
-    .feed__item:hover { background: var(--surface-2); }
-    .feed__main { display: flex; flex-direction: column; gap: 6px; padding: 0; text-align: left; background: none; border: none; cursor: pointer; color: inherit; width: 100%; }
-    .feed__main:disabled { cursor: default; }
-    .acts .btn { padding-inline: 8px; }
-    .feed__item.is-on { background: var(--tint); border-radius: var(--r-control); }
-    .score { font: 700 15px var(--font-ui); color: var(--good); }
+    .compose { max-width: 900px; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--hair); }
+    .find { flex: 0 1 320px; } .find .input { min-height: 40px; }
+    .reqs { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
+    .reqs > li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) 128px auto; align-items: center; gap: 8px 24px; padding: 18px 20px; border-top: 1px solid var(--hair); }
+    .reqs > li:first-child { border-top: none; } .reqs > li.is-on { background: var(--tint); } .reqs > li.none { display: block; }
+    .reqs__t { display: grid; justify-items: start; gap: 4px; min-width: 0; } .reqs__t .chips { margin-top: 5px; }
+    .reqs__t strong, .reqs__open { font: 600 16px/1.35 var(--font); color: var(--ink); }
+    .reqs__open { padding: 0; border: none; background: none; text-align: left; cursor: pointer; } .reqs__open:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+    .reqs__f { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .reqs__f dt { font: 500 12.5px/1.4 var(--font-ui); color: var(--faint); } .reqs__f dd { margin: 1px 0 0; font: 600 13.5px/1.4 var(--font-ui); }
+    .reqs__s { display: grid; justify-items: start; gap: 6px; } .best { font: 500 12.5px var(--font-ui); color: var(--muted); white-space: nowrap; } .best b { font: 700 18px var(--font); color: var(--ink); }
+    .reqs__a { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; } .reqs__a .btn--ghost { padding: 0 9px; }
+    @container (max-width: 1040px) { .reqs > li { grid-template-columns: minmax(0, 1fr) 132px; } .reqs__t { grid-column: 1; } .reqs__s { grid-column: 2; grid-row: 1; } .reqs__f { grid-column: 1; } .reqs__a { grid-column: 1 / -1; justify-content: flex-start; } }
+    @container (max-width: 520px) { .reqs > li { grid-template-columns: minmax(0, 1fr); padding: 16px; } .reqs__s { grid-column: 1; grid-row: auto; display: flex; align-items: center; justify-content: space-between; } }
   `]
 })
 export class RequirementsComponent implements OnInit {
@@ -156,6 +164,16 @@ export class RequirementsComponent implements OnInit {
   readonly tab = signal<'open' | 'on_hold' | 'closed'>('open');
   readonly other = signal<Requirement[]>([]);
   readonly list = computed(() => this.tab() === 'open' ? this.state.requirements() : this.other());
+  readonly q = signal('');
+  readonly shown = computed(() => {
+    const t = this.q().trim().toLowerCase();
+    return t ? this.list().filter(r => [r.title, r.client ?? '', ...r.must, ...r.nice].some(x => x.toLowerCase().includes(t))) : this.list();
+  });
+  readonly dateOnly = dateOnly;
+  /** The form is open, for a new requirement or an edit. */
+  readonly composing = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('new'));
+  compose() { this.clear(); this.composing.set(true); }
+  stageOf(r: Requirement) { return r.status === 'on_hold' ? 'On hold' : r.interviewsScheduled ? 'Interviewing' : r.shortlistCount ? 'Shortlisting' : r.notified ? 'People told' : 'Not started'; }
   readonly editing = signal<Requirement | null>(null);
   readonly closing = signal<Requirement | null>(null);
   readonly closeReason = signal<ClosedReason>('filled');
@@ -173,7 +191,7 @@ export class RequirementsComponent implements OnInit {
 
   blank() { const p = this.prefs.sales(); return { title: '', client: '', minExp: 3, need: p.defaultHoursNeeded, start: '', jd: '', autoNotify: p.autoNotifyByDefault, learningCredit: true }; }
 
-  clear() { this.f = this.blank(); this.must = []; this.nice = []; this.error.set(null); this.editing.set(null); }
+  clear() { this.f = this.blank(); this.must = []; this.nice = []; this.error.set(null); this.editing.set(null); this.composing.set(false); }
 
   setTab(t: 'open' | 'on_hold' | 'closed') { this.tab.set(t); this.loadOther(); }
 
@@ -185,6 +203,7 @@ export class RequirementsComponent implements OnInit {
 
   edit(r: Requirement) {
     this.editing.set(r);
+    this.composing.set(true);
     this.f = { title: r.title, client: r.client ?? '', minExp: r.minExperience, need: r.hoursNeeded, start: r.startDate ?? '', jd: r.description, autoNotify: r.autoNotify, learningCredit: r.learningCredit };
     this.must = [...r.must];
     this.nice = r.nice.filter(n => !r.fromJd.includes(n));

@@ -206,14 +206,12 @@ import { IconComponent, RingComponent, SkillEditorComponent, busyFlag } from '..
     styles: [`
     .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
     .side { display: flex; flex-direction: column; padding: 24px 32px; min-height: 100vh; background: var(--bg); }
-    :host-context([data-theme='industry']) .side { background: var(--surface); }
     .side__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 17px/1 var(--font); letter-spacing: -0.02em; color: var(--head); }
     .brand__mark { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary); color: var(--on-primary); border-radius: 8px; font: 800 13px/1 var(--font-ui); }
     :host-context([data-theme='ff55']) .brand__mark { border-radius: 0; }
     .form-wrap { width: 100%; max-width: 440px; margin: 24px auto; padding: 32px; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
     :host-context([data-theme='ff55']) .form-wrap { border-top: 4px solid var(--primary); }
-    :host-context([data-theme='industry']) .form-wrap { box-shadow: none; padding: 24px 0; border: 0; }
     .mbanner { display: none; }
     .auth__sub { margin: -16px 0 24px; font: 500 14px/1.5 var(--font-ui); color: var(--muted); }
     .form-wrap :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
@@ -262,15 +260,13 @@ import { IconComponent, RingComponent, SkillEditorComponent, busyFlag } from '..
     .terms { margin: 20px 0 0; text-align: center; font: 500 12px/1.5 var(--font-ui); color: var(--faint); }
 
     .showcase { background: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 48px 56px; overflow: hidden; color: var(--on-primary); }
-    :host-context([data-theme='industry']) .showcase { color: var(--ink); }
     .promise, .showcase__pv { width: 100%; max-width: 640px; }
     .promise__h { margin: 0 0 18px; font: 700 clamp(28px, 3vw, 40px)/1.12 var(--font); letter-spacing: -0.02em; max-width: 18em; }
     .promise__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
     .promise__list li { display: flex; align-items: center; gap: 10px; font: 600 15px/1.35 var(--font-ui); }
     .promise__list tp-icon { flex: 0 0 auto; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.18); border-radius: 999px; }
     :host-context([data-theme='ff55']) .promise__list tp-icon { border-radius: 0; }
-    :host-context([data-theme='industry']) .promise__list tp-icon { background: var(--tint); color: var(--primary); }
-    :host-context([data-theme='industry']) .showcase { background: #f5f5f7; }
+    :host-context([data-theme='industry']) .showcase { background: var(--rail-bg); }
     .showcase__in { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; animation: rise 320ms ease both; }
     .showcase__in--one { grid-template-columns: 1fr; max-width: 520px; }
     @keyframes rise { from { transform: translateY(8px); } to { transform: none; } }
@@ -316,12 +312,10 @@ import { IconComponent, RingComponent, SkillEditorComponent, busyFlag } from '..
       .showcase { display: none; }
       .side { padding: 0 0 24px; min-height: 100vh; }
       .side__top { padding: 16px 20px; }
-      .mbanner { display: block; padding: 20px; background: var(--primary); color: var(--on-primary); }
-      :host-context([data-theme='industry']) .mbanner { background: var(--tint); color: var(--ink); }
+      .mbanner { display: block; padding: 20px; background: var(--rail-bg); color: var(--on-primary); }
       .mbanner__t { margin: 0 0 4px; font: 700 20px/1.2 var(--font); letter-spacing: -0.01em; }
       .mbanner__s { margin: 0; font: 500 14px/1.4 var(--font-ui); opacity: .9; }
       .form-wrap { margin: 0 auto; max-width: 480px; width: calc(100% - 32px); position: relative; top: -8px; padding: 24px 20px; }
-      :host-context([data-theme='industry']) .form-wrap { top: 0; padding: 20px 4px; }
     }
     @media (max-width: 420px) { .demo__row { grid-template-columns: 1fr; } }
   `]

@@ -236,7 +236,17 @@ export function adminRoutes(db: Db, req: HttpRequest<unknown>, path: string, sel
 
 // ---------------------------------------------------------------- team (mirrors TeamEndpoints)
 
-export function team(db: Db, periodIn: string): Team {
+/** A manager sees themselves and everyone below them (TeamScope in the API); an admin sees everyone (null). */
+function teamScope(db: Db, me: DbProfile): Set<string> | null {
+  if (me.role === 'admin') return null;
+  const seen = new Set([me.id]);
+  for (const id of seen) for (const p of db.profiles) if (p.active && p.managerId === id) seen.add(p.id); // a Set grows while it is walked
+  return seen;
+}
+
+export function team(db: Db, me: DbProfile, periodIn: string): Team {
+  const scope = teamScope(db, me);
+  const inScope = (id: string | null | undefined) => scope === null || (!!id && scope.has(id));
   const period = periodIn === '90d' || periodIn === '12m' ? periodIn : '30d';
   const now = Date.now();
   const since = period === '30d' ? now - 30 * day : sinceFor(period, now);
@@ -246,10 +256,10 @@ export function team(db: Db, periodIn: string): Team {
   for (const a of db.activity) if (a.actorId) lastLog.set(a.actorId, Math.max(lastLog.get(a.actorId) ?? 0, +new Date(a.createdAt)));
 
   const facts = live.flatMap(i => i.participants.map(p => ({ ...p, at: +new Date(i.startsAt), round: i.round, requirementId: i.requirementId, interviewId: i.id })));
-  const inPeriod = facts.filter(f => f.at >= since && f.at <= now + 60 * day);
+  const inPeriod = facts.filter(f => f.at >= since && f.at <= now + 60 * day && (inScope(f.profileId) || inScope(reqOwner.get(f.requirementId))));
   const ivInPeriod = live.filter(i => +new Date(i.startsAt) >= since);
 
-  const members: TeamMember[] = db.profiles.filter(p => p.active && p.role !== 'candidate').map(o => {
+  const members: TeamMember[] = db.profiles.filter(p => p.active && p.role !== 'candidate' && inScope(p.id)).map(o => {
     const mine = db.requirements.filter(r => r.createdBy === o.id);
     const ids = new Set(mine.map(r => r.id));
     const sl = db.shortlists.filter(s => ids.has(s.requirementId));
@@ -263,12 +273,13 @@ export function team(db: Db, periodIn: string): Team {
       selected: inPeriod.filter(f => reqOwner.get(f.requirementId) === o.id && f.outcome === 'selected').length,
       joined: sl.filter(s => s.stage === 'joined').length,
       avgDaysToShortlist: days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length * 10) / 10 : null,
+      managerId: o.managerId ?? null, managerName: db.profiles.find(m => m.id === o.managerId)?.fullName ?? null, location: o.location, yearsExperience: o.yearsExperience, email: o.email,
       lastActivity: lastLog.has(o.id) ? new Date(lastLog.get(o.id)!).toISOString() : null,
     };
   }).sort((a, b) => b.requirements - a.requirements || a.fullName.localeCompare(b.fullName));
 
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
-  const candidates: CandidateTrack[] = db.profiles.filter(p => p.role === 'candidate' && p.active).map(c => {
+  const candidates: CandidateTrack[] = db.profiles.filter(p => p.role === 'candidate' && p.active && inScope(p.id)).map(c => {
     const mine = facts.filter(f => f.profileId === c.id && f.at <= now).sort((a, b) => b.at - a.at);
     const last = mine[0];
     return {
@@ -292,8 +303,8 @@ export function team(db: Db, periodIn: string): Team {
   return {
     period,
     totals: {
-      members: members.length, openRequirements: db.requirements.filter(r => r.status === 'open').length, interviewsInPeriod: ivInPeriod.filter(i => +new Date(i.startsAt) <= now).length,
-      selections: selected, joined: db.shortlists.filter(s => s.stage === 'joined').length, noShows: past.filter(f => f.attendance === 'no_show').length,
+      members: members.length, openRequirements: db.requirements.filter(r => r.status === 'open' && inScope(r.createdBy)).length, interviewsInPeriod: past.length,
+      selections: selected, joined: db.shortlists.filter(s => s.stage === 'joined' && (inScope(s.profileId) || inScope(reqOwner.get(s.requirementId)))).length, noShows: past.filter(f => f.attendance === 'no_show').length,
       selectionRate: appeared ? Math.round(100 * selected / appeared) : null,
     },
     members, candidates, pendingApprovals: (db.approvals ?? []).filter(a => a.status === 'pending').length,

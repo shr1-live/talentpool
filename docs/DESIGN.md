@@ -4,25 +4,22 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
 
 ## Themes
 
-| Token | 55 (in-house) | Industry (Apple-style) | Used for |
+| Token | 55 (in-house) | Industry | Used for |
 |---|---|---|---|
-| `--bg` | `#F8F9FE` snow | `#F5F5F7` | Page background |
-| `--surface` | `#FFFFFF` | `#FFFFFF` | Cards |
-| `--ink` | `#000000` | `#1D1D1F` | Body text |
-| `--muted` | 70% black | `#6E6E73` | Secondary text |
-| `--head` | `#000090` navy | `#1D1D1F` | Headlines |
-| `--primary` | `#000099` | `#0071E3` | Primary buttons, selected states |
-| `--link` | `#000090` | `#0066CC` | Links, plain buttons |
-| `--good` / `--good-bg` | `#1E6B2E` / `#E3FFF0` | `#1D7A35` / `#E3F6E8` | Matched skills, positive KPIs |
-| `--warn` / `--warn-bg` | `#7A4300` / `#FFEDA9` | `#B64400` / `#FFF1E6` | Gaps, rescheduled |
-| `--learn` / `--learn-bg` | `#000090` / `#D4DBFF` | `#6E3FC9` / `#F1EBFF` | Skills being learned |
-| `--r-card` | 0 | 18px | Card corners |
-| `--r-control` | 0 | 12px | Inputs, panels |
-| `--r-pill` | 0 | 980px | Buttons, chips |
-| `--font` | Plus Jakarta Sans | SF Pro Display → Inter | Headlines and body |
-| `--font-ui` | Manrope | SF Pro Text → Inter | Buttons, labels, numbers |
+| `--bg` | `#F6F7FC` snow | `#F2F6F5` | Page background |
+| `--ink` / `--muted` | `#0A0A23` / `#4D4D63` | `#14211F` / `#4A5B58` | Text |
+| `--primary` | `#000099` navy | `#0B6E63` evergreen | Primary buttons, selected states |
+| `--link` | `#000090` | `#0A6258` | Links, plain buttons |
+| `--rail-bg` | `#00005C` | `#0B2B27` | Side rail |
+| `--badge-bg` | `#FFD95A` | `#F5B942` | Waiting counts |
+| `--good` / `--good-bg` | `#1F2F9E` / `#E6E9FB` | `#0A5F55` / `#DCF1EC` | Matched, positive |
+| `--warn` / `--warn-bg` | `#7A4300` / `#FFEDA9` | `#7D4300` / `#FDEBCD` | Gaps, needs attention |
+| `--learn` / `--learn-bg` | `#000090` / `#D4DBFF` | `#4A3FA8` / `#EBE9FB` | Skills being learned |
+| `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting` | `#2A3FD0`, `#2AA7C9`, `#E07B16`, `#C3C8D6` | `#00876F`, `#6A8FF0`, `#D9731A`, `#C5D0CD` | Interview outcomes |
+| `--r-card` / `--r-control` | 0 / 0 | 12px / 8px | Corners |
+| `--font` | Plus Jakarta Sans, Manrope | Inter | Type |
 
-55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry follows Apple's web style: generous white space, one action blue, pill buttons, segmented controls with a raised white thumb, iOS switches, no shadows on chrome.
+55 follows the FiftyFive Design System: navy is the only saturated colour, corners are square, surfaces are flat with hairline borders, eyebrows are spaced caps. Industry is evergreen and slate with soft corners. Avatars follow the theme instead of the stored per-person colour.
 
 ## Components (global classes and `shared/ui.ts`)
 
@@ -59,7 +56,7 @@ Two themes, one set of components. Every colour, radius and font is a CSS variab
    - The right half is a decorative preview built from real chart components and it follows the form: dashboard cards for Sign in, matched roles for a new Candidate, a ranked shortlist for new Sales. Hidden below 900px.
    - No slogans or filler sentences anywhere: titles are nouns ("Dashboard", "Interviews"), helper text only where it prevents a mistake.
 
-Outcomes keep one colour each everywhere: `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting`, the same in both themes and checked for colour-blind separation. Two of them are below 3:1 on white, so they always come with a written label and number. Every chart also has a table for screen readers. A number on screen must open what it counts.
+Outcomes keep one colour each everywhere: `--o-hired`, `--o-attended`, `--o-missed`, `--o-waiting`, checked for colour-blind separation in both themes. They always come with a written label and number. Every chart also has a table for screen readers. A number on screen must open what it counts.
 
 ## Writing
 

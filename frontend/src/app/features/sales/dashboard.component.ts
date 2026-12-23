@@ -36,7 +36,7 @@ const RSVP: Record<string, { text: string; tone: string }> = {
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
         @if (auth.role() === 'manager') {<a class="btn btn--primary" routerLink="/sales/team"><tp-icon name="team" [size]="16" />Team</a>}
-        @else {<a class="btn btn--primary" routerLink="/sales/requirements"><tp-icon name="plus" [size]="16" />New requirement</a>}
+        @else {<a class="btn btn--primary" routerLink="/sales/requirements" [queryParams]="{ new: 1 }"><tp-icon name="plus" [size]="16" />New requirement</a>}
       </tp-page-header>
 
       @if (data(); as d) {

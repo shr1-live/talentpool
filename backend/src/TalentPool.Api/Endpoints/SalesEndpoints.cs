@@ -495,6 +495,12 @@ public static class SalesEndpoints
 
             var me = await cu.GetAsync(ct);
             var now = DateTimeOffset.UtcNow;
+            // Take the hours first, in one statement that only succeeds while they are still free: two Sales people allocating the
+            // same person at the same moment cannot both win.
+            var hours = (short)body.HoursPerWeek;
+            var taken = await db.Profiles.Where(x => x.Id == person.Id && x.HoursBooked + hours <= 40)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.HoursBooked, x => (short)(x.HoursBooked + hours)), ct);
+            if (taken == 0) return Results.Conflict(new { error = $"Someone just booked {person.FullName}. Refresh to see the hours left." });
             var project = r.Client?.Name is { } client ? $"{r.Title} ({client})" : r.Title;
             var allocationId = Guid.NewGuid();
             db.Allocations.Add(new Allocation
@@ -502,7 +508,7 @@ public static class SalesEndpoints
                 Id = allocationId, ProfileId = person.Id, RequirementId = r.Id, Project = project, HoursPerWeek = (short)body.HoursPerWeek,
                 StartDate = body.StartDate, EndDate = body.EndDate, CreatedBy = me.Id, CreatedAt = now,
             });
-            person.HoursBooked = (short)(person.HoursBooked + body.HoursPerWeek);
+            await db.Entry(person).ReloadAsync(ct); // the hours as they are now
             person.CurrentProject = project;
             person.ProjectRole = r.ShortTitle ?? r.Title;
             if (body.EndDate is not null) person.ProjectEndDate = body.EndDate;
@@ -510,7 +516,13 @@ public static class SalesEndpoints
             person.UpdatedAt = now;
             stage.Stage = PipelineStages.Joined;
             stage.StageChangedAt = now;
-            await db.SaveChangesAsync(ct);
+            try { await db.SaveChangesAsync(ct); }
+            catch
+            {
+                // The hours are only taken when the allocation is recorded.
+                await db.Profiles.Where(x => x.Id == person.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.HoursBooked, x => (short)(x.HoursBooked - hours)), CancellationToken.None);
+                throw;
+            }
 
             await notify.SendAsync(new[] { person.Id }, NotificationTypes.Result, $"You're allocated to {r.Title}",
                 $"Starts {body.StartDate:d MMM yyyy}, {body.HoursPerWeek} h/week{(body.EndDate is { } e ? $", until {e:d MMM yyyy}" : "")}. Your booked hours are updated.", r.Id, null, me, ct);

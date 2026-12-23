@@ -1116,7 +1116,7 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if (path === '/api/clients' && m === 'GET') return [...db.clients].sort((a, b) => a.name.localeCompare(b.name));
   if (path === '/api/team' && m === 'GET') {
     if (self.role !== 'manager' && self.role !== 'admin') throw new HttpFail(403, { error: 'Managers only.' });
-    return team(db, q('period') ?? '30d');
+    return team(db, self, q('period') ?? '30d');
   }
   if (path === '/api/dashboard' && m === 'GET') return dashboard(db, q('period') ?? '30d');
   if (path === '/api/dashboard/details' && m === 'GET') return dashboardDetails(db, q('metric') ?? '', q('period') ?? '30d');

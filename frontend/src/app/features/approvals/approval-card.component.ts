@@ -81,15 +81,15 @@ export interface Decision { decision: 'approved' | 'declined'; note: string | nu
     .ac__sel input { width: 18px; height: 18px; }
     .ac__name { font: 600 16px/1.3 var(--font); color: var(--ink); }
     .ac__for { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); }
-    .status { flex: 0 0 auto; font: 600 12px/1 var(--font-ui); padding: 6px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+    .status { flex: 0 0 auto; font: 600 12px/1 var(--font-ui); padding: 6px 10px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); }
     .status--pending { background: var(--warn-bg); color: var(--ink); }
     .status--approved { background: var(--good-bg); color: var(--ink); }
     .status--declined { background: var(--surface-3); color: var(--ink); }
-    .facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-    .facts li { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: var(--r-control); background: var(--surface-2); border-left: 3px solid transparent; }
-    .facts li.ok { border-left-color: var(--good); }
-    .facts li.bad, .facts li.warn { border-left-color: var(--warn); }
-    .facts__k { font: 500 11px/1.2 var(--font-ui); color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    .facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .facts li { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border-radius: var(--r-control); background: var(--surface-2); }
+    .facts li.ok { background: var(--good-bg); }
+    .facts li.bad, .facts li.warn { background: var(--warn-bg); }
+    .facts__k { font: 500 12.5px/1.3 var(--font-ui); color: var(--muted); }
     .facts__v { font: 600 14px/1.3 var(--font); color: var(--ink); }
     .ac__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--r-control); background: var(--tint); font-size: 14px; }
     .ac__result { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink); }

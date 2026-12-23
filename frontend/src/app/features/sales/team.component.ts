@@ -8,7 +8,7 @@ import { onLiveChange } from '../../core/realtime.service';
 import { UiService } from '../../core/ui.service';
 import { AskLeadComponent, AskPerson } from '../../shared/ask-lead.component';
 import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.component';
-import { EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
+import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent } from '../../shared/ui';
 import { ApprovalCardComponent, Decision } from '../approvals/approval-card.component';
 import { AuthService } from '../../core/auth.service';
 import { EditCandidateComponent } from './edit-candidate.component';
@@ -26,26 +26,35 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
  */
 @Component({
     selector: 'tp-team',
-    imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent, AddResourceComponent],
+    imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent, AddResourceComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="page">
-      <tp-page-header title="Team" subtitle="Your reporting structure, and every candidate: project, bandwidth, interviews and results.">
-        <button type="button" class="btn btn--secondary" (click)="addingResource.set(true)"><tp-icon name="plus" [size]="16" /> Add resource</button>
-        <button type="button" class="btn btn--primary" data-guide="team-add" (click)="adding.set(true)"><tp-icon name="plus" [size]="16" /> Add people</button>
+      <tp-page-header title="Team">
         <div class="seg" role="group" aria-label="Period">
           @for (p of periods; track p.key) {<button type="button" [attr.aria-pressed]="period() === p.key" (click)="setPeriod(p.key)">{{ p.label }}</button>}
         </div>
+        <button type="button" class="btn btn--secondary" (click)="addingResource.set(true)">Add someone new</button>
+        <button type="button" class="btn btn--primary" data-guide="team-add" (click)="adding.set(true)"><tp-icon name="plus" [size]="16" />Add to my team</button>
       </tp-page-header>
 
       @if (data(); as d) {
-        <div class="grid grid--stretch kpis" style="--min: 160px; gap: 14px">
-          <tp-kpi label="Waiting for you" [value]="inbox().length" [note]="inbox().length ? 'Availability questions' : 'All answered'" [tone]="inbox().length ? 'warn' : 'good'" />
-          <tp-kpi label="Open requirements" [value]="d.totals.openRequirements" />
-          <tp-kpi label="Interviews held" [value]="d.totals.interviewsInPeriod" [note]="upcomingTotal() + ' coming up'" />
-          <tp-kpi label="Selected" [value]="d.totals.selections" [note]="d.totals.selectionRate === null ? '' : d.totals.selectionRate + '% of attended'" tone="good" />
-          <tp-kpi label="No-shows" [value]="d.totals.noShows" />
-          <tp-kpi label="Joined" [value]="d.totals.joined" />
+        @if (inbox().length) {
+          <section class="card">
+            <div class="card__head"><h2 class="h2">Waiting for your answer</h2><a class="btn btn--plain btn--sm" routerLink="/sales/approvals">All approvals</a></div>
+            <div class="decide">@for (a of inbox().slice(0, 3); track a.id) {<tp-approval-card [item]="a" [busy]="busyId() === a.id" (decided)="decide(a, $event)" />}</div>
+          </section>
+        }
+
+        <div class="nums" aria-label="Your people">
+          @for (n of numbers(); track n.key) {<button type="button" [attr.aria-pressed]="view() === 'people' && filter() === n.key" (click)="view.set('people'); filter.set(n.key)"><b>{{ count(n.key) }}</b><span>{{ n.label }}</span></button>}
+          <div><b>{{ d.totals.interviewsInPeriod }}</b><span>interviews held, {{ periodLabel().toLowerCase() }}</span></div>
+          <div><b>{{ d.totals.selections }}</b><span>hired</span></div>
+          <div><b>{{ d.totals.noShows }}</b><span>missed</span></div>
+        </div>
+
+        <div class="seg" role="tablist" aria-label="Team sections">
+          @for (v of views; track v.key) {<button type="button" role="tab" [attr.aria-selected]="view() === v.key" (click)="view.set(v.key)">{{ v.label }}</button>}
         </div>
 
         @if (!d.candidates.length && d.members.length <= 1 && auth.role() === 'manager') {
@@ -55,9 +64,9 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           </section>
         }
 
-        @if (tree().length > 1) {
+        @if (view() === 'structure') {
           <section class="card">
-            <div class="card__head"><h2 class="h2">Reporting structure</h2><span class="tiny">{{ tree().length - 1 }} {{ tree().length === 2 ? 'person' : 'people' }} below you</span></div>
+            <div class="card__head"><h2 class="h2">Reporting structure</h2><span class="tiny">{{ tree().length - 1 }} {{ tree().length === 2 ? 'person' : 'people' }}</span></div>
             <ul class="org" aria-label="Reporting structure">
               @for (n of tree(); track n.id) {
                 <li [style.padding-left.px]="n.depth * 26">
@@ -72,25 +81,8 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           </section>
         }
 
-        @if (inbox().length) {
-          <section class="card">
-            <div class="card__head">
-              <h2 class="h2">Needs your decision</h2>
-              <a class="btn btn--plain btn--sm" routerLink="/sales/approvals">See all {{ inbox().length }}<tp-icon name="chevron-right" [size]="14" /></a>
-            </div>
-            <div class="decide">
-              @for (a of inbox().slice(0, 3); track a.id) {
-                <tp-approval-card [item]="a" [busy]="busyId() === a.id" (decided)="decide(a, $event)" />
-              }
-            </div>
-          </section>
-        }
-
+        @if (view() === 'people') {
         <section class="card">
-          <div class="card__head">
-            <h2 class="h2">Candidates</h2>
-            <span class="tiny">{{ rows().length }} of {{ d.candidates.length }}</span>
-          </div>
           <div class="tools">
             <span class="input-icon grow" style="flex-basis: 240px">
               <tp-icon name="search" [size]="17" />
@@ -113,9 +105,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
             <div class="scroll-x" style="margin: 0 -24px -24px">
               <table class="table cand">
                 <thead><tr>
-                  <th>Candidate</th><th>Project now</th><th style="width: 190px">Bandwidth</th>
-                  <th class="r" title="Interviews attended out of all interviews">Interviews</th><th class="r">Results</th><th class="r" title="Average tech and communication rating, out of 5">Rating</th>
-                  <th>Next interview</th><th><span class="sr-only">Actions</span></th>
+                  <th>Person</th><th>Project now</th><th>Week</th><th>Interviews</th><th>Next interview</th><th><span class="sr-only">Actions</span></th>
                 </tr></thead>
                 <tbody>
                   @for (c of rows(); track c.id) {
@@ -141,18 +131,17 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
                       </td>
                       <td>
                         <div class="bw" role="img" [attr.aria-label]="c.hoursBooked + ' of 40 hours booked'"><span [style.width.%]="c.hoursBooked / 40 * 100"></span></div>
-                        <div class="tiny nowrap"><b>{{ c.hoursBooked }} h</b> booked · <b [style.color]="c.freeHours >= 20 ? 'var(--good)' : null">{{ c.freeHours }} h</b> free</div>
+                        <div class="tiny nowrap"><b>{{ c.hoursBooked }} h</b> booked, <b [style.color]="c.freeHours >= 20 ? 'var(--good)' : null">{{ c.freeHours }} h</b> free</div>
                         @if (c.availableSince && c.freeHours) {<div class="tiny">Free since {{ c.availableSince | date: 'd MMM' }}</div>}
                       </td>
-                      <td class="r num nowrap"><b>{{ c.appeared }}</b><span class="tiny"> / {{ c.interviews }}</span>@if (c.noShows) {<div class="tiny" style="color: var(--warn)">{{ c.noShows }} no-show</div>}</td>
-                      <td class="r tiny nowrap">
-                        @if (c.selected || c.rejected || c.inProgress) {
-                          <div>{{ c.selected }} selected</div><div>{{ c.rejected }} not selected</div>@if (c.inProgress) {<div>{{ c.inProgress }} in progress</div>}
-                        } @else {–}
-                        @if (c.rounds) {<div>Round {{ c.rounds }} max</div>}
+                      <td>
+                        @if (c.interviews) {
+                          <div class="small"><b>{{ c.appeared }} of {{ c.interviews }}</b> attended@if (c.noShows) {, <span style="color: var(--warn)">{{ c.noShows }} missed</span>}</div>
+                          <div class="small">{{ outcomes(c) }}</div>
+                          @if (c.avgTech !== null || c.avgComm !== null) {<div class="tiny">Technical {{ c.avgTech ?? '–' }}, communication {{ c.avgComm ?? '–' }} of 5</div>}
+                        } @else {<span class="small">None yet</span>}
                       </td>
-                      <td class="r tiny nowrap">@if (c.avgTech !== null || c.avgComm !== null) {<div>Tech {{ c.avgTech ?? '–' }}</div><div>Comm. {{ c.avgComm ?? '–' }}</div>} @else {–}</td>
-                      <td class="tiny nowrap">
+                      <td class="small">
                         @if (c.nextInterview) {<span class="strong">{{ c.nextInterview | date: 'EEE d MMM, HH:mm' }}</span>@if (c.upcoming > 1) {<div>+{{ c.upcoming - 1 }} more</div>}}
                         @else {{{ c.lastInterview ? 'Last ' + (c.lastInterview | date: 'd MMM') : '–' }}@if (c.lastOutcome && c.lastOutcome !== 'pending') {<div>{{ outcomeLabel(c.lastOutcome) }}</div>}}
                       </td>
@@ -169,10 +158,12 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
           } @else { <tp-empty icon="calendar" title="Nobody matches" text="Try another filter or search." /> }
         </section>
 
-        <tp-projects-card (changed)="load()" />
+        }
+        @if (view() === 'projects') {<tp-projects-card (changed)="load()" />}
 
+        @if (view() === 'sales') {
         <section class="card">
-          <div class="card__head"><h2 class="h2">Sales team</h2><span class="tiny">{{ periodLabel() }}</span></div>
+          <div class="card__head"><h2 class="h2">Who posts and fills roles</h2><span class="tiny">{{ periodLabel() }}</span></div>
           @if (d.members.length) {
             <div class="scroll-x" style="margin: 0 -24px -24px">
               <table class="table">
@@ -193,6 +184,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
             </div>
           } @else { <tp-empty icon="users" title="No Sales people yet" /> }
         </section>
+        }
       } @else {
         <tp-loading [height]="520" />
       }
@@ -204,7 +196,13 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     <tp-edit-candidate [person]="editing()" (closed)="editing.set(null)" (saved)="load()" />
   `,
     styles: [`
-    .decide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+    .nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); overflow: hidden; }
+    .nums > * { display: grid; align-content: start; gap: 2px; padding: 14px 18px; border: none; border-left: 1px solid var(--hair); background: none; color: inherit; text-align: left; } .nums > :first-child { border-left: none; }
+    .nums button { cursor: pointer; } .nums button:hover { background: var(--surface-2); } .nums button[aria-pressed='true'] { box-shadow: inset 0 -3px 0 var(--primary); }
+    .nums b { font: 600 26px/1.15 var(--font); letter-spacing: -0.02em; } .nums span { font: 500 13px/1.35 var(--font-ui); color: var(--muted); } .nums button span { color: var(--link); }
+    @media (max-width: 860px) { .nums { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nums > :nth-child(4) { border-left: none; } .nums > :nth-child(n+4) { border-top: 1px solid var(--hair); } }
+    @media (max-width: 420px) { .nums > * { padding: 12px; } }
+    .decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; } .decide > :only-child { max-width: 640px; }
     .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
     .sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--font-ui); color: var(--muted); }
     .sort .select { min-height: 40px; width: auto; }
@@ -222,7 +220,11 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     .cand td { vertical-align: top; }
     .r { text-align: right; }
     tbody td:first-child { min-width: 210px; }
-    @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }
+    @media (max-width: 760px) {
+      .cand thead { display: none; } .cand tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 16px 18px; border-bottom: 1px solid var(--hair); }
+      .cand td { padding: 0; border: none; } .cand td:first-child, .cand td:last-child { grid-column: 1 / -1; }
+      .cand .tiny.nowrap { white-space: normal; }
+    }
   `]
 })
 export class TeamComponent implements OnInit {
@@ -231,9 +233,16 @@ export class TeamComponent implements OnInit {
   private ui = inject(UiService);
   readonly periods: { key: Period; label: string }[] = [{ key: '30d', label: '30 days' }, { key: '90d', label: '90 days' }, { key: '12m', label: '12 months' }];
   readonly filters: { key: Filter; label: string }[] = [
-    { key: 'mine', label: 'My team' }, { key: 'all', label: 'All' }, { key: 'upcoming', label: 'Interview coming up' }, { key: 'interviewing', label: 'In progress' },
-    { key: 'free', label: 'Free 20 h+' }, { key: 'noproject', label: 'Not on a project' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },
+    { key: 'mine', label: 'Report to me' }, { key: 'all', label: 'All' }, { key: 'interviewing', label: 'In progress' },
+    { key: 'noproject', label: 'Not on a project' }, { key: 'project', label: 'On a project' }, { key: 'waiting', label: 'Waiting for lead' },
   ];
+  readonly views = [{ key: 'people', label: 'People' }, { key: 'structure', label: 'Who reports to whom' }, { key: 'projects', label: 'Projects' }, { key: 'sales', label: 'Sales activity' }] as const;
+  readonly view = signal<'people' | 'structure' | 'projects' | 'sales'>('people');
+  /** Numbers that are also filters: pressing one shows exactly those people. */
+  readonly numbers = computed(() => [{ key: 'all' as Filter, label: this.auth.role() === 'admin' ? 'people in the pool' : 'people in your team' }, { key: 'free' as Filter, label: 'free 20 h or more' }, { key: 'upcoming' as Filter, label: 'with an interview ahead' }]);
+  outcomes(c: CandidateTrack) {
+    return [[c.selected, 'hired'], [c.inProgress, 'in progress'], [c.rejected, 'not selected']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(', ') || 'No results yet';
+  }
   readonly period = signal<Period>('90d');
   readonly data = signal<Team | null>(null);
   readonly inbox = signal<Approval[]>([]);
@@ -278,7 +287,6 @@ export class TeamComponent implements OnInit {
   readonly auth = inject(AuthService);
   readonly myId = computed(() => this.auth.profile()?.id ?? null);
   readonly periodLabel = computed(() => ({ '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months' })[this.period()]);
-  readonly upcomingTotal = computed(() => (this.data()?.candidates ?? []).reduce((n, c) => n + c.upcoming, 0));
 
   readonly rows = computed(() => {
     const term = this.q().trim().toLowerCase();
