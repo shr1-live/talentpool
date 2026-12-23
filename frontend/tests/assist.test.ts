@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askAboutCandidate, refreshDelayMs, safeAssistUrl, tokenReply, whyThisMatch } from '../src/app/core/assist';
+import { LOAD_RETRY_MS, askAboutCandidate, loadWithRetry, refreshDelayMs, safeAssistUrl, tokenReply, whyThisMatch } from '../src/app/core/assist';
 
 test('only https Atlas URLs (or http on localhost) are trusted for the widget script', () => {
   assert.equal(safeAssistUrl('https://atlas.onrender.com/'), 'https://atlas.onrender.com');
@@ -39,4 +39,23 @@ test('the widget gets the token together with its end time in unix seconds', () 
   assert.deepEqual(tokenReply('abc', '2026-12-18T10:05:00Z', now), { token: 'abc', expiresAt: Date.parse('2026-12-18T10:05:00Z') / 1000 });
   assert.equal(tokenReply('abc', null, now).expiresAt, Math.floor((now + 240_000) / 1000));
   assert.equal(tokenReply('abc', 'garbage', now).expiresAt, Math.floor((now + 240_000) / 1000));
+});
+
+test('the widget script is tried again while a sleeping Atlas wakes up', async () => {
+  let calls = 0;
+  const waits: number[] = [];
+  await loadWithRetry(async () => { if (++calls < 3) throw new Error('502'); }, LOAD_RETRY_MS, async ms => { waits.push(ms); });
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [8_000, 15_000]);
+});
+
+test('loading gives up after the last try with the last error, and stops quietly when cancelled', async () => {
+  let calls = 0;
+  await assert.rejects(loadWithRetry(async () => { calls++; throw new Error('still asleep'); }, LOAD_RETRY_MS, async () => undefined), /still asleep/);
+  assert.equal(calls, LOAD_RETRY_MS.length);
+
+  let more = 0;
+  await loadWithRetry(async () => { more++; throw new Error('x'); }, LOAD_RETRY_MS, async () => undefined, () => more >= 1); // signed out after the first try
+  assert.equal(more, 1);
+  assert.ok(LOAD_RETRY_MS.reduce((a, b) => a + b, 0) >= 60_000); // covers a free-tier wake-up
 });

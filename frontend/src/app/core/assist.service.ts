@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { SUGGESTIONS, refreshDelayMs, safeAssistUrl, tokenReply } from './assist';
+import { LOAD_RETRY_MS, SUGGESTIONS, loadWithRetry, refreshDelayMs, safeAssistUrl, tokenReply } from './assist';
 import { isLocal } from './local/data-source';
 
 /** What we assume the Atlas widget element offers. Each part is optional; see docs/ASSIST.md ("Assumptions"). */
@@ -46,7 +46,8 @@ export class AssistService {
       this.base = base;
       this.enabled.set(true);
       this.wake(base);
-      await this.loadScript(base);
+      // A sleeping Atlas fails the first tries (the host answers with an error), so try again while it wakes up.
+      await loadWithRetry(() => { this.wake(base); return this.loadScript(base); }, LOAD_RETRY_MS, undefined, () => run !== this.run);
       if (run !== this.run) return;
       this.mount(base, t.token, t.expiresAt);
     } catch {
