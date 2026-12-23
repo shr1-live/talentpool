@@ -13,11 +13,10 @@ import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
 
 @Component({
-  selector: 'tp-invites',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RequirementPickerComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent, RatingComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-invites',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, RequirementPickerComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent, RatingComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Interviews" />
 
@@ -220,7 +219,7 @@ import { SalesState } from './sales-state.service';
       }
     </tp-dialog>
   `,
-  styles: [`
+    styles: [`
     .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .mode { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); text-align: left; cursor: pointer; color: var(--muted); }
     .mode b { font: 600 15px/1.3 var(--font-ui); color: var(--ink); margin-top: 4px; }
@@ -240,7 +239,7 @@ import { SalesState } from './sales-state.service';
     .muted-row td { opacity: 0.55; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @media (max-width: 480px) { .modes { grid-template-columns: 1fr; } .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  `],
+  `]
 })
 export class InvitesComponent {
   private readonly live = onLiveChange(['shortlist', 'interviews', 'profiles', 'rsvp', 'reminder', 'resumes'], () => this.load());

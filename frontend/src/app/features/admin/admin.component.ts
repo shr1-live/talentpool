@@ -12,11 +12,10 @@ type Tab = 'users' | 'clients' | 'skills';
 
 /** Admin: who can sign in and as what, and keeping the client and skill lists tidy. */
 @Component({
-  selector: 'tp-admin',
-  standalone: true,
-  imports: [FormsModule, PageHeaderComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-admin',
+    imports: [FormsModule, PageHeaderComponent, IconComponent, EmptyComponent, LoadingComponent, DialogComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Admin">
         <div class="seg" role="tablist" aria-label="Admin sections">
@@ -159,13 +158,13 @@ type Tab = 'users' | 'clients' | 'skills';
       }
     </tp-dialog>
   `,
-  styles: [`
+    styles: [`
     .muted-row td { opacity: 0.6; }
     .select--sm, .input--sm { min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
     .select--sm { width: auto; min-width: 120px; }
     .alias { display: flex; flex-wrap: wrap; gap: 4px; background: none; border: none; padding: 0; cursor: pointer; text-align: left; max-width: 280px; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  `],
+  `]
 })
 export class AdminComponent implements OnInit {
   private api = inject(ApiService);

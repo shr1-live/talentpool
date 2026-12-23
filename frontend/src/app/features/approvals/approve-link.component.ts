@@ -12,11 +12,10 @@ import { ApprovalCardComponent, Decision } from './approval-card.component';
  * open links automatically), so the button the lead tapped in the email is waiting here, highlighted, for one tap.
  */
 @Component({
-  selector: 'tp-approve-link',
-  standalone: true,
-  imports: [IconComponent, ApprovalCardComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-approve-link',
+    imports: [IconComponent, ApprovalCardComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <main class="wrap">
       <div class="brand"><span class="brand__mark" aria-hidden="true">55</span>TalentPool</div>
 
@@ -58,7 +57,7 @@ import { ApprovalCardComponent, Decision } from './approval-card.component';
       }
     </main>
   `,
-  styles: [`
+    styles: [`
     :host { display: block; min-height: 100vh; background: var(--bg); }
     .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
     .brand { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--font); color: var(--ink); }
@@ -70,7 +69,7 @@ import { ApprovalCardComponent, Decision } from './approval-card.component';
     .cards { display: flex; flex-direction: column; gap: 12px; }
     .foot { text-align: center; color: var(--muted); }
     .pulse { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent); }
-  `],
+  `]
 })
 export class ApproveLinkComponent implements OnInit {
   private api = inject(ApiService);

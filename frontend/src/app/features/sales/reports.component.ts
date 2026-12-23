@@ -12,11 +12,10 @@ type Kind = 'pool' | 'pipeline' | 'interviews';
 
 /** Operational numbers that don't belong on the dashboard: reasons, time without a project, no-shows, exports. */
 @Component({
-  selector: 'tp-reports',
-  standalone: true,
-  imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-reports',
+    imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Reports">
         <div class="seg" role="group" aria-label="Period">
@@ -85,7 +84,7 @@ type Kind = 'pool' | 'pipeline' | 'interviews';
       } @else { <tp-loading [height]="360" /> }
     </div>
   `,
-  styles: [`
+    styles: [`
     .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
     .bars li { display: grid; grid-template-columns: minmax(110px, 40%) 1fr 32px; align-items: center; gap: 10px; font: 500 13px var(--font-ui); }
     .bars__l { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -100,7 +99,7 @@ type Kind = 'pool' | 'pipeline' | 'interviews';
     .export:hover { background: var(--surface-2); }
     .export b { font: 600 15px/1.3 var(--font-ui); color: var(--ink); margin-top: 4px; }
     .export span { font: 400 13px/1.4 var(--font-ui); color: var(--muted); }
-  `],
+  `]
 })
 export class ReportsComponent implements OnInit {
   private readonly live = onLiveChange(['interviews', 'requirements', 'profiles'], () => this.load());

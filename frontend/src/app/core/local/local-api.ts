@@ -588,7 +588,7 @@ async function docxText(bytes: Uint8Array): Promise<string> {
     const data = bytes.subarray(start, start + size);
     try {
       const xml = method === 0 ? new TextDecoder().decode(data)
-        : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        : await new Response(new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
       return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, ' ');
     } catch { return ''; }
   }

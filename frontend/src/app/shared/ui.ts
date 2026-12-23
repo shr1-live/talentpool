@@ -72,11 +72,10 @@ export class RingComponent {
 
 /** KPI tile with an icon and a context line. */
 @Component({
-  selector: 'tp-kpi',
-  standalone: true,
-  imports: [IconComponent, SparklineComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-kpi',
+    imports: [IconComponent, SparklineComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="kpi">
       <div class="kpi__top"><span class="kpi__label">{{ label() }}</span>@if (icon()) {<span class="kpi__icon"><tp-icon [name]="icon()" [size]="16" /></span>}</div>
       <div class="kpi__mid">
@@ -87,7 +86,7 @@ export class RingComponent {
       @if (spark().length) {<tp-spark [values]="spark()" [color]="sparkColor()" [height]="30" />}
       @if (note()) {<span class="kpi__note" [class.kpi__note--good]="tone() === 'good'" [class.kpi__note--warn]="tone() === 'warn'">{{ note() }}</span>}
     </div>`,
-  styles: [`
+    styles: [`
     :host { display: block; min-width: 0; }
     .kpi { height: 100%; background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
     .kpi__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -102,7 +101,7 @@ export class RingComponent {
     .kpi__bar span { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
     .kpi__note { font: 500 12px/1.4 var(--font-ui); color: var(--faint); }
     .kpi__note--good { color: var(--muted); } .kpi__note--warn { color: var(--warn); }
-  `],
+  `]
 })
 export class KpiComponent {
   label = input.required<string>();
@@ -150,17 +149,16 @@ export class PageHeaderComponent {
 
 /** Empty state with an icon, a line of text and an optional action. */
 @Component({
-  selector: 'tp-empty',
-  standalone: true,
-  imports: [IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-empty',
+    imports: [IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="empty">
       <span class="empty__icon"><tp-icon [name]="icon()" [size]="24" /></span>
       <p class="h3" style="margin:0">{{ title() }}</p>
       @if (text()) {<p class="help">{{ text() }}</p>}
       <ng-content />
-    </div>`,
+    </div>`
 })
 export class EmptyComponent {
   icon = input('info');
@@ -170,11 +168,10 @@ export class EmptyComponent {
 
 /** Chip input for skills: type and press Enter (or comma) to add, Backspace to remove the last one. */
 @Component({
-  selector: 'tp-skill-editor',
-  standalone: true,
-  imports: [IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-skill-editor',
+    imports: [IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="se" [class.se--focus]="focused()" (click)="box.focus()">
       @for (s of skills(); track s) {
         <span class="chip" [class.chip--learn]="variant() === 'learning'" [class.chip--good]="variant() === 'has'" [class.chip--tint]="variant() === 'plain'">
@@ -185,11 +182,11 @@ export class EmptyComponent {
              (keydown)="key($event, box)" (blur)="focused.set(false); commit(box)" (focus)="focused.set(true)" autocomplete="off">
       <datalist [id]="listId">@for (o of suggestions(); track o) {<option [value]="o"></option>}</datalist>
     </div>`,
-  styles: [`
+    styles: [`
     .se { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; padding: 7px 10px; border: 1px solid var(--input-border); border-radius: var(--r-control); background: var(--input-bg); cursor: text; transition: border-color 140ms ease, box-shadow 140ms ease; }
     .se--focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
     .se__input { flex: 1 1 140px; min-width: 120px; border: none; outline: none; background: transparent; font: 400 15px/1.4 var(--font); padding: 4px 2px; }
-  `],
+  `]
 })
 export class SkillEditorComponent {
   private static seq = 0;
@@ -241,7 +238,8 @@ export class BarRowComponent {
 }
 
 /** Simple loading placeholder. */
-@Component({ selector: 'tp-loading', standalone: true, template: `<div class="skeleton" [style.min-height.px]="height()" aria-label="Loading" role="status"></div>` })
+@Component({ selector: 'tp-loading', standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: `<div class="skeleton" [style.min-height.px]="height()" aria-label="Loading" role="status"></div>` })
 export class LoadingComponent { height = input(160); }
 
 /** Signal helper for a "busy" flag around async work. */
@@ -262,11 +260,10 @@ export function busyFlag() {
  * Open it by setting [open]; it emits (closed) when dismissed.
  */
 @Component({
-  selector: 'tp-dialog',
-  standalone: true,
-  imports: [IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-dialog',
+    imports: [IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <dialog #dlg class="dlg" [class.dlg--wide]="wide()" [attr.aria-labelledby]="id" (close)="closed.emit()" (click)="backdrop($event)">
       <div class="dlg__box">
         <div class="dlg__head">
@@ -277,13 +274,13 @@ export function busyFlag() {
       </div>
     </dialog>
   `,
-  styles: [`
+    styles: [`
     .dlg { border: none; padding: 0; background: transparent; max-width: min(480px, calc(100vw - 24px)); width: 100%; color: var(--ink); }
     .dlg--wide { max-width: min(960px, calc(100vw - 24px)); }
     .dlg::backdrop { background: rgba(10, 12, 40, 0.42); }
     .dlg__box { background: var(--surface); border-radius: var(--r-card, 16px); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); }
     .dlg__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  `],
+  `]
 })
 export class DialogComponent {
   private static seq = 0;

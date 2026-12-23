@@ -9,11 +9,10 @@ import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, RingComponent } from '../../shared/ui';
 
 @Component({
-  selector: 'tp-opportunities',
-  standalone: true,
-  imports: [RouterLink, PageHeaderComponent, RingComponent, LoadingComponent, IconComponent, EmptyComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-opportunities',
+    imports: [RouterLink, PageHeaderComponent, RingComponent, LoadingComponent, IconComponent, EmptyComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Opportunities" />
 
@@ -77,7 +76,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .opp__main { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
     .opp__cta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
     .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 500 13px/1.4 var(--font-ui); color: var(--muted); }
@@ -86,7 +85,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, R
     .others { list-style: none; margin: 0; padding: 0 24px 8px; }
     .others li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--hair); }
     .score { font: 700 16px var(--font-ui); }
-  `],
+  `]
 })
 export class OpportunitiesComponent implements OnInit {
   private readonly live = onLiveChange(['match', 'note', 'requirements', 'profiles'], () => this.load());

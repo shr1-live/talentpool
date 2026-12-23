@@ -12,11 +12,10 @@ export interface AskPerson { profileId: string; name: string; }
  * requirement (hours, start date) and "Any lead" is the default, so the usual case is one click.
  */
 @Component({
-  selector: 'tp-ask-lead',
-  standalone: true,
-  imports: [FormsModule, DialogComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-ask-lead',
+    imports: [FormsModule, DialogComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog [heading]="heading()" [open]="people().length > 0" (closed)="closed.emit()">
       @if (people().length) {
         <p class="help" style="margin:0">The lead gets it in TalentPool, by email and in Teams, with Approve and Decline buttons that work on a phone. Approving adds {{ people().length === 1 ? 'them' : 'everyone' }} to the shortlist.</p>
@@ -43,7 +42,7 @@ export interface AskPerson { profileId: string; name: string; }
         </div>
       }
     </tp-dialog>
-  `,
+  `
 })
 export class AskLeadComponent {
   private api = inject(ApiService);

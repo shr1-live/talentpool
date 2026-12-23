@@ -13,11 +13,10 @@ import { UiService } from '../../core/ui.service';
 import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartComponent, RingComponent, SkillEditorComponent, busyFlag } from '../../shared/ui';
 
 @Component({
-  selector: 'tp-login',
-  standalone: true,
-  imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, LineChartComponent, DonutComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-login',
+    imports: [FormsModule, IconComponent, RingComponent, SkillEditorComponent, LineChartComponent, DonutComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <main class="auth">
       <!-- form side -->
       <section class="side">
@@ -213,7 +212,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
       </section>
     </main>
   `,
-  styles: [`
+    styles: [`
     .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
     .side { display: flex; flex-direction: column; padding: 24px 32px; min-height: 100vh; background: var(--bg); }
     :host-context([data-theme='industry']) .side { background: var(--surface); }
@@ -341,7 +340,7 @@ import { ChartSeries, DonutComponent, DonutSlice, IconComponent, LineChartCompon
       :host-context([data-theme='industry']) .form-wrap { top: 0; padding: 20px 4px; }
     }
     @media (max-width: 420px) { .demo__row { grid-template-columns: 1fr; } }
-  `],
+  `]
 })
 export class LoginComponent implements OnInit {
   private auth = inject(AuthService);

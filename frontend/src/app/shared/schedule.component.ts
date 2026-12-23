@@ -12,11 +12,10 @@ export interface SchedulePerson { profileId: string; name: string; }
  * requirement first, then books the slot; the candidate gets the invite and a calendar file.
  */
 @Component({
-  selector: 'tp-schedule',
-  standalone: true,
-  imports: [FormsModule, DialogComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-schedule',
+    imports: [FormsModule, DialogComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog [heading]="'Schedule ' + (person()?.name ?? '')" [open]="!!person()" (closed)="closed.emit()">
       @if (person()) {
         @if (reqs().length) {
@@ -45,7 +44,7 @@ export interface SchedulePerson { profileId: string; name: string; }
         }
       }
     </tp-dialog>
-  `,
+  `
 })
 export class ScheduleComponent {
   private api = inject(ApiService);

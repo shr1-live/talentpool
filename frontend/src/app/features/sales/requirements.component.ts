@@ -12,11 +12,10 @@ import { EmptyComponent, IconComponent, PageHeaderComponent, SkillEditorComponen
 import { SalesState } from './sales-state.service';
 
 @Component({
-  selector: 'tp-requirements',
-  standalone: true,
-  imports: [FormsModule, PageHeaderComponent, SwitchComponent, SkillEditorComponent, IconComponent, EmptyComponent, DialogComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-requirements',
+    imports: [FormsModule, PageHeaderComponent, SwitchComponent, SkillEditorComponent, IconComponent, EmptyComponent, DialogComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Requirements" />
 
@@ -125,7 +124,7 @@ import { SalesState } from './sales-state.service';
       }
     </tp-dialog>
   `,
-  styles: [`
+    styles: [`
     .unit { position: relative; display: block; }
     .unit .input { padding-right: 52px; }
     .unit span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 500 13px var(--font-ui); color: var(--faint); }
@@ -139,7 +138,7 @@ import { SalesState } from './sales-state.service';
     .acts .btn { padding-inline: 8px; }
     .feed__item.is-on { background: var(--tint); border-radius: var(--r-control); }
     .score { font: 700 15px var(--font-ui); color: var(--good); }
-  `],
+  `]
 })
 export class RequirementsComponent implements OnInit {
   private api = inject(ApiService);

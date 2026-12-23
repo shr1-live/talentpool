@@ -8,11 +8,10 @@ import { UiService } from '../../core/ui.service';
 import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, saveBlob } from '../../shared/ui';
 
 @Component({
-  selector: 'tp-my-interviews',
-  standalone: true,
-  imports: [PageHeaderComponent, LoadingComponent, IconComponent, EmptyComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-my-interviews',
+    imports: [PageHeaderComponent, LoadingComponent, IconComponent, EmptyComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Interviews" />
       <div class="split">
@@ -96,7 +95,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, s
       </div>
     </div>
   `,
-  styles: [`
+    styles: [`
     .iv { flex-direction: row; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
     .iv__date { flex: 0 0 auto; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-radius: var(--r-control); background: var(--tint); color: var(--link); }
     .iv__date span { font: 700 11px/1 var(--font-ui); text-transform: uppercase; letter-spacing: .08em; }
@@ -108,7 +107,7 @@ import { EmptyComponent, IconComponent, LoadingComponent, PageHeaderComponent, s
     .faces { display: flex; } .faces .avatar { margin-left: -8px; border: 2px solid var(--surface); } .faces .avatar:first-child { margin-left: 0; }
     .u-icon { flex: 0 0 auto; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--tint); color: var(--link); }
     :host-context([data-theme='ff55']) .u-icon { border-radius: 0; }
-  `],
+  `]
 })
 export class MyInterviewsComponent implements OnInit {
   private readonly live = onLiveChange(['interviews', 'invite', 'reschedule', 'system', 'result', 'closed'], () => this.load());

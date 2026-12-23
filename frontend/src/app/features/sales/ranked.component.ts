@@ -15,11 +15,10 @@ import { RequirementPickerComponent } from './requirement-picker.component';
 import { SalesState } from './sales-state.service';
 
 @Component({
-  selector: 'tp-ranked',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent, AskAssistComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-ranked',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, RingComponent, SwitchComponent, LoadingComponent, RequirementPickerComponent, IconComponent, EmptyComponent, ResumeViewerComponent, AskLeadComponent, AskAssistComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Ranked profiles">
         @if (reqId(); as id) {<a class="btn btn--secondary" [routerLink]="['/print/top-resumes', id]"><tp-icon name="file" [size]="16" />Top 3 resumes</a>}
@@ -124,7 +123,7 @@ import { SalesState } from './sales-state.service';
     <tp-resume-viewer [link]="resumeLink()" [name]="resumeName()" (closed)="resumeLink.set(null)" />
     <tp-ask-lead [people]="ask()" [requirementId]="reqId()" (closed)="ask.set([])" (done)="selected.set(newSet())" />
   `,
-  styles: [`
+    styles: [`
     .chip--sm { font-size: 11px; padding: 1px 8px; margin-left: 6px; }
     .link-sm { margin-left: 8px; font: 500 12px var(--font-ui); color: var(--link); }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -145,7 +144,7 @@ import { SalesState } from './sales-state.service';
       .m__params, .m__foot { padding-left: 0; }
       .m__params { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-  `],
+  `]
 })
 export class RankedComponent {
   private readonly live = onLiveChange(['profiles', 'matches', 'shortlist', 'requirements', 'interest'], () => this.load());

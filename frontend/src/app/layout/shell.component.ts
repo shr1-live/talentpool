@@ -23,11 +23,10 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
 };
 
 @Component({
-  selector: 'tp-shell',
-  standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, GuideComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-shell',
+    imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, GuideComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <a class="sr-only" href="#main">Skip to content</a>
     <header class="top">
       <div class="top__in">
@@ -142,7 +141,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
     <tp-guide />
     <main id="main"><router-outlet /></main>
   `,
-  styles: [`
+    styles: [`
     .top { position: sticky; top: 0; z-index: 30; background: var(--nav-bg); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
     .top__in { max-width: 1240px; margin: 0 auto; padding: 0 24px; min-height: 60px; display: flex; align-items: center; gap: 8px 24px; }
     .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--head); flex: 0 0 auto; }
@@ -216,7 +215,7 @@ const NOTE_ICON: Record<AppNotification['type'], string> = {
       .tabs { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
       .view button { padding: 0 8px; }
     }
-  `],
+  `]
 })
 export class ShellComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);

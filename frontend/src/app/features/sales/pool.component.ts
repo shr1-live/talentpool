@@ -16,11 +16,10 @@ import { ScheduleComponent, SchedulePerson } from '../../shared/schedule.compone
 import { SalesState } from './sales-state.service';
 
 @Component({
-  selector: 'tp-pool',
-  standalone: true,
-  imports: [FormsModule, RouterLink, RingComponent, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent, AskAssistComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-pool',
+    imports: [FormsModule, RouterLink, RingComponent, PageHeaderComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent, AskLeadComponent, ScheduleComponent, AddResourceComponent, AskAssistComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Talent pool">
         @if (canManage()) {<button type="button" class="btn btn--primary" (click)="addingResource.set(true)"><tp-icon name="plus" [size]="16" />Add resource</button>}
@@ -43,7 +42,7 @@ import { SalesState } from './sales-state.service';
           </span>
           @if (state.requirements().length) {
             <label class="rq"><span class="tiny">Match score for</span>
-              <select class="select" name="matchReq" [ngModel]="state.selected()?.id" (ngModelChange)="state.selectedId.set($event)" aria-label="Show match score for requirement">
+              <select class="select" name="matchReq" [ngModel]="$safeNavigationMigration(state.selected()?.id)" (ngModelChange)="state.selectedId.set($event)" aria-label="Show match score for requirement">
                 @for (r of state.requirements(); track r.id) {<option [value]="r.id">{{ r.title }}{{ r.client ? ' — ' + r.client : '' }}</option>}
               </select></label>
           }
@@ -131,7 +130,7 @@ import { SalesState } from './sales-state.service';
     <tp-ask-lead [people]="ask()" (closed)="ask.set([])" (done)="load()" />
     <tp-schedule [person]="sched()" (closed)="sched.set(null)" (done)="load()" />
   `,
-  styles: [`
+    styles: [`
     .who { min-width: 180px; } .who__n { font: 700 15px/1.3 var(--font); color: var(--ink); } .who__t { font: 500 13px/1.4 var(--font-ui); color: var(--muted); margin-top: 2px; }
     .av { display: grid; gap: 6px; min-width: 170px; } .av__top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font: 600 13px var(--font-ui); } .av__sub { font: 500 12px var(--font-ui); color: var(--muted); }
     .av .chip--sm { justify-self: start; }
@@ -157,7 +156,7 @@ import { SalesState } from './sales-state.service';
     .menu__item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: none; background: none; border-radius: var(--r-control); color: var(--ink); text-decoration: none; font: 500 14px var(--font-ui); cursor: pointer; text-align: left; }
     .menu__item:hover { background: var(--surface-2); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  `],
+  `]
 })
 export class PoolComponent implements OnInit {
   private readonly live = onLiveChange(['profiles', 'approvals', 'approval', 'invite'], () => this.load());

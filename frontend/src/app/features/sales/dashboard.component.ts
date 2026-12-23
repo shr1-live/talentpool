@@ -13,11 +13,10 @@ import {
 type Period = '30d' | '90d' | '12m';
 
 @Component({
-  selector: 'tp-sales-dashboard',
-  standalone: true,
-  imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent, BarChartComponent, DonutComponent, FunnelComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-sales-dashboard',
+    imports: [RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, IconComponent, EmptyComponent, BarChartComponent, DonutComponent, FunnelComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Overview">
         <div class="seg" role="group" aria-label="Period">
@@ -126,7 +125,7 @@ type Period = '30d' | '90d' | '12m';
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }
     .sums { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 8px; font: 500 13px var(--font-ui); color: var(--muted); }
     .sums span, .legend span { display: inline-flex; align-items: center; gap: 7px; }
@@ -147,7 +146,7 @@ type Period = '30d' | '90d' | '12m';
     .clients li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
     .logo { flex: 0 0 auto; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--surface-3); font: 700 13px var(--font-ui); color: var(--head); }
     :host-context([data-theme='ff55']) .logo { border-radius: 0; }
-  `],
+  `]
 })
 export class SalesDashboardComponent implements OnInit {
   readonly auth = inject(AuthService);

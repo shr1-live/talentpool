@@ -25,11 +25,10 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
  * candidate is moving through interviews, with Schedule and Ask lead on each row.
  */
 @Component({
-  selector: 'tp-team',
-  standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent, AddResourceComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-team',
+    imports: [DatePipe, FormsModule, RouterLink, PageHeaderComponent, KpiComponent, LoadingComponent, EmptyComponent, IconComponent, ApprovalCardComponent, AskLeadComponent, ScheduleComponent, EditCandidateComponent, ProjectsCardComponent, AddMembersComponent, AddResourceComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Team" subtitle="Your reporting structure, and every candidate: project, bandwidth, interviews and results.">
         <button type="button" class="btn btn--secondary" (click)="addingResource.set(true)"><tp-icon name="plus" [size]="16" /> Add resource</button>
@@ -204,7 +203,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     <tp-add-members [open]="adding()" (closed)="adding.set(false)" (changed)="load()" />
     <tp-edit-candidate [person]="editing()" (closed)="editing.set(null)" (saved)="load()" />
   `,
-  styles: [`
+    styles: [`
     .decide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
     .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
     .sort { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--font-ui); color: var(--muted); }
@@ -224,7 +223,7 @@ type Sort = 'interviews' | 'appeared' | 'next' | 'free' | 'name';
     .r { text-align: right; }
     tbody td:first-child { min-width: 210px; }
     @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; } }
-  `],
+  `]
 })
 export class TeamComponent implements OnInit {
   private readonly live = onLiveChange('any', () => this.load());

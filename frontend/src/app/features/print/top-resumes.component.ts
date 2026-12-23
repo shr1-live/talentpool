@@ -18,11 +18,10 @@ interface Pick { match: Match; doc: ResumeDoc; data: ResumeData; saved: boolean;
  * (marked as a draft, so Sales knows to check it or ask the person).
  */
 @Component({
-  selector: 'tp-top-resumes',
-  standalone: true,
-  imports: [RouterLink, IconComponent, LoadingComponent, ResumeSheetComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-top-resumes',
+    imports: [RouterLink, IconComponent, LoadingComponent, ResumeSheetComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="bar">
       <button type="button" class="btn btn--ghost" (click)="back()"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Back</button>
       <div class="row" style="gap: 8px">
@@ -57,7 +56,7 @@ interface Pick { match: Match; doc: ResumeDoc; data: ResumeData; saved: boolean;
     } @else if (!failed()) { <div class="sheet"><tp-loading [height]="400" /></div> }
     @else { <div class="sheet"><p>Couldn't build the pack. The requirement may have been closed.</p></div> }
   `,
-  styles: [PRINT_STYLES, `
+    styles: [PRINT_STYLES, `
     .summary table td, .summary table th { font-size: 12.5px; }
     .muted { color: #666; font-size: 12px; }
     .page-break { height: 24px; }
@@ -68,7 +67,7 @@ interface Pick { match: Match; doc: ResumeDoc; data: ResumeData; saved: boolean;
       .page-break { break-after: page; height: 0; }
       .tag-row { display: none; }
     }
-  `],
+  `]
 })
 export class TopResumesComponent implements OnInit {
   private api = inject(ApiService);

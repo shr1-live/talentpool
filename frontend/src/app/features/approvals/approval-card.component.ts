@@ -12,11 +12,10 @@ export interface Decision { decision: 'approved' | 'declined'; note: string | nu
  * free hours against what is needed, current project and when it ends, interviews ahead, other open asks.
  */
 @Component({
-  selector: 'tp-approval-card',
-  standalone: true,
-  imports: [DatePipe, FormsModule, IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-approval-card',
+    imports: [DatePipe, FormsModule, IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     @let a = item();
     <article class="ac" [class.ac--focus]="focus()" [class.ac--done]="a.status !== 'pending'">
       <div class="ac__head">
@@ -73,7 +72,7 @@ export interface Decision { decision: 'approved' | 'declined'; note: string | nu
       <ng-content />
     </article>
   `,
-  styles: [`
+    styles: [`
     .ac { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-card); }
     .ac--focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
     .ac--done { background: var(--surface-2); }
@@ -98,7 +97,7 @@ export interface Decision { decision: 'approved' | 'declined'; note: string | nu
     .ac__result--no tp-icon { color: var(--warn); }
     .ac__acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .ac__acts .btn--lg { min-height: 48px; min-width: 130px; }
-  `],
+  `]
 })
 export class ApprovalCardComponent {
   readonly item = input.required<Approval>();

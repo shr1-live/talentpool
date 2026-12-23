@@ -4,11 +4,10 @@ import { UiService } from './core/ui.service';
 import { IconComponent } from './shared/icon.component';
 
 @Component({
-  selector: 'tp-root',
-  standalone: true,
-  imports: [RouterOutlet, IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-root',
+    imports: [RouterOutlet, IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <router-outlet />
     <div class="toasts" aria-live="polite">
       @if (ui.toast(); as t) {
@@ -20,7 +19,7 @@ import { IconComponent } from './shared/icon.component';
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .toasts { position: fixed; right: 24px; bottom: 24px; z-index: 60; max-width: min(420px, calc(100vw - 32px)); }
     .toast { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; background: var(--toast-bg); color: #fff; border-radius: var(--r-control); font: 500 14px/1.4 var(--font-ui); box-shadow: 0 12px 32px rgba(0,0,0,.22); animation: rise .22s ease-out; }
     .toast--error { background: #8f1d1d; }
@@ -28,7 +27,7 @@ import { IconComponent } from './shared/icon.component';
     .toast__x:hover { opacity: 1; background: rgba(255,255,255,.12); }
     @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
     @media (max-width: 560px) { .toasts { left: 16px; right: 16px; bottom: 16px; max-width: none; } }
-  `],
+  `]
 })
 export class AppComponent {
   readonly ui = inject(UiService);

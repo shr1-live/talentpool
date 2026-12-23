@@ -11,11 +11,10 @@ import { ResumeViewerComponent } from '../../shared/resume-viewer.component';
 import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchComponent, busyFlag } from '../../shared/ui';
 
 @Component({
-  selector: 'tp-candidate-profile',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent, ResumeViewerComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-candidate-profile',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, SkillEditorComponent, SwitchComponent, IconComponent, ResumeViewerComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="My profile" [subtitle]="updated() ? 'Updated ' + updated() : ''">
         <a class="btn btn--secondary" routerLink="/print/portfolio/me"><tp-icon name="download" [size]="16" />Download portfolio</a>
@@ -119,7 +118,7 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
     }
     <tp-resume-viewer [link]="resumeLink()" [name]="profile()?.fullName ?? 'me'" (closed)="resumeLink.set(null)" />
   `,
-  styles: [`
+    styles: [`
     .who { display: flex; align-items: center; gap: 14px; padding-bottom: 4px; }
     .hours { display: flex; flex-direction: column; gap: 6px; }
     .hours__val { font: 700 14px var(--font-ui); color: var(--head); }
@@ -134,7 +133,7 @@ import { IconComponent, PageHeaderComponent, SkillEditorComponent, SwitchCompone
     .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--nav-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--hair); animation: up .2s ease-out; }
     .savebar__in { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     @keyframes up { from { transform: translateY(100%); } }
-  `],
+  `]
 })
 export class CandidateProfileComponent implements OnInit {
   private api = inject(ApiService);

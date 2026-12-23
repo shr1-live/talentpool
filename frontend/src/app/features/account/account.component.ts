@@ -18,11 +18,10 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
 
 /** Account settings for everyone: details, notifications, appearance, password and sessions, data, help. */
 @Component({
-  selector: 'tp-account',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, SwitchComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-account',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, SwitchComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Account" subtitle="Your details, notifications, appearance and security." />
       @if (auth.profile(); as p) {
@@ -293,7 +292,7 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .acc { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
     .side { position: sticky; top: 84px; gap: 2px; padding: 12px; }
     .who { display: flex; gap: 12px; align-items: center; padding: 8px 8px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--hair); }
@@ -323,7 +322,7 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
     .faq summary { font: 600 14px var(--font-ui); color: var(--ink); }
     .faq p { margin: 8px 0 0 15px; color: var(--muted); font-size: 14px; }
     @media (max-width: 860px) { .acc { grid-template-columns: 1fr; } .side { position: static; } .facts { grid-template-columns: 1fr 1fr; } }
-  `],
+  `]
 })
 export class AccountComponent implements OnInit {
   readonly auth = inject(AuthService);

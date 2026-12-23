@@ -13,12 +13,11 @@ const HIT = 'tp-guide-hit';
  * Switched on and off with the Guide switch in the header.
  */
 @Component({
-  selector: 'tp-guide',
-  standalone: true,
-  imports: [IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  encapsulation: ViewEncapsulation.None,
-  template: `
+    selector: 'tp-guide',
+    imports: [IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    encapsulation: ViewEncapsulation.None,
+    template: `
     @if (guide.on() && tour(); as t) {
       <div class="coach" [class.coach--min]="guide.collapsed()" role="dialog" aria-label="Guided tour">
         <button type="button" class="coach__bar" [attr.aria-expanded]="!guide.collapsed()" aria-controls="coach-body"
@@ -65,7 +64,7 @@ const HIT = 'tp-guide-hit';
       </div>
     }
   `,
-  styles: [`
+    styles: [`
     tp-guide { display: contents; }
     .coach { position: fixed; right: 16px; bottom: 16px; z-index: 25; width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 140px); overflow: auto;
       background: var(--surface); color: var(--ink); border: 1px solid var(--hair); border-top: 3px solid var(--primary); border-radius: var(--r-card, 12px); box-shadow: var(--shadow-pop); }
@@ -94,7 +93,7 @@ const HIT = 'tp-guide-hit';
       .tp-guide-hit { animation: tp-guide-pulse 1.6s ease-in-out 3; }
       @keyframes tp-guide-pulse { 50% { outline-offset: 6px; } }
     }
-  `],
+  `]
 })
 export class GuideComponent {
   readonly guide = inject(GuideService);

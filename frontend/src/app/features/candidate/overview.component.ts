@@ -9,11 +9,10 @@ import { UiService } from '../../core/ui.service';
 import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconComponent, KpiComponent, LoadingComponent, PageHeaderComponent, SwitchComponent } from '../../shared/ui';
 
 @Component({
-  selector: 'tp-candidate-overview',
-  standalone: true,
-  imports: [RouterLink, BarChartComponent, PageHeaderComponent, KpiComponent, BarRowComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-candidate-overview',
+    imports: [RouterLink, BarChartComponent, PageHeaderComponent, KpiComponent, BarRowComponent, SwitchComponent, LoadingComponent, IconComponent, EmptyComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header [title]="'Hi, ' + firstName()">
         <a class="btn btn--primary" routerLink="/candidate/profile"><tp-icon name="user" [size]="16" />Update profile</a>
@@ -100,7 +99,7 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .journey { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
     .journey__cell { border: 1px solid var(--hair); border-radius: var(--radius-sm, 8px); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
     .journey__cell b { font: 700 22px var(--font); color: var(--text); }
@@ -113,7 +112,7 @@ import { BarChartComponent, BarRowComponent, ChartSeries, EmptyComponent, IconCo
     .bw { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .bw__num { font: 600 28px/1 var(--font); color: var(--head); letter-spacing: -0.02em; }
     .bw__num small { font: 500 14px var(--font-ui); color: var(--muted); letter-spacing: 0; }
-  `],
+  `]
 })
 export class CandidateOverviewComponent implements OnInit {
   private readonly live = onLiveChange('any', () => this.load());
