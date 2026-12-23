@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ vars.RUN_DB_MIGRATIONS == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Apply new migrations to Supabase
         env:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}   # postgresql://postgres.<ref>:<password>@<host>:5432/postgres
