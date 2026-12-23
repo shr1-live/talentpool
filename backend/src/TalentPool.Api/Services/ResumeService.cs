@@ -30,6 +30,29 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
 
     public static bool IsAllowed(string fileName) => Allowed.Contains(Path.GetExtension(fileName).ToLowerInvariant());
 
+    /// <summary>The extension is only a claim. A PDF starts with %PDF, a DOCX is a ZIP, and text has no NUL bytes.</summary>
+    public static bool LooksLike(byte[] bytes, string fileName)
+    {
+        ReadOnlySpan<byte> head = bytes.AsSpan(0, Math.Min(bytes.Length, 1024));
+        return Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".pdf" => head.IndexOf("%PDF-"u8) >= 0,
+            ".docx" => head.StartsWith("PK\u0003\u0004"u8),
+            ".txt" => head.IndexOf((byte)0) < 0,
+            _ => false,
+        };
+    }
+
+    /// <summary>Text of an uploaded file, or null when it is damaged, locked or too large once unpacked.</summary>
+    public static string? TryExtractText(byte[] bytes, string fileName)
+    {
+        try { return ExtractText(bytes, fileName); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return null; } // the readers throw many types on a bad file
+    }
+
+    private const int MaxPages = 60;
+    private const long MaxDocxCharacters = 5_000_000; // stops a small file that unpacks to gigabytes
+
     public static string ContentTypeFor(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
     {
         ".pdf" => "application/pdf",
@@ -45,13 +68,13 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
             {
                 using var pdf = PdfDocument.Open(bytes);
                 var sb = new StringBuilder();
-                foreach (var page in pdf.GetPages()) sb.AppendLine(page.Text);
+                foreach (var page in pdf.GetPages().Take(MaxPages)) sb.AppendLine(page.Text);
                 return sb.ToString();
             }
             case ".docx":
             {
                 using var ms = new MemoryStream(bytes);
-                using var doc = WordprocessingDocument.Open(ms, false);
+                using var doc = WordprocessingDocument.Open(ms, false, new OpenSettings { MaxCharactersInPart = MaxDocxCharacters });
                 return doc.MainDocumentPart?.Document?.Body?.InnerText ?? "";
             }
             default:
@@ -100,10 +123,22 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
         return rel is null ? null : $"{o.Url.TrimEnd('/')}/storage/v1{rel}";
     }
 
-    /// <summary>Deletes a file stored in the database (used when a resume is replaced). Other kinds of path are left alone.</summary>
+    /// <summary>Deletes a replaced resume, wherever it is kept, so old personal data does not pile up. A failure is logged, never thrown.</summary>
     public async Task DeleteAsync(string? path, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(path) || !path.StartsWith(DbPrefix, StringComparison.Ordinal)) return;
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith("local:", StringComparison.Ordinal)) return;
+        if (!path.StartsWith(DbPrefix, StringComparison.Ordinal))
+        {
+            var o = supabase.Value;
+            if (string.IsNullOrWhiteSpace(o.Url) || string.IsNullOrWhiteSpace(o.ServiceRoleKey)) return;
+            try
+            {
+                using var res = await Client(o).DeleteAsync($"{o.Url.TrimEnd('/')}/storage/v1/object/{o.ResumeBucket}/{path}", ct);
+                if (!res.IsSuccessStatusCode) log.LogWarning("Could not delete a replaced resume: {Status}", (int)res.StatusCode);
+            }
+            catch (HttpRequestException e) { log.LogWarning("Could not delete a replaced resume: {Error}", e.GetType().Name); }
+            return;
+        }
         var dbPath = path[DbPrefix.Length..];
         db.ResumeFiles.Remove(db.ResumeFiles.Local.FirstOrDefault(x => x.Path == dbPath) ?? new ResumeFile { Path = dbPath }); // by key: the file bytes are not loaded
         try { await db.SaveChangesAsync(ct); }
@@ -158,7 +193,7 @@ public sealed class ResumeService(IOptions<SupabaseOptions> supabase, IHttpClien
                 bytes = await res.Content.ReadAsByteArrayAsync(ct);
             }
             var name = string.IsNullOrWhiteSpace(fileName) ? path : fileName;
-            return IsAllowed(name) ? ExtractText(bytes, name) : null;
+            return IsAllowed(name) ? TryExtractText(bytes, name) : null;
         }
         catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or System.Data.Common.DbException)
         {

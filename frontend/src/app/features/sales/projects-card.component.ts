@@ -7,11 +7,10 @@ import { IconComponent } from '../../shared/ui';
 
 /** Managers keep the project list: who owns each project, how many people are on it and their booked hours. */
 @Component({
-  selector: 'tp-projects-card',
-  standalone: true,
-  imports: [FormsModule, IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-projects-card',
+    imports: [FormsModule, IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <section class="card">
       <div class="card__head">
         <h2 class="h2">Projects</h2>
@@ -57,11 +56,11 @@ import { IconComponent } from '../../shared/ui';
       </div>
     </section>
   `,
-  styles: [`
+    styles: [`
     .edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 14px; border-radius: var(--r-control); background: var(--surface-2); }
     .r { text-align: right; }
     .chip--sm { font-size: 11px; padding: 1px 8px; }
-  `],
+  `]
 })
 export class ProjectsCardComponent implements OnInit {
   private api = inject(ApiService);

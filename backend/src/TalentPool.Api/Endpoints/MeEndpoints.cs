@@ -83,14 +83,15 @@ public static class MeEndpoints
             using var ms = new MemoryStream();
             await file.CopyToAsync(ms, ct);
             var bytes = ms.ToArray();
-            var text = ResumeService.ExtractText(bytes, file.FileName);
+            if (!ResumeService.LooksLike(bytes, file.FileName)) return Results.BadRequest(new { error = "That file isn't a real PDF, DOCX or TXT. Save it again and re-upload." });
+            if (ResumeService.TryExtractText(bytes, file.FileName) is not { } text) return Results.BadRequest(new { error = "We couldn't read that file. It may be damaged or password protected." });
             var found = await catalog.ExtractAsync(text, ct);
             var years = SkillCatalog.ExtractYears(text);
 
             var me = await LoadMeAsync(cu, db, ct, tracking: true);
             var oldPath = me.ResumePath;
             me.ResumePath = await resumes.StoreAsync(me.Id, bytes, file.FileName, ct);
-            me.ResumeFileName = Path.GetFileName(file.FileName);
+            me.ResumeFileName = Path.GetFileName(file.FileName) is { Length: > 150 } longName ? Path.GetFileNameWithoutExtension(longName)[..140] + Path.GetExtension(longName) : Path.GetFileName(file.FileName);
             me.ResumeUpdatedAt = DateTimeOffset.UtcNow;
             if (years is { } y && me.YearsExperience == 0) me.YearsExperience = y;
 

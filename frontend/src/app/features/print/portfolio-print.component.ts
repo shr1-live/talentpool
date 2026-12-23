@@ -10,11 +10,10 @@ import { PRINT_STYLES } from './print';
 
 /** One-page candidate portfolio. "Save as PDF" uses the browser's print dialog, so no PDF library is needed. */
 @Component({
-  selector: 'tp-portfolio-print',
-  standalone: true,
-  imports: [IconComponent, LoadingComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-portfolio-print',
+    imports: [IconComponent, LoadingComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="bar">
       <button type="button" class="btn btn--ghost" (click)="back()"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Back</button>
       <button type="button" class="btn btn--primary" [disabled]="!data()" (click)="print()"><tp-icon name="download" [size]="16" />Save as PDF</button>
@@ -76,7 +75,7 @@ import { PRINT_STYLES } from './print';
       </article>
     } @else if (!failed()) { <div class="sheet"><tp-loading [height]="400" /></div> }
   `,
-  styles: [PRINT_STYLES],
+    styles: [PRINT_STYLES]
 })
 export class PortfolioPrintComponent implements OnInit {
   private api = inject(ApiService);

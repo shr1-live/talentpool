@@ -16,11 +16,10 @@ import { ResumeSheetComponent } from './resume-sheet.component';
  * Candidates print their own (master or tailored); Sales opens a candidate's tailored copy with ?profile=.
  */
 @Component({
-  selector: 'tp-resume-print',
-  standalone: true,
-  imports: [IconComponent, LoadingComponent, ResumeSheetComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-resume-print',
+    imports: [IconComponent, LoadingComponent, ResumeSheetComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="bar">
       <button type="button" class="btn btn--ghost" (click)="back()"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Back</button>
       <div class="row" style="gap: 8px">
@@ -37,9 +36,9 @@ import { ResumeSheetComponent } from './resume-sheet.component';
     } @else if (!failed()) { <div class="sheet"><tp-loading [height]="400" /></div> }
     @else { <div class="sheet"><p>{{ error() }}</p></div> }
   `,
-  styles: [PRINT_STYLES, `
+    styles: [PRINT_STYLES, `
     .check { display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--font-ui); margin-right: 8px; }
-  `],
+  `]
 })
 export class ResumePrintComponent implements OnInit {
   private api = inject(ApiService);

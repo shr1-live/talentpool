@@ -83,3 +83,20 @@ Free Render services sleep after 15 minutes idle; the first request then takes u
 - Replace `LoggingEmailSender` with a real provider (ROADMAP).
 - Use a paid Render instance (no sleeping) and Supabase backups.
 - The `Deploy` GitHub workflow can apply new migrations to Supabase: add the secret `SUPABASE_DB_URL` and the variable `RUN_DB_MIGRATIONS=true`.
+
+## Releasing the guardrails version (migration 0016)
+
+Order matters: the new API reads `profiles.requested_role`, so **the database goes first**.
+
+1. Back up the database (Supabase > Database > Backups, or `pg_dump`).
+2. Run the migrations once with a baseline. In GitHub: Actions > Deploy > Run workflow > baseline `0015` (needs the variable `RUN_DB_MIGRATIONS=true` and the secret `SUPABASE_DB_URL`). By hand: `DATABASE_URL=... BASELINE=0015 database/migrate.sh`. Use the last migration your live database really has. Later releases need no baseline.
+3. Render > Environment: set `Cors__Origins` to your exact web address and `Swagger__Enabled` to `false`. Then deploy the API.
+4. Vercel: check `NG_API_URL` is set, remove `NG_DATA_SOURCE` if it is `auto`, choose Node 24, deploy.
+5. Check for real people hidden as demo by earlier deploys: `select full_name, email from talentpool.profiles where is_demo and email not like '%@demo.55' and email not like '%@scale.55';` Set `is_demo = false` for those that are real.
+
+## Before real users
+
+- `drop trigger if exists talentpool_autoconfirm on auth.users;` Until then sign-ups are accepted without proving the email address.
+- `Auth__DemoMode=false` and `NG_DEMO_MODE=false`.
+- SMTP (`Email__*`), `Supabase__ServiceRoleKey`, and an uptime check on `/health/ready`.
+

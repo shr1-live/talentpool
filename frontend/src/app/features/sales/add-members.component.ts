@@ -7,11 +7,10 @@ import { DialogComponent, EmptyComponent } from '../../shared/ui';
 
 /** A manager adds people to their team: everyone nobody manages yet, with a search box. Details are filled in with Edit afterwards. */
 @Component({
-  selector: 'tp-add-members',
-  standalone: true,
-  imports: [FormsModule, DialogComponent, EmptyComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-add-members',
+    imports: [FormsModule, DialogComponent, EmptyComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog heading="Add people to your team" [open]="open()" (closed)="closed.emit()">
       <p class="small" style="margin:0 0 12px">These people have an account but no manager yet. Add them, then use Edit to fill in their project, skills and hours. Someone who is not listed yet needs to create an account first (Create account on the sign-in page).</p>
       <input class="input" type="search" [ngModel]="q()" (ngModelChange)="q.set($event)" placeholder="Search name, email or role" aria-label="Search people" name="q">
@@ -34,10 +33,10 @@ import { DialogComponent, EmptyComponent } from '../../shared/ui';
       <div class="card__foot"><button type="button" class="btn btn--ghost" (click)="closed.emit()">Done</button></div>
     </tp-dialog>
   `,
-  styles: [`
+    styles: [`
     .list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; max-height: 360px; overflow: auto; }
     .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
-  `],
+  `]
 })
 export class AddMembersComponent {
   private api = inject(ApiService);

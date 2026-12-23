@@ -1,13 +1,13 @@
 import { passwordError } from './password-policy';
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { SupabaseClient, createClient } from '@supabase/supabase-js';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiService } from './api.service';
 import { Profile, Role } from './models';
-import { isLocal } from './local/data-source';
+import { isLocal, waitForServer } from './local/data-source';
 import { localChangePassword, localRegister, localSignIn } from './local/local-api';
 
 const DEMO_KEY = 'tp.demoEmail';
@@ -54,9 +54,13 @@ export class AuthService {
         const { data } = await this.supabase.auth.getSession();
         this.token = data.session?.access_token ?? null;
       }
-      if (this.token || this.demoEmail) await this.loadProfile();
-    } catch {
-      this.clearLocal();
+      if (this.token || this.demoEmail) {
+        await waitForServer();
+        await this.loadProfile();
+      }
+    } catch (e) {
+      // Only a refused sign-in ends the session. A server that is slow or down must not sign anyone out.
+      if (e instanceof HttpErrorResponse && (e.status === 401 || e.status === 403)) this.clearLocal();
     } finally {
       this.ready.set(true);
     }
@@ -157,6 +161,13 @@ export class AuthService {
     await this.router.navigateByUrl('/login');
   }
 
+  /** The API refused the session (expired, or the account was turned off): back to sign-in, once. */
+  expired() {
+    if (!this.profile()) return;
+    this.clearLocal();
+    void this.router.navigateByUrl('/login?ended=1');
+  }
+
   async loadProfile(): Promise<Profile> {
     const p = await firstValueFrom(this.api.me());
     this.profile.set(p);
@@ -178,10 +189,13 @@ export class AuthService {
 /** Adds the bearer token (or demo header) to every API call. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiUrl)) return next(req);
-  const { token, demoEmail } = inject(AuthService).credentials();
-  if (token) return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
-  if (demoEmail) return next(req.clone({ setHeaders: { 'X-Demo-Email': demoEmail } }));
-  return next(req);
+  const auth = inject(AuthService);
+  const { token, demoEmail } = auth.credentials();
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : demoEmail ? { 'X-Demo-Email': demoEmail } : {};
+  return next(req.clone({ setHeaders: headers })).pipe(catchError((e: unknown) => {
+    if (e instanceof HttpErrorResponse && e.status === 401) auth.expired();
+    return throwError(() => e);
+  }));
 };
 
 /** Route guard: signed in, and (optionally) one of the given roles. Admins can open everything. */

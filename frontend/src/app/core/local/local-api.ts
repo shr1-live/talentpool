@@ -4,10 +4,11 @@
 // with no backend or database: every change is saved in this browser (localStorage) and shared live
 // between tabs. Behaviour mirrors backend/src/TalentPool.Api (Endpoints/*, Services/*); when you change
 // an endpoint there, change the matching handler here.
+import { asPeriod, periodWindow } from './periods';
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import {
-  Activity, AppNotification, CandidateOverview, Dashboard, Interview, Match, Opportunities, Opportunity, Participant, PoolEntry, Profile, Requirement,
+  Activity, AppNotification, CandidateOverview, Dashboard, DashboardDetail, DashboardItem, DashboardMetric, Interview, Match, Opportunities, Opportunity, Participant, PoolEntry, Profile, Requirement,
 } from '../models';
 import { emailError, nameError, passwordError } from '../password-policy';
 import { buildCsv, buildIcs, overlaps } from './formats';
@@ -143,7 +144,7 @@ function profileDto(db: Db, p: DbProfile): Profile {
     currentProject: p.currentProject, projectRole: p.projectRole, hoursBooked: p.hoursBooked, freeHours: freeHours(p), openToWork: p.openToWork,
     notifyInApp: p.notifyInApp, notifyEmail: p.notifyEmail, resumeFileName: p.resumeFileName, resumeUpdatedAt: p.resumeUpdatedAt,
     avatarHue: p.avatarHue, skills: names(db, p.has), learning: names(db, p.learning), updatedAt: p.updatedAt,
-    projectEndDate: p.projectEndDate, availableSince: p.availableSince, managerId: p.managerId ?? null, projectId: p.projectId ?? null,
+    projectEndDate: p.projectEndDate, availableSince: p.availableSince, managerId: p.managerId ?? null, projectId: p.projectId ?? null, requestedRole: p.requestedRole ?? null,
   };
 }
 const noShowsOf = (db: Db, profileId: string) =>
@@ -588,7 +589,7 @@ async function docxText(bytes: Uint8Array): Promise<string> {
     const data = bytes.subarray(start, start + size);
     try {
       const xml = method === 0 ? new TextDecoder().decode(data)
-        : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        : await new Response(new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
       return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, ' ');
     } catch { return ''; }
   }
@@ -631,12 +632,12 @@ export async function localRegister(input: { fullName: string; email: string; pa
   if (db.profiles.some(p => p.email.toLowerCase() === email)) throw new Error('An account with this email already exists. Sign in instead.');
   const at = nowIso();
   db.profiles.push({
-    id: newId(), email, fullName: input.fullName.trim(), role: input.role, title: null, yearsExperience: 0, location: null,
+    id: newId(), email, fullName: input.fullName.trim(), role: 'candidate', requestedRole: input.role === 'candidate' ? null : input.role, title: null, yearsExperience: 0, location: null,
     currentProject: null, projectRole: null, hoursBooked: 0, openToWork: true, notifyInApp: true, notifyEmail: false,
     resumeFileName: null, resumeUpdatedAt: null, avatarHue: HUES[db.profiles.length % HUES.length],
     has: input.role === 'candidate' ? resolveOrCreate(db, input.skills) : [], learning: [], createdAt: at, updatedAt: at,
     passwordHash: await hashPassword(input.password),
-    projectEndDate: null, availableSince: input.role === 'candidate' ? at : null, active: true, lastNudgedAt: null,
+    projectEndDate: null, availableSince: at, active: true, lastNudgedAt: null,
   });
   save(db);
   emit({ kind: 'changed', profileIds: 'all', topic: 'profiles' });
@@ -827,6 +828,12 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     return undefined;
   }
 
+  // Anyone signed in picks their own manager and project from these lists (ProjectEndpoints: /api/directory).
+  if (path.startsWith('/api/directory/')) {
+    const list = projectRoutes(db, req, path, self, { save, emit, send, profileDto });
+    if (list !== NO_MATCH) return list;
+  }
+
   // ---------------------------------------------------------------- sales
   requireSales(self);
 
@@ -1007,6 +1014,9 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
     if (!iv) throw notFound();
     const next = new Date(String(b['startsAt']));
     if (isNaN(next.getTime())) throw bad('Pick a valid time.');
+    if (iv.status === 'cancelled' || iv.status === 'completed') throw bad(`This interview is ${iv.status}. Schedule a new one instead.`);
+    if (next.getTime() < Date.now() - 5 * 60_000) throw bad('Pick a time in the future.');
+    if (next.getTime() > Date.now() + 366 * 86_400_000) throw bad('Pick a time within the next year.');
     if (next.toISOString() === iv.startsAt) throw bad('Pick a different time to reschedule.');
     const was = iv.startsAt;
     iv.previousStartsAt = was;
@@ -1106,9 +1116,10 @@ async function route(req: HttpRequest<unknown>, path: string): Promise<unknown> 
   if (path === '/api/clients' && m === 'GET') return [...db.clients].sort((a, b) => a.name.localeCompare(b.name));
   if (path === '/api/team' && m === 'GET') {
     if (self.role !== 'manager' && self.role !== 'admin') throw new HttpFail(403, { error: 'Managers only.' });
-    return team(db, q('period') ?? '30d');
+    return team(db, self, q('period') ?? '30d');
   }
   if (path === '/api/dashboard' && m === 'GET') return dashboard(db, q('period') ?? '30d');
+  if (path === '/api/dashboard/details' && m === 'GET') return dashboardDetails(db, q('metric') ?? '', q('period') ?? '30d');
 
   // Requirements are posted and changed by Sales only (SalesPostsRequirements in the API).
   if (self.role === 'manager' && ((path === '/api/requirements' && m === 'POST')
@@ -1214,50 +1225,54 @@ function overview(db: Db, self: DbProfile): CandidateOverview {
 
 // ------------------------------------------------------------------ sales dashboard (DashboardService.BuildAsync)
 
-function dashboard(db: Db, periodIn: string): Dashboard {
-  const period = periodIn === '90d' || periodIn === '12m' ? periodIn : '30d';
-  const now = new Date();
-  const nowT = now.getTime();
-  const since = period === '30d' ? new Date(nowT - 30 * 86_400_000)
-    : period === '90d' ? new Date(nowT - 90 * 86_400_000)
-    : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 12, now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes()));
-  const sinceT = since.getTime();
+/** One person in one interview that has started. Cards, chart and drill-down all read this, so they cannot disagree. */
+function heldInterviews(db: Db, from: number, to: number) {
+  return db.interviews.filter(i => i.status !== 'cancelled' && new Date(i.startsAt).getTime() >= from && new Date(i.startsAt).getTime() <= to)
+    .flatMap(i => i.participants.map(p => ({ t: new Date(i.startsAt).getTime(), startsAt: i.startsAt, requirementId: i.requirementId, clientId: db.requirements.find(x => x.id === i.requirementId)?.clientId ?? null, ...p })));
+}
+const upcomingInterviews = (db: Db, now: number) => heldInterviews(db, now + 1, Infinity).filter(p => p.rsvp !== 'declined');
 
-  const facts = db.interviews.filter(i => i.status !== 'cancelled' && new Date(i.startsAt).getTime() >= sinceT && new Date(i.startsAt).getTime() <= nowT + 60 * 86_400_000)
-    .flatMap(i => {
-      const r = db.requirements.find(x => x.id === i.requirementId);
-      return i.participants.map(p => ({ t: new Date(i.startsAt).getTime(), requirementId: i.requirementId, clientId: r?.clientId ?? null, ...p }));
-    });
-  const past = facts.filter(f => f.t <= nowT);
+function dashboard(db: Db, periodIn: string): Dashboard {
+  const period = asPeriod(periodIn);
+  const nowT = Date.now();
+  const { from: sinceT, prevFrom, buckets } = periodWindow(period, nowT);
+  const all = heldInterviews(db, prevFrom, nowT);
+  const past = all.filter(f => f.t >= sinceT);
+  const before = all.filter(f => f.t < sinceT);
   const candidates = candidatesOf(db);
   const openReqs = db.requirements.filter(r => r.status === 'open');
   const shortlists = db.shortlists.filter(s => new Date(s.createdAt).getTime() >= sinceT).map(s => ({
     ...s, reqCreated: db.requirements.find(r => r.id === s.requirementId)?.createdAt ?? s.createdAt,
   }));
-  const appeared = past.filter(f => f.attendance === 'appeared').length;
-  const selected = past.filter(f => f.outcome === 'selected').length;
+  const countAppeared = (f: typeof all) => f.filter(x => x.attendance === 'appeared').length;
+  const countSelected = (f: typeof all) => f.filter(x => x.outcome === 'selected').length;
+  const appeared = countAppeared(past);
+  const selected = countSelected(past);
+  const noShows = past.filter(f => f.attendance === 'no_show').length;
+  const known = appeared + noShows;
   const round1 = (n: number) => Math.round(n * 10) / 10;
+  const upcoming = upcomingInterviews(db, nowT);
 
-  const point = (label: string, slice: typeof facts) => ({
-    label, scheduled: slice.length, appeared: slice.filter(f => f.attendance === 'appeared').length, selected: slice.filter(f => f.outcome === 'selected').length,
+  const trend = buckets.map((b, i) => {
+    const slice = past.filter(f => f.t >= b.from && (f.t < b.to || i === buckets.length - 1));
+    return {
+      label: b.label, scheduled: slice.length, appeared: countAppeared(slice), selected: countSelected(slice),
+      noShow: slice.filter(f => f.attendance === 'no_show').length, waiting: slice.filter(f => f.attendance === 'pending').length,
+    };
   });
-  const trend = [];
-  if (period === '30d') {
-    for (let start = sinceT; start < nowT; start += 7 * 86_400_000) {
-      trend.push(point(new Date(start).toLocaleString('en', { day: 'numeric', month: 'short' }), facts.filter(f => f.t >= start && f.t < start + 7 * 86_400_000)));
-    }
-  } else {
-    for (let m = new Date(Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 1)); m.getTime() <= nowT; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1))) {
-      const end = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1);
-      trend.push(point(m.toLocaleString('en', { month: 'short', timeZone: 'UTC' }), facts.filter(f => f.t >= m.getTime() && f.t < end)));
-    }
-  }
+
+  const attention = ([
+    { kind: 'result_due', count: heldInterviews(db, 0, nowT - 3_600_000).filter(p => p.outcome === 'pending' && p.attendance !== 'no_show' && p.rsvp !== 'declined').length },
+    { kind: 'new_time', count: upcoming.filter(p => p.rsvp === 'reschedule_requested').length },
+    { kind: 'no_shortlist', count: openReqs.filter(r => !db.shortlists.some(s => s.requirementId === r.id)).length },
+  ] as const).filter(a => a.count > 0);
 
   const reqsInPeriod = db.requirements.filter(r => new Date(r.createdAt).getTime() >= sinceT);
+  const inScope = new Set(reqsInPeriod.map(r => r.id));
   const funnel = [
     { label: 'Matched automatically', value: reqsInPeriod.reduce((n, r) => n + rankFor(db, r).filter(m => m.total >= 50).length, 0) },
-    { label: 'Notified', value: db.notifications.filter(n => new Date(n.createdAt).getTime() >= sinceT && (n.type === 'match' || n.type === 'note')).length },
-    { label: 'Interested', value: db.interests.filter(i => new Date(i.createdAt).getTime() >= sinceT).length },
+    { label: 'Notified', value: db.notifications.filter(n => new Date(n.createdAt).getTime() >= sinceT && n.requirementId && inScope.has(n.requirementId) && (n.type === 'match' || n.type === 'note')).length },
+    { label: 'Interested', value: db.interests.filter(i => new Date(i.createdAt).getTime() >= sinceT && inScope.has(i.requirementId)).length },
     { label: 'Shortlisted', value: shortlists.length },
     { label: 'Appeared for interview', value: appeared },
     { label: 'Selected', value: selected },
@@ -1306,15 +1321,17 @@ function dashboard(db: Db, periodIn: string): Dashboard {
       registeredProfiles: candidates.length,
       availableProfiles: candidates.filter(p => freeHours(p) >= 32).length,
       openRequirements: openReqs.length,
-      interviewsScheduled: facts.length,
+      interviewsScheduled: past.length,
       interviewsAppeared: appeared,
       selected,
-      showRate: past.length === 0 ? 0 : round1((100 * appeared) / past.length),
+      showRate: known === 0 ? 0 : round1((100 * appeared) / known),
       selectionRate: appeared === 0 ? 0 : round1((100 * selected) / appeared),
       avgDaysToShortlist: shortlists.length === 0 ? 0
         : round1(shortlists.reduce((n, s) => n + (new Date(s.createdAt).getTime() - new Date(s.reqCreated).getTime()) / 86_400_000, 0) / shortlists.length),
+      upcomingInterviews: upcoming.length, noShows, awaitingResult: past.length - known,
+      prevInterviews: before.length, prevAppeared: countAppeared(before), prevSelected: countSelected(before),
     },
-    trend, funnel, techStack: tech, clients,
+    attention: [...attention], trend, funnel, techStack: tech, clients,
     availability: [
       { label: 'Fully booked', count: candidates.filter(p => p.hoursBooked >= 40).length },
       { label: '1–15 h free', count: candidates.filter(p => freeHours(p) >= 1 && freeHours(p) <= 15).length },
@@ -1322,4 +1339,34 @@ function dashboard(db: Db, periodIn: string): Dashboard {
       { label: '32 h+ free', count: candidates.filter(p => freeHours(p) >= 32).length },
     ],
   };
+}
+
+/** The rows behind one card (DashboardService.DetailsAsync). */
+function dashboardDetails(db: Db, metric: string, periodIn: string): DashboardDetail {
+  const period = asPeriod(periodIn);
+  const now = Date.now();
+  const done = (all: DashboardItem[]): DashboardDetail => ({ metric: metric as DashboardMetric, period, total: all.length, items: all.slice(0, 50) });
+  if (metric === 'interviews' || metric === 'attended' || metric === 'hired' || metric === 'upcoming') {
+    let rows = metric === 'upcoming' ? upcomingInterviews(db, now) : heldInterviews(db, periodWindow(period, now).from, now);
+    if (metric === 'attended') rows = rows.filter(r => r.attendance === 'appeared');
+    if (metric === 'hired') rows = rows.filter(r => r.outcome === 'selected');
+    rows.sort((a, b) => metric === 'upcoming' ? a.t - b.t : b.t - a.t);
+    return done(rows.map(r => {
+      const req = db.requirements.find(x => x.id === r.requirementId);
+      const client = clientName(db, req?.clientId ?? null);
+      return {
+        title: db.profiles.find(p => p.id === r.profileId)?.fullName ?? '', subtitle: client ? `${req?.title} · ${client}` : req?.title ?? '',
+        status: metric === 'upcoming' ? r.rsvp : r.outcome !== 'pending' ? r.outcome : r.attendance, at: r.startsAt, requirementId: r.requirementId, profileId: r.profileId, value: null,
+      };
+    }));
+  }
+  if (metric === 'open')
+    return done(db.requirements.filter(r => r.status === 'open').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(r => ({
+      title: r.title, subtitle: clientName(db, r.clientId), status: null, at: r.createdAt, requirementId: r.id, profileId: null, value: db.shortlists.filter(s => s.requirementId === r.id).length,
+    })));
+  if (metric === 'available')
+    return done(candidatesOf(db).filter(p => freeHours(p) >= 32).sort((a, b) => (a.availableSince ?? '9').localeCompare(b.availableSince ?? '9') || a.fullName.localeCompare(b.fullName)).map(p => ({
+      title: p.fullName, subtitle: p.title, status: null, at: p.availableSince, requirementId: null, profileId: p.id, value: freeHours(p),
+    })));
+  throw bad('Metric must be interviews, attended, hired, open or available.');
 }

@@ -24,6 +24,7 @@ export interface DbProfile {
   /** Who the person reports to, and the project they are on now. */
   managerId?: string | null;
   projectId?: string | null;
+  requestedRole?: 'sales' | 'manager' | null;
 }
 export interface DbClient { id: string; name: string; location: string | null; }
 export interface DbRequirement {

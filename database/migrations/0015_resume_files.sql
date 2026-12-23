@@ -10,7 +10,6 @@ create table if not exists resume_files (
   created_at    timestamptz not null default now()
 );
 alter table resume_files enable row level security;
-revoke all on resume_files from anon, authenticated;
 
 create table if not exists data_protection_keys (
   id             serial primary key,
@@ -18,4 +17,10 @@ create table if not exists data_protection_keys (
   xml            text
 );
 alter table data_protection_keys enable row level security;
-revoke all on data_protection_keys from anon, authenticated;
+
+-- The anon and authenticated roles exist on Supabase only; plain Postgres (docker compose, CI) skips this.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on talentpool.resume_files, talentpool.data_protection_keys from anon, authenticated;
+  end if;
+end $$;

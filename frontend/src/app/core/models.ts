@@ -12,6 +12,8 @@ export interface Profile {
   projectEndDate: string | null; availableSince: string | null;
   /** Who the person reports to, and the project they are on (ids from the directory lists). */
   managerId?: string | null; projectId?: string | null;
+  /** Staff access asked for at sign-up, waiting for an admin. */
+  requestedRole?: 'sales' | 'manager' | null;
 }
 
 export interface UpdateProfile {
@@ -118,13 +120,21 @@ export interface PoolEntry {
 export interface Kpis {
   registeredProfiles: number; availableProfiles: number; openRequirements: number; interviewsScheduled: number; interviewsAppeared: number;
   selected: number; showRate: number; selectionRate: number; avgDaysToShortlist: number;
+  /** Still ahead, missed, and held but nobody recorded who came. Then the same three counts for the period before. */
+  upcomingInterviews: number; noShows: number; awaitingResult: number; prevInterviews: number; prevAppeared: number; prevSelected: number;
 }
-export interface TrendPoint { label: string; scheduled: number; appeared: number; selected: number; }
+/** scheduled = appeared + noShow + waiting; selected is part of appeared. */
+export interface TrendPoint { label: string; scheduled: number; appeared: number; selected: number; noShow: number; waiting: number; }
 export interface FunnelStep { label: string; value: number; }
 export interface TechRow { skill: string; category: string; demand: number; supply: number; interviews: number; selected: number; status: string; }
 export interface ClientRow { client: string; topStack: string; openRequirements: number; interviews: number; appeared: number; selected: number; conversion: number; }
 export interface AvailabilityBucket { label: string; count: number; }
-export interface Dashboard { period: string; kpis: Kpis; trend: TrendPoint[]; funnel: FunnelStep[]; techStack: TechRow[]; clients: ClientRow[]; availability: AvailabilityBucket[]; }
+export interface Dashboard { period: string; kpis: Kpis; trend: TrendPoint[]; funnel: FunnelStep[]; techStack: TechRow[]; clients: ClientRow[]; availability: AvailabilityBucket[]; attention: Attention[]; }
+export interface Attention { kind: 'result_due' | 'new_time' | 'no_shortlist'; count: number; }
+export type DashboardMetric = 'interviews' | 'upcoming' | 'attended' | 'hired' | 'open' | 'available';
+/** The rows behind one dashboard number; total always equals the number on the card. */
+export interface DashboardDetail { metric: DashboardMetric; period: string; total: number; items: DashboardItem[]; }
+export interface DashboardItem { title: string; subtitle: string | null; status: string | null; at: string | null; requirementId: string | null; profileId: string | null; value: number | null; }
 
 export interface CandidateOverview {
   profileStrength: number; matchesLast30Days: number; interviewsAppeared: number; selected: number; freeHours: number; openToWork: boolean;
@@ -155,7 +165,7 @@ export interface Report {
 }
 
 // ---------------------------------------------------------------- admin
-export interface AdminUser { id: string; name: string; email: string; role: Role; active: boolean; title: string | null; updatedAt: string; linked: boolean; }
+export interface AdminUser { id: string; name: string; email: string; role: Role; active: boolean; title: string | null; updatedAt: string; linked: boolean; requestedRole?: 'sales' | 'manager' | null; }
 export interface AdminClient { id: string; name: string; location: string | null; requirements: number; }
 export interface AdminSkill { id: number; slug: string; name: string; category: string; aliases: string[]; people: number; requirements: number; }
 

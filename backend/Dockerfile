@@ -13,4 +13,6 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 # Render sets $PORT; Program.cs binds to it. 8080 is the local default.
 ENV PORT=8080
 EXPOSE 8080
+# Not root: the image ships an unprivileged user for this.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "TalentPool.Api.dll"]

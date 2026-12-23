@@ -7,11 +7,10 @@ import { DialogComponent, SkillEditorComponent } from '../../shared/ui';
 
 /** A manager edits one person in their team: details, skills, who they report to, project, role, hours and end date. */
 @Component({
-  selector: 'tp-edit-candidate',
-  standalone: true,
-  imports: [FormsModule, DialogComponent, SkillEditorComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-edit-candidate',
+    imports: [FormsModule, DialogComponent, SkillEditorComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <tp-dialog [heading]="'Edit ' + (person()?.fullName ?? '')" [open]="!!person()" (closed)="closed.emit()">
       @if (person()) {
         <div class="grid" style="--min: 200px; gap: 14px">
@@ -61,7 +60,7 @@ import { DialogComponent, SkillEditorComponent } from '../../shared/ui';
       }
     </tp-dialog>
   `,
-  styles: [`.remove { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--alert); border-radius: var(--r-card); background: var(--surface); } .btn--danger { color: var(--alert); } .btn--danger.btn--sm { background: var(--alert); color: #fff; border-color: var(--alert); } .check { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); min-height: 44px; }`],
+    styles: [`.remove { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--alert); border-radius: var(--r-card); background: var(--surface); } .btn--danger { color: var(--alert); } .btn--danger.btn--sm { background: var(--alert); color: #fff; border-color: var(--alert); } .check { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--font-ui); min-height: 44px; }`]
 })
 export class EditCandidateComponent {
   private api = inject(ApiService);

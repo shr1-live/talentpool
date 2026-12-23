@@ -11,11 +11,10 @@ import { PRINT_STYLES } from './print';
 
 /** The talent pool as a printable list, with the same filters the pool page had. */
 @Component({
-  selector: 'tp-pool-print',
-  standalone: true,
-  imports: [IconComponent, LoadingComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-pool-print',
+    imports: [IconComponent, LoadingComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="bar">
       <button type="button" class="btn btn--ghost" (click)="back()"><tp-icon name="chevron-right" [size]="16" style="transform: rotate(180deg)" />Back</button>
       <button type="button" class="btn btn--primary" [disabled]="!rows()" (click)="print()"><tp-icon name="download" [size]="16" />Save as PDF</button>
@@ -40,7 +39,7 @@ import { PRINT_STYLES } from './print';
       </article>
     } @else { <div class="sheet"><tp-loading [height]="400" /></div> }
   `,
-  styles: [PRINT_STYLES, `.sheet--wide { max-width: 1040px; } @page { size: A4 landscape; margin: 12mm; }`],
+    styles: [PRINT_STYLES, `.sheet--wide { max-width: 1040px; } @page { size: A4 landscape; margin: 12mm; }`]
 })
 export class PoolPrintComponent implements OnInit {
   private api = inject(ApiService);

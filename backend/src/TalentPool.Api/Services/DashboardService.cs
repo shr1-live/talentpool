@@ -15,26 +15,50 @@ public sealed class DashboardService(AppDbContext db)
 {
     private sealed record Fact(DateTimeOffset StartsAt, Guid RequirementId, Guid? ClientId, Guid ProfileId, string Attendance, string Outcome);
 
-    public static (DateTimeOffset From, DateTimeOffset PrevFrom, string Bucket) Window(string period, DateTimeOffset now) => period switch
+    public sealed record Bucket(string Label, DateTimeOffset From, DateTimeOffset To);
+
+    /// <summary>
+    /// The period, the equal period before it, and the chart's bars. The bars cover the period exactly and (except calendar
+    /// months) are the same length, so the bars always add up to the number on the card. Mirrored in the web app: core/local/periods.ts.
+    /// </summary>
+    public static (DateTimeOffset From, DateTimeOffset PrevFrom, Bucket[] Buckets) Window(string period, DateTimeOffset now)
     {
-        "90d" => (now.AddDays(-90), now.AddDays(-180), "month"),
-        "12m" => (now.AddMonths(-12), now.AddMonths(-24), "month"),
-        _ => (now.AddDays(-30), now.AddDays(-60), "week"),
-    };
+        if (period == "12m")
+        {
+            var first = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-11);
+            var months = Enumerable.Range(0, 12).Select(i => first.AddMonths(i))
+                .Select(m => new Bucket(m.ToString("MMM", CultureInfo.InvariantCulture), m, m.AddMonths(1) > now ? now : m.AddMonths(1))).ToArray();
+            return (first, first.AddMonths(-12), months);
+        }
+        var (days, step) = period == "90d" ? (90, 10) : (30, 6);
+        var from = now.AddDays(-days);
+        var buckets = Enumerable.Range(0, days / step).Select(i => from.AddDays(i * step))
+            .Select(d => new Bucket(d.ToString("d MMM", CultureInfo.InvariantCulture), d, d.AddDays(step))).ToArray();
+        return (from, from.AddDays(-days), buckets);
+    }
+
+    public static string Normalise(string? period) => period is "90d" or "12m" ? period : "30d";
+
+    /// <summary>One person in one interview that has started. Cards, chart and drill-down all read this, so they cannot disagree.</summary>
+    private IQueryable<InterviewParticipant> Held(DateTimeOffset from, DateTimeOffset to) => db.InterviewParticipants.AsNoTracking()
+        .Where(p => p.Interview!.Status != InterviewStatuses.Cancelled && p.Interview.StartsAt >= from && p.Interview.StartsAt <= to);
+
+    private IQueryable<InterviewParticipant> Upcoming(DateTimeOffset now) => db.InterviewParticipants.AsNoTracking()
+        .Where(p => p.Interview!.Status != InterviewStatuses.Cancelled && p.Interview.StartsAt > now && p.Rsvp != RsvpStatus.Declined);
 
     public async Task<DashboardDto> BuildAsync(string period, CancellationToken ct)
     {
-        period = period is "90d" or "12m" ? period : "30d";
+        period = Normalise(period);
         var now = DateTimeOffset.UtcNow;
-        var (since, _, bucket) = Window(period, now);
+        var (since, prevSince, buckets) = Window(period, now);
 
-        var facts = await db.InterviewParticipants.AsNoTracking()
-            .Where(p => p.Interview!.Status != InterviewStatuses.Cancelled && p.Interview.StartsAt >= since && p.Interview.StartsAt <= now.AddDays(60))
+        var all = await Held(prevSince, now)
             .Select(p => new Fact(p.Interview!.StartsAt, p.Interview.RequirementId, p.Interview.Requirement!.ClientId, p.ProfileId, p.Attendance, p.Outcome))
             .ToListAsync(ct);
-        var past = facts.Where(f => f.StartsAt <= now).ToList();
+        var past = all.Where(f => f.StartsAt >= since).ToList();
+        var before = all.Where(f => f.StartsAt < since).ToList();
 
-        var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate)
+        var candidates = await db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active)
             .Select(p => new { p.Id, p.HoursBooked }).ToListAsync(ct);
         var openReqs = await db.Requirements.AsNoTracking().Where(r => r.Status == "open")
             .Select(r => new { r.Id, r.ClientId }).ToListAsync(ct);
@@ -43,39 +67,35 @@ public sealed class DashboardService(AppDbContext db)
             .Join(db.Requirements, s => s.RequirementId, r => r.Id, (s, r) => new { s.CreatedAt, ReqCreated = r.CreatedAt })
             .ToListAsync(ct);
 
-        var appeared = past.Count(f => f.Attendance == AttendanceStatus.Appeared);
-        var selected = past.Count(f => f.Outcome == Outcomes.Selected);
+        static int Appeared(IEnumerable<Fact> f) => f.Count(x => x.Attendance == AttendanceStatus.Appeared);
+        static int Selected(IEnumerable<Fact> f) => f.Count(x => x.Outcome == Outcomes.Selected);
+        var appeared = Appeared(past);
+        var selected = Selected(past);
+        var noShows = past.Count(f => f.Attendance == AttendanceStatus.NoShow);
+        var known = appeared + noShows; // people whose attendance nobody recorded yet are not counted as missing
         var kpis = new KpiDto(
             candidates.Count,
             candidates.Count(c => 40 - c.HoursBooked >= 32),
             openReqs.Count,
-            facts.Count,
+            past.Count,
             appeared,
             selected,
-            past.Count == 0 ? 0 : Math.Round(100.0 * appeared / past.Count, 1),
+            known == 0 ? 0 : Math.Round(100.0 * appeared / known, 1),
             appeared == 0 ? 0 : Math.Round(100.0 * selected / appeared, 1),
-            shortlistDays.Count == 0 ? 0 : Math.Round(shortlistDays.Average(x => (x.CreatedAt - x.ReqCreated).TotalDays), 1));
+            shortlistDays.Count == 0 ? 0 : Math.Round(shortlistDays.Average(x => (x.CreatedAt - x.ReqCreated).TotalDays), 1),
+            await Upcoming(now).CountAsync(ct), noShows, past.Count - known, before.Count, Appeared(before), Selected(before));
 
-        // trend buckets
-        var trend = new List<TrendPointDto>();
-        if (bucket == "week")
+        var trend = buckets.Select((b, i) => Point(b.Label, past.Where(f => f.StartsAt >= b.From && (f.StartsAt < b.To || i == buckets.Length - 1)).ToList())).ToArray();
+
+        var openIdList = openReqs.Select(r => r.Id).ToList();
+        var withShortlist = await db.Shortlists.Where(s => openIdList.Contains(s.RequirementId)).Select(s => s.RequirementId).Distinct().CountAsync(ct);
+        var attention = new[]
         {
-            for (var start = since; start < now; start = start.AddDays(7))
-            {
-                var end = start.AddDays(7);
-                var slice = facts.Where(f => f.StartsAt >= start && f.StartsAt < end).ToList();
-                trend.Add(Point(start.ToString("d MMM", CultureInfo.InvariantCulture), slice));
-            }
-        }
-        else
-        {
-            var first = new DateTimeOffset(since.Year, since.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
-            for (var m = first; m <= now; m = m.AddMonths(1))
-            {
-                var slice = facts.Where(f => f.StartsAt >= m && f.StartsAt < m.AddMonths(1)).ToList();
-                trend.Add(Point(m.ToString("MMM", CultureInfo.InvariantCulture), slice));
-            }
-        }
+            new AttentionDto("result_due", await db.InterviewParticipants.CountAsync(p => p.Outcome == Outcomes.Pending && p.Attendance != AttendanceStatus.NoShow
+                && p.Rsvp != RsvpStatus.Declined && p.Interview!.Status != InterviewStatuses.Cancelled && p.Interview.StartsAt < now.AddHours(-1), ct)),
+            new AttentionDto("new_time", await Upcoming(now).CountAsync(p => p.Rsvp == RsvpStatus.RescheduleRequested, ct)),
+            new AttentionDto("no_shortlist", openReqs.Count - withShortlist),
+        }.Where(a => a.Count > 0).ToArray();
 
         // funnel
         var reqIdsInPeriod = await db.Requirements.AsNoTracking().Where(r => r.CreatedAt >= since).Select(r => r.Id).ToListAsync(ct);
@@ -92,7 +112,7 @@ public sealed class DashboardService(AppDbContext db)
         // tech stack: demand (open reqs), supply (candidates with skill), interviews and selections on reqs that need it
         var reqSkills = await db.RequirementSkills.AsNoTracking().Where(rs => rs.Kind == SkillKinds.Must)
             .Select(rs => new { rs.RequirementId, rs.SkillId }).ToListAsync(ct);
-        var supply = await db.ProfileSkills.AsNoTracking().Where(ps => ps.Kind == SkillKinds.Has)
+        var supply = await db.ProfileSkills.AsNoTracking().Where(ps => ps.Kind == SkillKinds.Has && db.Profiles.Any(p => p.Id == ps.ProfileId && p.Active && p.Role == Roles.Candidate))
             .GroupBy(ps => ps.SkillId).Select(g => new { SkillId = g.Key, Count = g.Count() }).ToListAsync(ct);
         var skills = await db.Skills.AsNoTracking().Include(s => s.Category).ToDictionaryAsync(s => s.Id, ct);
         var openIds = openReqs.Select(r => r.Id).ToHashSet();
@@ -139,11 +159,56 @@ public sealed class DashboardService(AppDbContext db)
             new AvailabilityBucketDto("32 h+ free", candidates.Count(c => 40 - c.HoursBooked >= 32)),
         };
 
-        return new DashboardDto(period, kpis, trend.ToArray(), funnel, techRows, clients, availability);
+        return new DashboardDto(period, kpis, trend, funnel, techRows, clients, availability, attention);
 
-        static TrendPointDto Point(string label, List<Fact> slice) => new(label, slice.Count,
-            slice.Count(f => f.Attendance == AttendanceStatus.Appeared), slice.Count(f => f.Outcome == Outcomes.Selected));
+        static TrendPointDto Point(string label, List<Fact> slice) => new(label, slice.Count, Appeared(slice), Selected(slice),
+            slice.Count(f => f.Attendance == AttendanceStatus.NoShow), slice.Count(f => f.Attendance == AttendanceStatus.Pending));
     }
+
+    /// <summary>The rows behind one card (at most 50, newest first). Total is counted with the same rule as the card. Null for an unknown metric.</summary>
+    public async Task<DashboardDetailDto?> DetailsAsync(string metric, string period, CancellationToken ct)
+    {
+        const int max = 50;
+        period = Normalise(period);
+        var now = DateTimeOffset.UtcNow;
+        var since = Window(period, now).From;
+
+        if (metric is "interviews" or "attended" or "hired" or "upcoming")
+        {
+            var q = metric == "upcoming" ? Upcoming(now) : Held(since, now);
+            if (metric == "attended") q = q.Where(p => p.Attendance == AttendanceStatus.Appeared);
+            if (metric == "hired") q = q.Where(p => p.Outcome == Outcomes.Selected);
+            var total = await q.CountAsync(ct);
+            var ordered = metric == "upcoming" ? q.OrderBy(p => p.Interview!.StartsAt) : q.OrderByDescending(p => p.Interview!.StartsAt);
+            var rows = await ordered.Take(max).Select(p => new
+            {
+                p.ProfileId, Name = p.Profile!.FullName, p.Attendance, p.Outcome, p.Rsvp, p.Interview!.StartsAt, p.Interview.RequirementId,
+                Role = p.Interview.Requirement!.Title, Client = p.Interview.Requirement.Client != null ? p.Interview.Requirement.Client.Name : null,
+            }).ToListAsync(ct);
+            return new DashboardDetailDto(metric, period, total, rows.Select(r => new DashboardItemDto(r.Name,
+                r.Client is null ? r.Role : $"{r.Role} · {r.Client}", metric == "upcoming" ? r.Rsvp : StatusOf(r.Attendance, r.Outcome), r.StartsAt, r.RequirementId, r.ProfileId, null)).ToArray());
+        }
+        if (metric == "open")
+        {
+            var q = db.Requirements.AsNoTracking().Where(r => r.Status == "open");
+            var total = await q.CountAsync(ct);
+            var rows = await q.OrderByDescending(r => r.CreatedAt).Take(max)
+                .Select(r => new { r.Id, r.Title, Client = r.Client != null ? r.Client.Name : null, r.CreatedAt, Shortlisted = db.Shortlists.Count(s => s.RequirementId == r.Id) }).ToListAsync(ct);
+            return new DashboardDetailDto(metric, period, total, rows.Select(r => new DashboardItemDto(r.Title, r.Client, null, r.CreatedAt, r.Id, null, r.Shortlisted)).ToArray());
+        }
+        if (metric == "available")
+        {
+            var q = db.Profiles.AsNoTracking().Where(p => p.Role == Roles.Candidate && p.Active && 40 - p.HoursBooked >= 32);
+            var total = await q.CountAsync(ct);
+            var rows = await q.OrderBy(p => p.AvailableSince == null).ThenBy(p => p.AvailableSince).ThenBy(p => p.FullName).Take(max)
+                .Select(p => new { p.Id, p.FullName, p.Title, p.AvailableSince, p.HoursBooked }).ToListAsync(ct);
+            return new DashboardDetailDto(metric, period, total, rows.Select(p => new DashboardItemDto(p.FullName, p.Title, null, p.AvailableSince, null, p.Id, 40 - p.HoursBooked)).ToArray());
+        }
+        return null;
+    }
+
+    /// <summary>One word for how an interview went: the result once there is one, otherwise the attendance ("pending" = nobody recorded it).</summary>
+    private static string StatusOf(string attendance, string outcome) => outcome != Outcomes.Pending ? outcome : attendance;
 
     public async Task<CandidateOverviewDto> CandidateAsync(Profile me, CancellationToken ct)
     {

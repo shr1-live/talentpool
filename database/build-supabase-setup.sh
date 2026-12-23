@@ -16,7 +16,12 @@ out=supabase/setup.sql
     echo "set search_path = talentpool, public;"
   done
   echo
-  echo "-- Check: should list 20 tables, 94 skills and the demo people."
+  echo "-- Record the migrations, so database/migrate.sh continues from here."
+  echo "create table if not exists talentpool.schema_migrations (version text primary key, applied_at timestamptz not null default now());"
+  echo "alter table talentpool.schema_migrations enable row level security;"
+  for f in migrations/*.sql; do echo "insert into talentpool.schema_migrations (version) values ('$(basename "$f" .sql)') on conflict do nothing;"; done
+  echo
+  echo "-- Check: should list 24 tables, 94 skills and the demo people."
   echo "select (select count(*) from pg_tables where schemaname = 'talentpool') as tables,"
   echo "       (select count(*) from talentpool.skills) as skills,"
   echo "       (select count(*) from talentpool.profiles) as profiles;"

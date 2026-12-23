@@ -6,15 +6,14 @@ import { SalesState } from './sales-state.service';
 
 /** Requirement selector plus its key facts, shared by Ranked and Interviews. */
 @Component({
-  selector: 'tp-requirement-picker',
-  standalone: true,
-  imports: [FormsModule, IconComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-requirement-picker',
+    imports: [FormsModule, IconComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     @if (state.requirements().length) {
       <div class="card card--tight picker">
         <label class="field picker__select">Requirement
-          <select class="select" [ngModel]="state.selected()?.id" (ngModelChange)="state.selectedId.set($event)">
+          <select class="select" [ngModel]="$safeNavigationMigration(state.selected()?.id)" (ngModelChange)="state.selectedId.set($event)">
             @for (r of state.requirements(); track r.id) {<option [value]="r.id">{{ r.title }}@if (r.client) { — {{ r.client }}}</option>}
           </select>
         </label>
@@ -29,13 +28,13 @@ import { SalesState } from './sales-state.service';
       </div>
     }
   `,
-  styles: [`
+    styles: [`
     .picker { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px; }
     .picker__select { flex: 0 1 380px; }
     .facts { flex: 1 1 420px; display: flex; flex-wrap: wrap; gap: 12px 28px; }
     .facts > div { display: flex; flex-direction: column; gap: 6px; }
     .fact { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; font: 600 13px var(--font-ui); }
-  `],
+  `]
 })
 export class RequirementPickerComponent {
   readonly state = inject(SalesState);

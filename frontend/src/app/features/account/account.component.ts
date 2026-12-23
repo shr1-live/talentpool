@@ -18,11 +18,10 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
 
 /** Account settings for everyone: details, notifications, appearance, password and sessions, data, help. */
 @Component({
-  selector: 'tp-account',
-  standalone: true,
-  imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, SwitchComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
+    selector: 'tp-account',
+    imports: [FormsModule, RouterLink, PageHeaderComponent, IconComponent, SwitchComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
     <div class="page">
       <tp-page-header title="Account" subtitle="Your details, notifications, appearance and security." />
       @if (auth.profile(); as p) {
@@ -293,7 +292,7 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
       }
     </div>
   `,
-  styles: [`
+    styles: [`
     .acc { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
     .side { position: sticky; top: 84px; gap: 2px; padding: 12px; }
     .who { display: flex; gap: 12px; align-items: center; padding: 8px 8px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--hair); }
@@ -312,18 +311,18 @@ type Section = 'profile' | 'availability' | 'notifications' | 'scheduling' | 're
     .theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--hair); border-radius: var(--r-control); background: var(--surface); cursor: pointer; text-align: left; }
     .theme[aria-checked='true'] { border: 2px solid var(--primary); padding: 11px; }
     .theme b { font: 600 14px var(--font-ui); color: var(--ink); }
-    .theme__pv { width: 100%; height: 72px; display: grid; grid-template-columns: 1fr 2fr; grid-template-rows: 16px 1fr; gap: 6px; padding: 8px; }
+    .theme__pv { width: 100%; height: 72px; display: grid; grid-template-columns: 26% 1fr; grid-template-rows: 16px 1fr; gap: 6px; padding: 8px; }
     .theme__pv i { display: block; }
-    .theme__pv i:first-child { grid-column: 1 / 3; }
-    .theme__pv[data-pv='ff55'] { background: #f6f7fc; } .theme__pv[data-pv='ff55'] i { background: #fff; border: 1px solid #dfe2ef; } .theme__pv[data-pv='ff55'] i:first-child { background: #000099; }
-    .theme__pv[data-pv='industry'] { background: #f5f5f7; border-radius: 10px; } .theme__pv[data-pv='industry'] i { background: #fff; border-radius: 8px; } .theme__pv[data-pv='industry'] i:first-child { background: #0071e3; border-radius: 999px; }
+    .theme__pv i:first-child { grid-row: 1 / 3; }
+    .theme__pv[data-pv='ff55'] { background: #f6f7fc; } .theme__pv[data-pv='ff55'] i { background: #fff; border: 1px solid #dfe2ef; } .theme__pv[data-pv='ff55'] i:first-child { background: #00005c; }
+    .theme__pv[data-pv='industry'] { background: #f3f5f8; border-radius: 10px; } .theme__pv[data-pv='industry'] i { background: #fff; border: 1px solid #dce3eb; border-radius: 5px; } .theme__pv[data-pv='industry'] i:first-child { background: #1b2733; }
     .faq { list-style: none; margin: 0; padding: 0; }
     .faq li { border-top: 1px solid var(--hair); padding: 12px 0; }
     .faq li:first-child { border-top: none; padding-top: 0; }
     .faq summary { font: 600 14px var(--font-ui); color: var(--ink); }
     .faq p { margin: 8px 0 0 15px; color: var(--muted); font-size: 14px; }
     @media (max-width: 860px) { .acc { grid-template-columns: 1fr; } .side { position: static; } .facts { grid-template-columns: 1fr 1fr; } }
-  `],
+  `]
 })
 export class AccountComponent implements OnInit {
   readonly auth = inject(AuthService);

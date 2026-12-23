@@ -47,7 +47,12 @@ public sealed class RankingService(AppDbContext db, IOptions<MatchingOptions> op
             ExpScore = (decimal)m.ExperienceScore, BandwidthScore = (decimal)m.BandwidthScore,
             ComputedAt = DateTimeOffset.UtcNow
         }));
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)
+        {
+            // Someone else stored the same ranking at the same moment. The result is identical, so keep theirs.
+            foreach (var e in db.ChangeTracker.Entries().Where(e => e.Entity is MatchScore).ToList()) e.State = EntityState.Detached;
+        }
         return ranked;
     }
 
